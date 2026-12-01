@@ -1,0 +1,141 @@
+'use client';
+
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useState } from 'react';
+import { useTatuadores } from '@/lib/datos';
+import { colorDe, ESTUDIO } from '@/lib/estudio';
+import { diaLargo, hoy } from '@/lib/fechas';
+import { supabase } from '@/lib/supabase';
+
+export function FormularioCita() {
+  const params = useSearchParams();
+  const { tatuadores } = useTatuadores();
+  const [slug, setSlug] = useState(params.get('t') ?? '');
+  const fechaInicial = params.get('f') ?? '';
+  const [estado, setEstado] = useState<'editando' | 'enviando' | 'enviada'>('editando');
+  const [error, setError] = useState('');
+
+  const elegido = tatuadores.find((t) => t.slug === slug);
+
+  async function enviar(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    if (f.get('web')) return setEstado('enviada'); // campo trampa: sólo lo rellenan los bots
+    if (!elegido) return setError('Elige con quién quieres tatuarte.');
+    setEstado('enviando');
+    setError('');
+    const { error } = await supabase()
+      .from('solicitudes')
+      .insert({
+        tatuador_id: elegido.id,
+        nombre: String(f.get('nombre')).trim(),
+        contacto: String(f.get('contacto')).trim(),
+        idea: String(f.get('idea')).trim(),
+        fecha_preferida: f.get('fecha') || null,
+        franja: f.get('franja'),
+      });
+    if (error) {
+      setEstado('editando');
+      setError(
+        error.code === '23514' || error.code === '42501'
+          ? 'Revisa los datos: nombre de al menos 2 letras, un teléfono o Instagram y una fecha de hoy en adelante.'
+          : 'No se pudo enviar. Revisa la conexión y vuelve a intentarlo.',
+      );
+      return;
+    }
+    setEstado('enviada');
+  }
+
+  if (estado === 'enviada') {
+    return (
+      <div className="flex flex-col gap-4 rounded-2xl border border-borde bg-superficie p-6" role="status">
+        <span className="atardecer h-1 w-16 rounded-full" />
+        <h2 className="font-display text-xl">Solicitud enviada</h2>
+        <p className="text-tenue">
+          {elegido ? `${elegido.nombre} la verá` : 'La veremos'} en su panel y te escribirá para cerrar la cita. Si es
+          urgente, llama o escribe al <span className="text-texto tabular-nums">{ESTUDIO.telefono}</span>.
+        </p>
+        <Link href={elegido ? `/${elegido.slug}/` : '/'} className="text-sm font-semibold underline underline-offset-4">
+          Volver a la agenda
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={enviar} className="flex flex-col gap-5">
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-semibold">¿Con quién?</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {tatuadores.map((t) => (
+            <label
+              key={t.id}
+              className="flex cursor-pointer items-center gap-3 rounded-xl border border-borde bg-superficie px-4 py-3 has-checked:border-texto has-checked:bg-elevada"
+            >
+              <input
+                type="radio"
+                name="tatuador"
+                value={t.slug}
+                checked={slug === t.slug}
+                onChange={() => setSlug(t.slug)}
+                className="sr-only"
+              />
+              <span className="size-3 rounded-sm" style={{ background: colorDe(t.slug) }} />
+              <span className="font-display">{t.nombre}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <Campo etiqueta="Tu nombre">
+        <input id="nombre" name="nombre" required minLength={2} maxLength={80} autoComplete="name" className="campo" />
+      </Campo>
+      <Campo etiqueta="Teléfono o Instagram" ayuda="Por donde prefieras que te escribamos.">
+        <input id="contacto" name="contacto" required minLength={6} maxLength={80} autoComplete="tel" className="campo" />
+      </Campo>
+      <Campo etiqueta="Tu idea" ayuda="Qué quieres, en qué zona, tamaño aproximado y estilo. Si tienes referencias, nos las enseñas por mensaje.">
+        <textarea id="idea" name="idea" required minLength={5} maxLength={1000} rows={4} className="campo" />
+      </Campo>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Campo etiqueta="Día que prefieres (opcional)" ayuda={fechaInicial ? `Has elegido el ${diaLargo(fechaInicial).toLowerCase()}.` : undefined}>
+          <input id="fecha" name="fecha" type="date" min={hoy()} defaultValue={fechaInicial >= hoy() ? fechaInicial : ''} className="campo" />
+        </Campo>
+        <Campo etiqueta="Mejor por la">
+          <select id="franja" name="franja" defaultValue="indiferente" className="campo">
+            <option value="indiferente">Me da igual</option>
+            <option value="mañana">Mañana</option>
+            <option value="tarde">Tarde</option>
+          </select>
+        </Campo>
+      </div>
+
+      {/* Trampa para bots: invisible para personas. */}
+      <input name="web" tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
+
+      {error ? <p role="alert" className="text-sm text-aviso">{error}</p> : null}
+
+      <button
+        type="submit"
+        disabled={estado === 'enviando'}
+        className="atardecer rounded-xl px-5 py-3.5 font-semibold text-noche disabled:opacity-60"
+      >
+        {estado === 'enviando' ? 'Enviando…' : 'Enviar solicitud'}
+      </button>
+      <p className="text-xs text-tenue">
+        Sólo el tatuador que elijas ve tus datos, y los usa para contactarte sobre esta cita.
+      </p>
+    </form>
+  );
+}
+
+function Campo({ etiqueta, ayuda, children }: { etiqueta: string; ayuda?: string; children: React.ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1.5 text-sm font-semibold">
+      {etiqueta}
+      {children}
+      {ayuda ? <span className="text-xs font-normal text-tenue">{ayuda}</span> : null}
+    </label>
+  );
+}

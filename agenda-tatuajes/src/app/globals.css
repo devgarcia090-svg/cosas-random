@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+/* Origin Tattoo Studio: noche y el atardecer del logo (lavanda → rosa → naranja).
+   Un solo tema oscuro, a propósito: es la identidad del estudio. */
+@theme {
+  --color-noche: #0d0c11;
+  --color-superficie: #17151d;
+  --color-elevada: #211e29;
+  --color-borde: #2d2937;
+  --color-texto: #f4eff6;
+  --color-tenue: #a89fb5;
+  --color-libre: #26222e;
+  --color-lavanda: #8f86d8;
+  --color-rosa: #d07fa8;
+  --color-naranja: #f4a35e;
+  --color-sergio: #a594ff;
+  --color-josan: #f6a560;
+  --color-ok: #7fd1a0;
+  --color-aviso: #ff9b8a;
+  --font-display: var(--font-unbounded), "Arial Black", sans-serif;
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  color-scheme: dark;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--color-noche);
+  color: var(--color-texto);
+  font-family: var(--font-sans);
+}
+
+.atardecer {
+  background-image: linear-gradient(120deg, var(--color-lavanda), var(--color-rosa) 55%, var(--color-naranja));
+}
+
+.texto-atardecer {
+  background-image: linear-gradient(100deg, var(--color-lavanda), var(--color-rosa) 50%, var(--color-naranja));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.gutter {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-rosa);
+  outline-offset: 2px;
+}
+
+.campo {
+  width: 100%;
+  min-width: 0;
+  border-radius: 0.6rem;
+  border: 1px solid var(--color-borde);
+  background: var(--color-noche);
+  padding: 0.65rem 0.8rem;
+  color: var(--color-texto);
+}
+
+.campo:focus {
+  border-color: var(--color-rosa);
+  outline: none;
+}
+
+@media print {
+  .no-imprimir { display: none !important; }
+}

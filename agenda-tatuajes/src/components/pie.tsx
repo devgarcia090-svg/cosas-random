@@ -1,0 +1,11 @@
+import { ESTUDIO } from '@/lib/estudio';
+
+export function Pie() {
+  return (
+    <footer className="gutter mx-auto mt-auto flex w-full max-w-6xl flex-wrap gap-x-6 gap-y-2 border-t border-borde py-6 text-sm text-tenue">
+      <a href={ESTUDIO.mapa} target="_blank" rel="noreferrer" className="hover:text-texto">{ESTUDIO.direccion}</a>
+      <a href={`tel:${ESTUDIO.telefono.replace(/\s/g, '')}`} className="tabular-nums hover:text-texto">{ESTUDIO.telefono}</a>
+      <a href={`https://instagram.com/${ESTUDIO.instagram}`} target="_blank" rel="noreferrer" className="hover:text-texto">@{ESTUDIO.instagram}</a>
+    </footer>
+  );
+}

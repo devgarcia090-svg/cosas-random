@@ -1,0 +1,89 @@
+-- Pruebas de permisos y reglas de la agenda.
+-- Requisito: base recién migrada y con seed.sql. Cada línea imprime lo obtenido
+-- y, entre paréntesis, lo esperado.
+--
+--   psql "$DATABASE_URL" -f supabase/tests/01_pruebas.sql
+
+\pset tuples_only on
+\set ON_ERROR_STOP off
+\set sergio '''00000000-0000-4000-8000-00000000000a'''
+\set josan  '''00000000-0000-4000-8000-00000000000b'''
+\set u_sergio '''00000000-0000-4000-8000-0000000000e1'''
+\set u_josan  '''00000000-0000-4000-8000-0000000000e2'''
+
+insert into auth.users (id, email) values (:u_sergio, 'sergio@test'), (:u_josan, 'josan@test');
+update tatuadores set user_id = :u_sergio where id = :sergio;
+update tatuadores set user_id = :u_josan  where id = :josan;
+
+-- ================================================================ Sergio ==
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_sergio, false);
+
+insert into reservas (tatuador_id, fecha, inicio, fin, cliente, contacto, nota)
+values (:sergio, current_date + 3, '11:00', '14:00', 'Lucía', '600111222', 'brazo');
+select 'T1  reserva propia creada: ' || count(*) || '   (esperado 1)' from reservas;
+
+-- Solape con su propia reserva: debe fallar.
+insert into reservas (tatuador_id, fecha, inicio, fin) values (:sergio, current_date + 3, '13:00', '15:00');
+-- Pegada (14:00-16:00) no se pisa: debe entrar.
+insert into reservas (tatuador_id, fecha, inicio, fin) values (:sergio, current_date + 3, '14:00', '16:00');
+-- Todo el día ese mismo día: choca.
+insert into reservas (tatuador_id, fecha, inicio, fin) values (:sergio, current_date + 3, '00:00', '24:00');
+select 'T2  reservas de Sergio: ' || count(*) || '   (esperado 2)' from reservas;
+
+-- No puede crear reservas para Josan.
+insert into reservas (tatuador_id, fecha, inicio, fin) values (:josan, current_date + 3, '11:00', '14:00');
+
+-- ================================================================= Josan ==
+select set_config('request.jwt.claim.sub', :u_josan, false);
+
+-- Misma hora que Sergio pero otro tatuador: entra.
+insert into reservas (tatuador_id, fecha, inicio, fin, cliente) values (:josan, current_date + 3, '11:00', '14:00', 'Pablo');
+select 'T3  Josan ve las del estudio: ' || count(*) || '   (esperado 3)' from reservas;
+
+-- No puede borrar ni cambiar las de Sergio.
+with b as (delete from reservas where tatuador_id = :sergio returning 1) select 'T4  borra de Sergio: ' || count(*) || '   (esperado 0)' from b;
+with u as (update reservas set nota = 'x' where tatuador_id = :sergio returning 1) select 'T5  cambia de Sergio: ' || count(*) || '   (esperado 0)' from u;
+
+-- ================================================================ público ==
+reset role;
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+
+select 'T6  público ve ocupación: ' || count(*) || '   (esperado 3)' from ocupacion(current_date, current_date + 30);
+select 'T7  rango > 2 meses: ' || count(*) || '   (esperado 0)' from ocupacion(current_date, current_date + 100);
+-- Leer reservas directamente: sin permiso.
+select count(*) from reservas;
+-- Ver el user_id de los tatuadores: sin permiso.
+select user_id from tatuadores;
+select 'T8  público ve tatuadores: ' || count(*) || '   (esperado 2)' from (select id, nombre from tatuadores) t;
+
+insert into solicitudes (tatuador_id, nombre, contacto, idea, fecha_preferida, franja)
+values (:sergio, 'Marta', '611223344', 'Golondrina fine line en la muñeca', current_date + 5, 'tarde');
+-- Intentar colarla ya aceptada: lo impide la columna (sin permiso) o la política.
+insert into solicitudes (tatuador_id, nombre, contacto, idea, estado) values (:sergio, 'Troll', '611223344', 'aaaaa', 'aceptada');
+-- Fecha pasada: rechazada.
+insert into solicitudes (tatuador_id, nombre, contacto, idea, fecha_preferida) values (:sergio, 'Ayer', '611223344', 'aaaaa', current_date - 1);
+-- No puede leer solicitudes.
+select count(*) from solicitudes;
+
+-- ======================================================= Josan y Sergio ==
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_josan, false);
+select 'T9  Josan ve solicitudes de Sergio: ' || count(*) || '   (esperado 0)' from solicitudes;
+
+select set_config('request.jwt.claim.sub', :u_sergio, false);
+select 'T10 Sergio ve sus solicitudes: ' || count(*) || '   (esperado 1)' from solicitudes;
+
+select 'T11 aceptar crea reserva: ' || (aceptar_solicitud(
+  (select id from solicitudes limit 1), current_date + 5, '17:00', '19:00') is not null) || '   (esperado true)';
+select 'T12 estado: ' || estado || ', cliente: ' || r.cliente || '   (esperado aceptada, Marta)'
+  from solicitudes s join reservas r on r.id = s.reserva_id;
+-- Aceptarla otra vez: error.
+select aceptar_solicitud((select id from solicitudes limit 1), current_date + 6, '17:00', '19:00');
+
+select set_config('request.jwt.claim.sub', :u_josan, false);
+select aceptar_solicitud((select id from solicitudes limit 1), current_date + 6, '10:00', '11:00');
+reset role;
+select 'T13 total reservas: ' || count(*) || '   (esperado 4)' from reservas;
