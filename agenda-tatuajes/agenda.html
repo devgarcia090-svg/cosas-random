@@ -1,0 +1,317 @@
+<title>Agenda de Tatuajes</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style id="estilos">
+/* Layout: cabecera con mes y filtros; calendario a la izquierda (cada día = dos franjas verticales, una por tatuador, de 10:00 a 21:00) y panel del día a la derecha. Colores: azul y rojo de tinta tradicional. */
+:root{
+  --paper:#EEF0EC; --surface:#FBFCFA; --ink:#1A1C20; --muted:#596069; --line:#D3D7D0; --free:#E2E5DF;
+  --a:#25578A; --b:#A12E3C; --ok:#2F6B45; --warn:#9A5B12;
+  --display:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;
+  --body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#131518; --surface:#1B1E22; --ink:#E8EAE5; --muted:#9BA1A9; --line:#2F333A; --free:#262A30;
+  --a:#74A7DA; --b:#E0707F; --ok:#7FC296; --warn:#E3A45A; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#131518; --surface:#1B1E22; --ink:#E8EAE5; --muted:#9BA1A9; --line:#2F333A; --free:#262A30;
+  --a:#74A7DA; --b:#E0707F; --ok:#7FC296; --warn:#E3A45A; color-scheme:dark}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px}
+.wrap{max-width:1180px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:18px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(34px,6vw,52px);line-height:.95;margin:4px 0 0;text-transform:uppercase;letter-spacing:.01em;text-wrap:balance}
+.modo{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface)}
+.pill.estudio{border-color:var(--ink);background:var(--ink);color:var(--paper)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px;font-weight:500}
+.btn:hover{border-color:var(--ink)}
+.btn.prim{background:var(--ink);color:var(--paper);border-color:var(--ink);font-weight:600}
+.btn:disabled{opacity:.5;cursor:default}
+.barra{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border-block:1px solid var(--line);padding-block:12px}
+.nav{display:flex;align-items:center;gap:6px}
+.nav .flecha{width:38px;height:38px;padding:0;font-size:18px}
+.mes{font-family:var(--display);font-weight:600;font-size:28px;text-transform:uppercase;min-width:9.5ch;text-align:center;line-height:1}
+.filtros{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:transparent;border-radius:999px;padding:6px 12px;font-weight:500}
+.chip[aria-pressed="true"]{background:var(--surface);border-color:var(--ink);font-weight:600}
+.dot{width:10px;height:10px;border-radius:2px;flex:none}
+.dot.a{background:var(--a)} .dot.b{background:var(--b)}
+.dot.mix{background:linear-gradient(90deg,var(--a) 50%,var(--b) 50%)}
+.aviso{padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface)}
+.aviso.error{border-color:var(--warn);color:var(--warn)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:24px;align-items:start}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+.cal{display:grid;gap:8px;min-width:0}
+.semana,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.semana span{font-size:12px;font-weight:600;letter-spacing:.1em;color:var(--muted);text-align:center}
+.dia{position:relative;display:grid;grid-template-rows:auto 1fr;gap:6px;min-height:96px;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);text-align:left}
+.dia:hover{border-color:var(--muted)}
+.dia.fuera{background:transparent;border-style:dashed;opacity:.55}
+.dia.pasado{opacity:.6}
+.dia.sel{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.num{font-variant-numeric:tabular-nums;font-weight:600;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+.dia.hoy .num span:first-child{background:var(--ink);color:var(--paper);border-radius:4px;padding:0 5px}
+.lleno{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.carriles{display:flex;gap:4px;min-height:58px}
+.carril{position:relative;flex:1;background:var(--free);border-radius:3px;overflow:hidden}
+.bloque{position:absolute;left:0;right:0;border-radius:2px}
+.bloque.a{background:var(--a)} .bloque.b{background:var(--b)}
+.nota-cal{font-size:13px;color:var(--muted);margin:0}
+@media (max-width:560px){
+  .dia{min-height:70px;padding:4px;gap:4px}
+  .carriles{min-height:40px;gap:2px}
+  .num{font-size:12px}
+  .lleno{display:none}
+  .mes{font-size:24px}
+}
+.panel{display:grid;gap:16px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.panel h2{font-family:var(--display);font-weight:800;font-size:26px;text-transform:uppercase;margin:0;line-height:1;text-wrap:balance}
+.panel h3{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;font-weight:600}
+.art{display:grid;gap:6px}
+.art-nom{display:flex;align-items:center;gap:8px;font-weight:600}
+.lista{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.res{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:8px 10px;border-radius:6px;background:var(--paper);border-left:4px solid var(--a)}
+.res.b{border-left-color:var(--b)}
+.res .hora{font-variant-numeric:tabular-nums;font-weight:600}
+.res .txt{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.res .borrar{border:0;background:none;color:var(--muted);font-size:13px;padding:2px 4px;text-decoration:underline;flex:none}
+.res .borrar.conf{color:var(--warn);font-weight:600}
+.libre{font-size:14px;color:var(--ok);font-weight:500;margin:0}
+hr{border:0;border-top:1px solid var(--line);margin:0}
+form{display:grid;gap:10px}
+.fila{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:grid;gap:4px;font-size:13px;font-weight:500;color:var(--muted)}
+label.check{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:14px}
+input,select{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--paper);color:var(--ink);min-width:0;width:100%;box-sizing:border-box}
+input[type=checkbox]{width:auto}
+.ayuda{font-size:12px;color:var(--muted);margin:0}
+.err{font-size:13px;color:var(--warn);margin:0}
+details summary{cursor:pointer;font-weight:600}
+details form{margin-top:10px}
+@media (prefers-reduced-motion:no-preference){.dia,.chip,.btn{transition:border-color .15s,background .15s}}
+</style>
+<div id="app"></div>
+<script id="datos" type="application/json">{"estudio":"Nuestro estudio","artistas":[{"id":"a","nombre":"Tatuador 1"},{"id":"b","nombre":"Tatuador 2"}],"reservas":[]}</script>
+<script id="app-js">
+(function(){
+  var DATOS = JSON.parse(document.getElementById('datos').textContent);
+  var RESET = ':root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px/1.4 system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}';
+  var FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap">';
+  var H_INI = 10, H_FIN = 21; // jornada que dibuja cada franja
+  var DIAS = ['L','M','X','J','V','S','D'];
+
+  function iso(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  function min(h){ var p=h.split(':'); return (+p[0])*60+(+p[1]); }
+  function fecha(s){ var p=s.split('-'); return new Date(+p[0],+p[1]-1,+p[2]); }
+  function leer(k,def){ try{ var v=localStorage.getItem('agenda-'+k); return v===null?def:JSON.parse(v); }catch(e){ return def; } }
+  function guardarPref(k,v){ try{ localStorage.setItem('agenda-'+k,JSON.stringify(v)); }catch(e){} }
+  function h(tag,attrs){
+    var el=document.createElement(tag);
+    for(var k in (attrs||{})){
+      var v=attrs[k]; if(v===null||v===undefined||v===false) continue;
+      if(k.slice(0,2)==='on') el.addEventListener(k.slice(2),v);
+      else if(k==='class') el.className=v;
+      else if(k==='style') el.setAttribute('style',v);
+      else if(k in el && typeof v!=='string') el[k]=v;
+      else el.setAttribute(k,v===true?'':v);
+    }
+    for(var i=2;i<arguments.length;i++){
+      var c=arguments[i]; if(c===null||c===undefined||c===false) continue;
+      (Array.isArray(c)?c:[c]).forEach(function(x){ if(x!==null&&x!==undefined&&x!==false) el.appendChild(typeof x==='string'?document.createTextNode(x):x); });
+    }
+    return el;
+  }
+
+  var hoy = iso(new Date());
+  var st = {
+    anio: new Date().getFullYear(), mes: new Date().getMonth(),
+    dia: hoy, filtro: leer('filtro','todos'),
+    puedeEditar: false, verComoCliente: leer('cliente',false),
+    guardando: false, aviso: null, borrarId: null, errForm: ''
+  };
+
+  function estudio(){ return st.puedeEditar && !st.verComoCliente; }
+  function artistasVisibles(){ return DATOS.artistas.filter(function(a){ return st.filtro==='todos'||st.filtro===a.id; }); }
+  function nombre(id){ var a=DATOS.artistas.find(function(x){return x.id===id;}); return a?a.nombre:id; }
+  function delDia(dia,art){
+    return DATOS.reservas.filter(function(r){ return r.fecha===dia && r.artista===art; })
+      .sort(function(x,y){ return (x.todoDia?-1:min(x.inicio)) - (y.todoDia?-1:min(y.inicio)); });
+  }
+  function rango(r){ return r.todoDia ? 'Todo el día' : r.inicio+' – '+r.fin; }
+
+  // ---------- guardar: la página se vuelve a publicar con los datos nuevos ----------
+  function documento(nuevo){
+    var json = JSON.stringify(nuevo).replace(/</g,'\\u003c');
+    return '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>'+RESET+'</style></head><body>'
+      + '<title>Agenda de Tatuajes</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'+FONTS+'\n'
+      + '<style id="estilos">'+document.getElementById('estilos').textContent+'</style>\n'
+      + '<div id="app"></div>\n'
+      + '<script id="datos" type="application/json">'+json+'<\/script>\n'
+      + '<script id="app-js">'+document.getElementById('app-js').textContent+'<\/script>\n'
+      + '</body></html>';
+  }
+  async function guardar(nuevo){
+    st.guardando=true; st.aviso={txt:'Guardando…'}; render();
+    try{
+      var art = window.claude && window.claude.use ? await window.claude.use('artifact') : null;
+      if(!art) throw {code:'not_granted'};
+      await art.publish(documento(nuevo));
+      st.aviso={txt:'Guardado. Actualizando la agenda…'};
+    }catch(e){
+      var c=e&&e.code;
+      if(c==='conflict') st.aviso={txt:'El otro tatuador guardó un cambio a la vez. La agenda se recarga con su versión; vuelve a hacer tu cambio.',error:true};
+      else if(['not_writer','not_granted','consent_required','capability_disabled','capability_removed','not_declared'].indexOf(c)>=0){
+        st.puedeEditar=false; st.aviso={txt:'Esta vista es solo de consulta: para añadir reservas hace falta acceso de edición.',error:true};
+      } else st.aviso={txt:'No se pudo guardar'+(c?' ('+c+')':'')+'. Prueba otra vez en unos segundos.',error:true};
+    }
+    st.guardando=false; render();
+  }
+  function copia(){ return JSON.parse(JSON.stringify(DATOS)); }
+
+  // ---------- render ----------
+  function render(){
+    var app=document.getElementById('app'); app.textContent='';
+    app.appendChild(h('div',{class:'wrap'}, cabecera(), barra(), st.aviso?h('div',{class:'aviso'+(st.aviso.error?' error':''),role:'status'},st.aviso.txt):null,
+      h('div',{class:'layout'}, calendario(), panel())));
+  }
+
+  function cabecera(){
+    return h('header',{class:'top'},
+      h('div',null, h('div',{class:'eyebrow'},'Agenda de reservas'), h('h1',null,DATOS.estudio)),
+      h('div',{class:'modo'},
+        h('span',{class:'pill'+(estudio()?' estudio':'')}, estudio()?'Modo estudio':'Disponibilidad'),
+        st.puedeEditar ? h('button',{class:'btn',onclick:function(){ st.verComoCliente=!st.verComoCliente; guardarPref('cliente',st.verComoCliente); render(); }},
+          st.verComoCliente?'Volver al modo estudio':'Ver como cliente') : null));
+  }
+
+  function barra(){
+    var nombreMes = new Date(st.anio,st.mes,1).toLocaleDateString('es-ES',{month:'long',year:'numeric'});
+    function mover(n){ var d=new Date(st.anio,st.mes+n,1); st.anio=d.getFullYear(); st.mes=d.getMonth(); render(); }
+    var chips=[{id:'todos',nombre:'Todo el estudio',cls:'mix'}].concat(DATOS.artistas.map(function(a){return {id:a.id,nombre:a.nombre,cls:a.id};}));
+    return h('div',{class:'barra'},
+      h('div',{class:'nav'},
+        h('button',{class:'btn flecha','aria-label':'Mes anterior',onclick:function(){mover(-1);}},'‹'),
+        h('div',{class:'mes','aria-live':'polite'},nombreMes),
+        h('button',{class:'btn flecha','aria-label':'Mes siguiente',onclick:function(){mover(1);}},'›'),
+        h('button',{class:'btn',onclick:function(){ var d=new Date(); st.anio=d.getFullYear(); st.mes=d.getMonth(); st.dia=hoy; render(); }},'Hoy')),
+      h('div',{class:'filtros',role:'group','aria-label':'Ver agenda de'}, chips.map(function(c){
+        return h('button',{class:'chip','aria-pressed':String(st.filtro===c.id),onclick:function(){ st.filtro=c.id; guardarPref('filtro',c.id); render(); }},
+          h('span',{class:'dot '+c.cls}), c.nombre);
+      })));
+  }
+
+  function calendario(){
+    var primero=new Date(st.anio,st.mes,1);
+    var desfase=(primero.getDay()+6)%7; // lunes primero
+    var inicio=new Date(st.anio,st.mes,1-desfase);
+    var celdas=[]; var arts=artistasVisibles();
+    var total = Math.ceil((desfase+new Date(st.anio,st.mes+1,0).getDate())/7)*7;
+    for(var i=0;i<total;i++){
+      var d=new Date(inicio.getFullYear(),inicio.getMonth(),inicio.getDate()+i), s=iso(d);
+      var etiqueta=[d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})];
+      var todosLlenos=true;
+      var carriles=arts.map(function(a){
+        var rs=delDia(s,a.id);
+        etiqueta.push(a.nombre+': '+(rs.length?rs.map(rango).join(', '):'libre'));
+        if(!rs.some(function(r){return r.todoDia;})) todosLlenos=false;
+        return h('div',{class:'carril'}, rs.map(function(r){
+          var ini=r.todoDia?H_INI*60:Math.max(min(r.inicio),H_INI*60), fin=r.todoDia?H_FIN*60:Math.min(min(r.fin),H_FIN*60);
+          if(fin<=ini) return null;
+          var span=(H_FIN-H_INI)*60;
+          return h('div',{class:'bloque '+a.id,style:'top:'+((ini-H_INI*60)/span*100)+'%;height:'+((fin-ini)/span*100)+'%'});
+        }));
+      });
+      (function(s){
+        celdas.push(h('button',{
+          class:'dia'+(d.getMonth()!==st.mes?' fuera':'')+(s<hoy?' pasado':'')+(s===hoy?' hoy':'')+(s===st.dia?' sel':''),
+          'aria-label':etiqueta.join('. '),'aria-pressed':String(s===st.dia),
+          onclick:function(){ st.dia=s; st.borrarId=null; st.errForm=''; render(); }},
+          h('div',{class:'num'},h('span',null,String(d.getDate())), todosLlenos&&arts.length?h('span',{class:'lleno'},'Completo'):null),
+          h('div',{class:'carriles','aria-hidden':'true'},carriles)));
+      })(s);
+    }
+    return h('section',{class:'cal','aria-label':'Calendario'},
+      h('div',{class:'semana','aria-hidden':'true'},DIAS.map(function(x){return h('span',null,x);})),
+      h('div',{class:'grid'},celdas),
+      h('p',{class:'nota-cal'},'Cada franja es la jornada de '+H_INI+':00 a '+H_FIN+':00 de un tatuador. Lo pintado está reservado; lo gris, libre.'));
+  }
+
+  function panel(){
+    var titulo=fecha(st.dia).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
+    var bloques=artistasVisibles().map(function(a){
+      var rs=delDia(st.dia,a.id);
+      return h('div',{class:'art'},
+        h('div',{class:'art-nom'},h('span',{class:'dot '+a.id}),a.nombre),
+        rs.length ? h('ul',{class:'lista'}, rs.map(function(r){
+          return h('li',{class:'res '+a.id},
+            h('div',null,h('div',{class:'hora'},rango(r)), h('div',{class:'txt'}, estudio()&&r.nota?r.nota:'Reservado')),
+            estudio()?h('button',{class:'borrar'+(st.borrarId===r.id?' conf':''),disabled:st.guardando,onclick:function(){
+              if(st.borrarId!==r.id){ st.borrarId=r.id; render(); return; }
+              var n=copia(); n.reservas=n.reservas.filter(function(x){return x.id!==r.id;}); guardar(n);
+            }}, st.borrarId===r.id?'¿Seguro? Borrar':'Borrar'):null);
+        })) : h('p',{class:'libre'},'Libre todo el día'));
+    });
+    return h('aside',{class:'panel','aria-label':'Día seleccionado'},
+      h('h2',null,titulo), bloques,
+      estudio()?[h('hr'),formulario(),h('hr'),ajustes()]:
+        h('p',{class:'ayuda'},'¿Te interesa un hueco libre? Escríbenos para reservarlo.'));
+  }
+
+  function formulario(){
+    var f=h('form',{onsubmit:function(ev){
+      ev.preventDefault();
+      var r={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), artista:f.artista.value, fecha:f.fecha.value,
+        todoDia:f.todoDia.checked, inicio:f.inicio.value, fin:f.fin.value, nota:f.nota.value.trim().slice(0,120)};
+      if(!r.fecha){ st.errForm='Elige una fecha.'; return render(); }
+      if(!r.todoDia && (!r.inicio||!r.fin||min(r.fin)<=min(r.inicio))){ st.errForm='La hora de fin tiene que ser posterior a la de inicio.'; return render(); }
+      if(r.todoDia){ r.inicio=''; r.fin=''; }
+      var choque=DATOS.reservas.find(function(x){
+        if(x.fecha!==r.fecha||x.artista!==r.artista) return false;
+        if(x.todoDia||r.todoDia) return true;
+        return min(r.inicio)<min(x.fin) && min(x.inicio)<min(r.fin);
+      });
+      if(choque){ st.errForm=nombre(r.artista)+' ya tiene una reserva ese día de '+rango(choque)+'.'; return render(); }
+      st.errForm=''; st.dia=r.fecha;
+      var n=copia(); n.reservas.push(r); guardar(n);
+    }},
+      h('h3',null,'Nueva reserva'),
+      h('label',null,'Tatuador', h('select',{id:'f-artista',name:'artista'}, DATOS.artistas.map(function(a){
+        return h('option',{value:a.id,selected:st.filtro===a.id},a.nombre); }))),
+      h('label',null,'Fecha', h('input',{id:'f-fecha',name:'fecha',type:'date',value:st.dia,required:true})),
+      h('label',{class:'check'}, h('input',{id:'f-tododia',name:'todoDia',type:'checkbox',onchange:function(e){
+        f.inicio.disabled=f.fin.disabled=e.target.checked; }}), 'Todo el día (sesión larga, vacaciones…)'),
+      h('div',{class:'fila'},
+        h('label',null,'Desde', h('input',{id:'f-inicio',name:'inicio',type:'time',value:'11:00',step:'900'})),
+        h('label',null,'Hasta', h('input',{id:'f-fin',name:'fin',type:'time',value:'14:00',step:'900'}))),
+      h('label',null,'Nota interna', h('input',{id:'f-nota',name:'nota',type:'text',maxlength:'120',placeholder:'Ej.: brazo, 2ª sesión'})),
+      h('p',{class:'ayuda'},'Los clientes no ven la nota, pero queda guardada en la página: no pongas teléfonos ni datos personales.'),
+      st.errForm?h('p',{class:'err',role:'alert'},st.errForm):null,
+      h('button',{class:'btn prim',type:'submit',disabled:st.guardando}, st.guardando?'Guardando…':'Añadir reserva'));
+    return f;
+  }
+
+  function ajustes(){
+    var f=h('form',{onsubmit:function(ev){
+      ev.preventDefault();
+      var n=copia(); n.estudio=f.estudio.value.trim()||n.estudio;
+      n.artistas.forEach(function(a){ a.nombre=(f['art-'+a.id].value.trim()||a.nombre).slice(0,40); });
+      guardar(n);
+    }},
+      h('label',null,'Nombre del estudio', h('input',{id:'a-estudio',name:'estudio',type:'text',maxlength:'60',value:DATOS.estudio})),
+      DATOS.artistas.map(function(a,i){ return h('label',null,'Tatuador '+(i+1), h('input',{id:'a-'+a.id,name:'art-'+a.id,type:'text',maxlength:'40',value:a.nombre})); }),
+      h('button',{class:'btn',type:'submit',disabled:st.guardando},'Guardar nombres'));
+    return h('details',null,h('summary',null,'Nombres del estudio y tatuadores'),f);
+  }
+
+  render();
+  (async function(){
+    try{
+      var u = window.claude && window.claude.use ? await window.claude.use('user') : null;
+      if(u && await u.canEdit()){ st.puedeEditar=true; render(); }
+    }catch(e){}
+  })();
+})();
+</script>
