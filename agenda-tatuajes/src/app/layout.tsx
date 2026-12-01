@@ -1,10 +1,8 @@
 import type { Metadata, Viewport } from 'next';
-import { Manrope, Unbounded } from 'next/font/google';
+import '@fontsource-variable/unbounded';
+import '@fontsource-variable/manrope';
 import { ESTUDIO } from '@/lib/estudio';
 import './globals.css';
-
-const unbounded = Unbounded({ subsets: ['latin'], weight: ['500', '700'], variable: '--font-unbounded' });
-const manrope = Manrope({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-manrope' });
 
 export const metadata: Metadata = {
   title: { default: `Agenda · ${ESTUDIO.nombre}`, template: `%s · ${ESTUDIO.nombre}` },
@@ -20,7 +18,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className={`${unbounded.variable} ${manrope.variable} h-full antialiased`}>
+    <html lang="es" className="h-full antialiased">
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
