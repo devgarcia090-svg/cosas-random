@@ -39,7 +39,8 @@ select set_config('request.jwt.claim.sub', :u_josan, false);
 
 -- Misma hora que Sergio pero otro tatuador: entra.
 insert into reservas (tatuador_id, fecha, inicio, fin, cliente) values (:josan, current_date + 3, '11:00', '14:00', 'Pablo');
-select 'T3  Josan ve las del estudio: ' || count(*) || '   (esperado 3)' from reservas;
+select 'T3  Josan sólo lee las suyas: ' || count(*) || '   (esperado 1)' from reservas;
+select 'T3b Josan ve las horas de Sergio: ' || count(*) || '   (esperado 2)' from ocupacion(current_date, current_date + 30) where tatuador_id = :sergio;
 
 -- No puede borrar ni cambiar las de Sergio.
 with b as (delete from reservas where tatuador_id = :sergio returning 1) select 'T4  borra de Sergio: ' || count(*) || '   (esperado 0)' from b;
@@ -51,6 +52,10 @@ set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 
 select 'T6  público ve ocupación: ' || count(*) || '   (esperado 3)' from ocupacion(current_date, current_date + 30);
+-- Lo único que devuelve al público son estas columnas: nada de cliente, contacto, nota ni dinero.
+select 'T6b columnas públicas: ' || string_agg(attname, ',' order by attnum) || '   (esperado tatuador_id,fecha,inicio,fin)'
+  from (select unnest(proargnames) as attname, generate_subscripts(proargnames, 1) as attnum
+        from pg_proc where proname = 'ocupacion') a where attname not in ('desde', 'hasta');
 select 'T7  rango > 2 meses: ' || count(*) || '   (esperado 0)' from ocupacion(current_date, current_date + 100);
 -- Leer reservas directamente: sin permiso.
 select count(*) from reservas;

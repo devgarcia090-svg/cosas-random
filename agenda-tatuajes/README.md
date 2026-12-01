@@ -24,8 +24,14 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
   entregado. El panel hace la resta y muestra lo que falta por cobrar («Sin
   señal», «Falta por cobrar: 150 €» o «Pagado entero»). Con **Apuntar pago** se
   actualiza cuando el cliente da más dinero.
-- Calendario con las reservas de los dos, para coordinarse. Cada uno sólo puede
-  crear o borrar las suyas.
+- **Editar** cualquier dato de una reserva: día, horas, cliente, contacto, nota,
+  precio y lo entregado.
+- **Facturación** por mes: estimado (suma de los precios de las reservas del
+  mes), cobrado (señales y pagos entregados), lo que falta por cobrar y la lista
+  de reservas con lo pendiente de cada una.
+- Calendario con las dos agendas para coordinarse. **Cada tatuador sólo ve lo
+  suyo**: de su compañero ve las horas ocupadas, sin clientes, notas ni dinero
+  (lo impide la base de datos, no sólo la pantalla).
 - Una reserva no se puede solapar con otra del mismo tatuador; lo impide la
   base de datos.
 - `/panel/qr/`: cartel para imprimir con un QR grande del estudio y uno por tatuador.
@@ -49,6 +55,7 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
 2. En **SQL Editor** ejecuta, en este orden:
    - `supabase/migrations/0001_agenda.sql`
    - `supabase/migrations/0002_pagos.sql`
+   - `supabase/migrations/0003_cada_uno_lo_suyo.sql`
    - `supabase/seed.sql` (da de alta a Sergio y Josan)
 3. En **Authentication → Sign In / Providers**, desactiva **Allow new users to
    sign up**. Las cuentas las creas tú: así nadie más puede registrarse.
@@ -105,8 +112,9 @@ Los permisos y las reglas se prueban en SQL, que es donde viven:
 psql "$DATABASE_URL" -f supabase/tests/01_pruebas.sql
 ```
 
-Comprueba que no se solapan reservas, que un tatuador no puede tocar las del
-otro ni ver sus solicitudes, que el público sólo ve horas ocupadas (ni clientes,
+Comprueba que no se solapan reservas, que un tatuador no puede leer, tocar ni
+ver los clientes o el dinero del otro (sólo sus horas ocupadas), ni sus
+solicitudes, que el público sólo ve horas ocupadas (ni clientes,
 ni notas, ni solicitudes, ni pagos), que aceptar una solicitud crea la reserva
 una sola vez con su precio y señal, y que no se aceptan importes negativos. Las líneas `ERROR` que salen son los intentos que tienen que fallar. Contra
 un Postgres local sin Supabase, ejecuta antes
@@ -116,10 +124,5 @@ un Postgres local sin Supabase, ejecuta antes
 
 - **Avisos**: ahora el tatuador ve las solicitudes al abrir el panel. Se puede
   añadir un aviso por correo o Telegram cuando llega una nueva.
-- **Editar una reserva**: de momento se borra y se crea otra (los pagos sí se
-  pueden cambiar).
-- **Pagos entre compañeros**: el panel sólo enseña a cada uno sus propios pagos,
-  pero la base de datos deja que los dos tatuadores lean todas las reservas del
-  estudio. Si el dinero de cada uno tiene que ser privado, se cierra en la RLS.
 - **Límite de solicitudes**: hay una trampa para bots, pero nada impide que
   alguien envíe muchas a mano. Si pasa, se añade un límite por día.

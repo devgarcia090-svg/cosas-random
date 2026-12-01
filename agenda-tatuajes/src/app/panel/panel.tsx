@@ -1,15 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Calendario, Leyenda } from '@/components/calendario';
 import { Cabecera } from '@/components/cabecera';
 import { rangoVisible, useTatuadores } from '@/lib/datos';
 import { colorDe } from '@/lib/estudio';
 import { aCents, euros, estadoPago } from '@/lib/dinero';
-import { diaLargo, hoy, rango } from '@/lib/fechas';
+import { deIso, diaLargo, esTodoElDia, hoy, nombreMes, rango } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
-import type { Reserva, Solicitud, Tatuador } from '@/lib/types';
+import type { Ocupacion, Reserva, Solicitud, Tatuador } from '@/lib/types';
 import { EnlacesContacto } from './contacto';
 import { Login } from './login';
 import { useSesion } from './sesion';
@@ -50,34 +50,57 @@ function Salir() {
 
 function Escritorio({ yo, tatuadores }: { yo: Tatuador; tatuadores: Tatuador[] }) {
   const ahora = new Date();
+  const [vista, setVista] = useState<'agenda' | 'facturacion'>('agenda');
   const [anio, setAnio] = useState(ahora.getFullYear());
   const [mes, setMes] = useState(ahora.getMonth());
   const [dia, setDia] = useState(hoy());
-  const [reservas, setReservas] = useState<Reserva[]>([]);
+  const [mias, setMias] = useState<Reserva[]>([]);
+  const [otras, setOtras] = useState<Reserva[]>([]);
   const [solicitudes, setSolicitudes] = useState<Solicitud[]>([]);
   const [version, setVersion] = useState(0);
-  const recargar = useCallback(() => setVersion((v) => v + 1), []);
+  const recargar = () => setVersion((v) => v + 1);
+  /** Tras guardar, muestra el día de la reserva (aunque se haya movido de mes). */
+  const irA = (fecha?: string) => {
+    if (fecha) {
+      const d = deIso(fecha);
+      setAnio(d.getFullYear());
+      setMes(d.getMonth());
+      setDia(fecha);
+    }
+    recargar();
+  };
 
   useEffect(() => {
     const { desde, hasta } = rangoVisible(anio, mes);
     const sb = supabase();
-    sb.from('reservas').select('*').gte('fecha', desde).lte('fecha', hasta).order('inicio')
-      .then(({ data }) => setReservas((data as Reserva[]) ?? []));
+    // Lo mío, completo. Del compañero, sólo las horas ocupadas (como el público).
+    sb.from('reservas').select('*').eq('tatuador_id', yo.id).gte('fecha', desde).lte('fecha', hasta).order('inicio')
+      .then(({ data }) => setMias((data as Reserva[]) ?? []));
+    sb.rpc('ocupacion', { desde, hasta }).then(({ data }) =>
+      setOtras(((data as Ocupacion[]) ?? [])
+        .filter((o) => o.tatuador_id !== yo.id)
+        .map((o) => ({ ...o, id: `${o.tatuador_id}-${o.fecha}-${o.inicio}`, cliente: '', contacto: '', nota: '', precio_cents: null, entregado_cents: 0 }))));
     sb.from('solicitudes').select('*').eq('estado', 'pendiente').order('created_at')
       .then(({ data }) => setSolicitudes((data as Solicitud[]) ?? []));
-  }, [anio, mes, version]);
+  }, [anio, mes, version, yo.id]);
+
+  const todas = [...mias, ...otras];
+  const cambiarMes = (a: number, m: number) => {
+    setAnio(a);
+    setMes(m);
+  };
 
   return (
     <>
       <Cabecera
         derecha={
-          <span className="flex items-center gap-4">
+          <span className="flex items-center gap-4 whitespace-nowrap">
             <Link href="/panel/qr/" className="text-sm text-tenue hover:text-texto">Cartel QR</Link>
             <Salir />
           </span>
         }
       />
-      <main className="gutter mx-auto flex w-full max-w-6xl flex-col gap-8 pt-2 pb-12">
+      <main className="gutter mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-8 pt-2 pb-12">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h1 className="flex items-center gap-3 font-display text-3xl">
             <span className="size-3.5 rounded" style={{ background: colorDe(yo.slug) }} />
@@ -86,41 +109,169 @@ function Escritorio({ yo, tatuadores }: { yo: Tatuador; tatuadores: Tatuador[] }
           <Link href={`/${yo.slug}/`} className="text-sm text-tenue hover:text-texto">Ver mi agenda pública →</Link>
         </div>
 
-        <Solicitudes solicitudes={solicitudes} onCambio={recargar} />
+        <div className="flex gap-1 self-start rounded-full border border-borde p-1" role="tablist" aria-label="Secciones del panel">
+          {([['agenda', 'Agenda'], ['facturacion', 'Facturación']] as const).map(([id, nombre]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={vista === id}
+              onClick={() => setVista(id)}
+              className="rounded-full px-4 py-1.5 text-sm font-semibold text-tenue aria-selected:bg-elevada aria-selected:text-texto"
+            >
+              {nombre}
+              {id === 'agenda' && solicitudes.length ? (
+                <span className="atardecer ml-2 rounded-full px-1.5 text-xs text-noche">{solicitudes.length}</span>
+              ) : null}
+            </button>
+          ))}
+        </div>
 
-        <section className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-          <Calendario
-            anio={anio}
-            mes={mes}
-            onMes={(a, m) => {
-              setAnio(a);
-              setMes(m);
-            }}
-            tatuadores={tatuadores}
-            ocupado={reservas}
-            dia={dia}
-            onDia={setDia}
-          />
-          <aside className="flex flex-col gap-5 rounded-2xl border border-borde bg-superficie p-5" aria-label="Día seleccionado">
-            <div className="flex flex-col gap-2">
-              <h2 className="font-display text-lg">{diaLargo(dia)}</h2>
-              <Leyenda tatuadores={tatuadores} />
-            </div>
-            {tatuadores.map((t) => (
-              <ReservasDelDia
-                key={t.id}
-                tatuador={t}
-                mia={t.id === yo.id}
-                reservas={reservas.filter((r) => r.fecha === dia && r.tatuador_id === t.id)}
-                onCambio={recargar}
+        {vista === 'facturacion' ? (
+          <Facturacion anio={anio} mes={mes} onMes={cambiarMes} reservas={mias} onCambio={irA} />
+        ) : (
+          <>
+            <Solicitudes solicitudes={solicitudes} onCambio={recargar} />
+
+            <section className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+              <Calendario
+                anio={anio}
+                mes={mes}
+                onMes={cambiarMes}
+                tatuadores={tatuadores}
+                ocupado={todas}
+                dia={dia}
+                onDia={setDia}
               />
-            ))}
-            <hr className="border-borde" />
-            <NuevaReserva key={`${dia}-${version}`} yo={yo} dia={dia} onCreada={(f) => { setDia(f); recargar(); }} />
-          </aside>
-        </section>
+              <aside className="flex flex-col gap-5 rounded-2xl border border-borde bg-superficie p-5" aria-label="Día seleccionado">
+                <div className="flex flex-col gap-2">
+                  <h2 className="font-display text-lg">{diaLargo(dia)}</h2>
+                  <Leyenda tatuadores={tatuadores} />
+                </div>
+                {tatuadores.map((t) => (
+                  <ReservasDelDia
+                    key={t.id}
+                    tatuador={t}
+                    mia={t.id === yo.id}
+                    reservas={todas.filter((r) => r.fecha === dia && r.tatuador_id === t.id)}
+                    onCambio={irA}
+                  />
+                ))}
+                <hr className="border-borde" />
+                <NuevaReserva key={`${dia}-${version}`} yo={yo} dia={dia} onCreada={irA} />
+              </aside>
+            </section>
+          </>
+        )}
       </main>
     </>
+  );
+}
+
+// ------------------------------------------------------------- facturación --
+
+function Facturacion({ anio, mes, onMes, reservas, onCambio }: {
+  anio: number; mes: number; onMes: (anio: number, mes: number) => void; reservas: Reserva[]; onCambio: (fecha?: string) => void;
+}) {
+  const [editar, setEditar] = useState<string | null>(null);
+  const prefijo = `${anio}-${String(mes + 1).padStart(2, '0')}-`;
+  const delMes = reservas
+    .filter((r) => r.fecha.startsWith(prefijo))
+    .sort((a, b) => (a.fecha + a.inicio).localeCompare(b.fecha + b.inicio));
+  const estimado = delMes.reduce((t, r) => t + (r.precio_cents ?? 0), 0);
+  const cobrado = delMes.reduce((t, r) => t + r.entregado_cents, 0);
+  const pendiente = delMes.reduce((t, r) => t + Math.max((r.precio_cents ?? 0) - r.entregado_cents, 0), 0);
+  const sinPrecio = delMes.filter((r) => r.precio_cents === null).length;
+  const mover = (n: number) => {
+    const d = new Date(anio, mes + n, 1);
+    onMes(d.getFullYear(), d.getMonth());
+  };
+
+  return (
+    <section className="flex min-w-0 flex-col gap-6" aria-labelledby="t-facturacion">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="t-facturacion" className="font-display text-xl">Facturación de {nombreMes(anio, mes).toLowerCase()}</h2>
+        <div className="flex gap-1.5">
+          <button type="button" aria-label="Mes anterior" onClick={() => mover(-1)} className="grid size-9 place-items-center rounded-full border border-borde text-lg hover:border-tenue">‹</button>
+          <button type="button" aria-label="Mes siguiente" onClick={() => mover(1)} className="grid size-9 place-items-center rounded-full border border-borde text-lg hover:border-tenue">›</button>
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Cifra titulo="Estimado del mes" valor={euros(estimado)} detalle={`Precio de ${delMes.length - sinPrecio} reserva${delMes.length - sinPrecio === 1 ? '' : 's'}`} />
+        <Cifra titulo="Cobrado" valor={euros(cobrado)} detalle="Señales y pagos entregados" tono="text-ok" />
+        <Cifra titulo="Falta por cobrar" valor={euros(pendiente)} detalle={estimado ? `${Math.round((cobrado / estimado) * 100)} % cobrado` : 'Sin precios este mes'} tono="text-naranja" />
+      </div>
+      {estimado > 0 ? (
+        <div className="h-2 overflow-hidden rounded-full bg-libre" aria-hidden>
+          <div className="atardecer h-full rounded-full" style={{ width: `${Math.min(100, (cobrado / estimado) * 100)}%` }} />
+        </div>
+      ) : null}
+      {sinPrecio ? (
+        <p className="text-sm text-aviso">
+          {sinPrecio} reserva{sinPrecio === 1 ? '' : 's'} sin precio: no cuenta{sinPrecio === 1 ? '' : 'n'} en el estimado hasta que le pongas uno.
+        </p>
+      ) : null}
+
+      {delMes.length ? (
+        <div className="relative min-w-0 overflow-x-auto rounded-2xl border border-borde">
+          <table className="w-full min-w-[36rem] text-sm tabular-nums">
+            <thead className="bg-superficie text-left text-xs tracking-wider text-tenue uppercase">
+              <tr>
+                <th className="px-4 py-3 font-semibold">Día</th>
+                <th className="px-4 py-3 font-semibold">Cliente</th>
+                <th className="px-4 py-3 text-right font-semibold">Precio</th>
+                <th className="px-4 py-3 text-right font-semibold">Entregado</th>
+                <th className="px-4 py-3 text-right font-semibold">Falta</th>
+                <th className="px-4 py-3"><span className="sr-only">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {delMes.map((r) => editar === r.id ? (
+                <tr key={r.id} className="border-t border-borde">
+                  <td colSpan={6} className="p-4">
+                    <div className="max-w-md">
+                      <EditarReserva r={r} onHecho={(fecha) => { setEditar(null); if (fecha) onCambio(fecha); }} />
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                <tr key={r.id} className="border-t border-borde">
+                  <td className="px-4 py-3 whitespace-nowrap">{deIso(r.fecha).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })}</td>
+                  <td className="px-4 py-3">{r.cliente || <span className="text-tenue">Sin nombre</span>}</td>
+                  <td className="px-4 py-3 text-right">{r.precio_cents === null ? <span className="text-aviso">Sin precio</span> : euros(r.precio_cents)}</td>
+                  <td className="px-4 py-3 text-right">{euros(r.entregado_cents)}</td>
+                  <td className="px-4 py-3 text-right font-semibold">
+                    {r.precio_cents === null ? '—' : r.entregado_cents >= r.precio_cents
+                      ? <span className="text-ok">Pagado</span>
+                      : <span className="text-naranja">{euros(r.precio_cents - r.entregado_cents)}</span>}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <button type="button" onClick={() => setEditar(r.id)} className="text-xs font-semibold underline underline-offset-2">Editar</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="text-sm text-tenue">No tienes reservas este mes. Cuando añadas reservas con precio, aquí verás lo que vas a facturar.</p>
+      )}
+      <p className="text-xs text-tenue">
+        Cuenta las reservas con fecha en este mes. «Cobrado» incluye las señales de esas citas aunque las dieran antes.
+        Sólo ves tus reservas: los números de tu compañero son suyos.
+      </p>
+    </section>
+  );
+}
+
+function Cifra({ titulo, valor, detalle, tono = '' }: { titulo: string; valor: string; detalle: string; tono?: string }) {
+  return (
+    <div className="flex flex-col gap-1 rounded-2xl border border-borde bg-superficie p-5">
+      <span className="text-xs font-semibold tracking-wider text-tenue uppercase">{titulo}</span>
+      <span className={`font-display text-3xl tabular-nums ${tono}`}>{valor}</span>
+      <span className="text-xs text-tenue">{detalle}</span>
+    </div>
   );
 }
 
@@ -228,10 +379,10 @@ function TarjetaSolicitud({ s, onCambio }: { s: Solicitud; onCambio: () => void 
 // ---------------------------------------------------------------- reservas --
 
 function ReservasDelDia({ tatuador, mia, reservas, onCambio }: {
-  tatuador: Tatuador; mia: boolean; reservas: Reserva[]; onCambio: () => void;
+  tatuador: Tatuador; mia: boolean; reservas: Reserva[]; onCambio: (fecha?: string) => void;
 }) {
   const [borrar, setBorrar] = useState<string | null>(null);
-  const [pago, setPago] = useState<string | null>(null);
+  const [editar, setEditar] = useState<string | null>(null);
 
   async function confirmarBorrado(id: string) {
     await supabase().from('reservas').delete().eq('id', id);
@@ -248,7 +399,11 @@ function ReservasDelDia({ tatuador, mia, reservas, onCambio }: {
       </h3>
       {reservas.length ? (
         <ul className="flex flex-col gap-2">
-          {reservas.map((r) => (
+          {reservas.map((r) => editar === r.id ? (
+            <li key={r.id} className="rounded-lg bg-noche p-3" style={{ borderLeft: `3px solid ${colorDe(tatuador.slug)}` }}>
+              <EditarReserva r={r} onHecho={(fecha) => { setEditar(null); if (fecha) onCambio(fecha); }} />
+            </li>
+          ) : (
             <li key={r.id} className="flex flex-col gap-1.5 rounded-lg bg-noche px-3 py-2.5 text-sm" style={{ borderLeft: `3px solid ${colorDe(tatuador.slug)}` }}>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold tabular-nums">{rango(r)}</span>
@@ -259,25 +414,18 @@ function ReservasDelDia({ tatuador, mia, reservas, onCambio }: {
                       <button type="button" onClick={() => setBorrar(null)} className="text-tenue">No</button>
                     </span>
                   ) : (
-                    <button type="button" onClick={() => setBorrar(r.id)} className="text-xs text-tenue underline underline-offset-2">Borrar</button>
+                    <span className="flex gap-3 text-xs">
+                      <button type="button" onClick={() => setEditar(r.id)} className="font-semibold underline underline-offset-2">Editar</button>
+                      <button type="button" onClick={() => setBorrar(r.id)} className="text-tenue underline underline-offset-2">Borrar</button>
+                    </span>
                   )
                 ) : null}
               </div>
+              {!mia ? <span className="text-tenue">Ocupado</span> : null}
               {r.cliente ? <span>{r.cliente}</span> : null}
               {mia && r.contacto ? <EnlacesContacto contacto={r.contacto} /> : null}
               {r.nota ? <span className="text-tenue whitespace-pre-line">{r.nota}</span> : null}
-              {mia ? (
-                pago === r.id ? (
-                  <EditarPago r={r} onHecho={(cambiado) => { setPago(null); if (cambiado) onCambio(); }} />
-                ) : (
-                  <span className="flex flex-wrap items-center justify-between gap-2">
-                    <EtiquetaPago r={r} />
-                    <button type="button" onClick={() => setPago(r.id)} className="text-xs text-tenue underline underline-offset-2">
-                      Apuntar pago
-                    </button>
-                  </span>
-                )
-              ) : null}
+              {mia ? <EtiquetaPago r={r} /> : null}
             </li>
           ))}
         </ul>
@@ -294,48 +442,20 @@ function NuevaReserva({ yo, dia, onCreada }: { yo: Tatuador; dia: string; onCrea
 
   async function crear(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = e.currentTarget;
-    const f = new FormData(form);
-    const todo = f.get('todo') === 'on';
-    const precio = aCents(f.get('precio'));
-    const entregado = aCents(f.get('entregado')) ?? 0;
-    if (Number.isNaN(precio) || Number.isNaN(entregado)) return setError(ERROR_IMPORTE);
+    const datos = leerReserva(new FormData(e.currentTarget));
+    if (typeof datos === 'string') return setError(datos);
     setEnviando(true);
     setError('');
-    const { error } = await supabase().from('reservas').insert({
-      precio_cents: precio,
-      entregado_cents: entregado,
-      tatuador_id: yo.id,
-      fecha: f.get('fecha'),
-      inicio: todo ? '00:00' : f.get('inicio'),
-      fin: todo ? '24:00' : f.get('fin'),
-      cliente: String(f.get('cliente') ?? '').trim(),
-      contacto: String(f.get('contacto') ?? '').trim(),
-      nota: String(f.get('nota') ?? '').trim(),
-    });
+    const { error } = await supabase().from('reservas').insert({ ...datos, tatuador_id: yo.id });
     setEnviando(false);
     if (error) return setError(mensajeError(error.code));
-    form.reset();
-    onCreada(String(f.get('fecha')));
+    onCreada(datos.fecha);
   }
 
   return (
     <form onSubmit={crear} className="flex flex-col gap-3">
       <h3 className="text-xs font-semibold tracking-[0.3em] text-tenue uppercase">Nueva reserva</h3>
-      <CamposHorario fecha={dia} prefijo="nueva" />
-      <label className="flex flex-col gap-1 text-sm font-semibold">
-        Cliente
-        <input id="nueva-cliente" name="cliente" maxLength={80} className="campo" />
-      </label>
-      <label className="flex flex-col gap-1 text-sm font-semibold">
-        Teléfono o Instagram
-        <input id="nueva-contacto" name="contacto" maxLength={80} className="campo" />
-      </label>
-      <label className="flex flex-col gap-1 text-sm font-semibold">
-        Nota
-        <input id="nueva-nota" name="nota" maxLength={500} placeholder="Ej.: antebrazo, 2ª sesión" className="campo" />
-      </label>
-      <CamposPago prefijo="nueva" />
+      <CamposReserva prefijo="nueva" fecha={dia} />
       <p className="text-xs text-tenue">Los clientes sólo ven que la hora está ocupada. Cliente, nota y pagos sólo se ven en el panel.</p>
       {error ? <p role="alert" className="text-sm text-aviso">{error}</p> : null}
       <button type="submit" disabled={enviando} className="atardecer rounded-xl px-5 py-3 font-semibold text-noche disabled:opacity-60">
@@ -345,8 +465,80 @@ function NuevaReserva({ yo, dia, onCreada }: { yo: Tatuador; dia: string; onCrea
   );
 }
 
-function CamposHorario({ fecha, prefijo }: { fecha: string; prefijo: string }) {
-  const [todo, setTodo] = useState(false);
+/** Cambiar cualquier dato de una reserva: día, horas, cliente, nota o pagos. */
+function EditarReserva({ r, onHecho }: { r: Reserva; onHecho: (fechaGuardada?: string) => void }) {
+  const [error, setError] = useState('');
+  const [enviando, setEnviando] = useState(false);
+
+  async function guardar(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const datos = leerReserva(new FormData(e.currentTarget));
+    if (typeof datos === 'string') return setError(datos);
+    setEnviando(true);
+    setError('');
+    const { error } = await supabase().from('reservas').update(datos).eq('id', r.id);
+    setEnviando(false);
+    if (error) return setError(mensajeError(error.code));
+    onHecho(datos.fecha);
+  }
+
+  return (
+    <form onSubmit={guardar} className="flex flex-col gap-3">
+      <h4 className="text-xs font-semibold tracking-[0.3em] text-tenue uppercase">Editar reserva</h4>
+      <CamposReserva prefijo={`ed-${r.id}`} fecha={r.fecha} r={r} />
+      {error ? <p role="alert" className="text-sm text-aviso">{error}</p> : null}
+      <span className="flex gap-2">
+        <button type="submit" disabled={enviando} className="atardecer rounded-lg px-4 py-2 text-sm font-semibold text-noche disabled:opacity-60">
+          {enviando ? 'Guardando…' : 'Guardar cambios'}
+        </button>
+        <button type="button" onClick={() => onHecho()} className="rounded-lg px-3 py-2 text-sm text-tenue">Cancelar</button>
+      </span>
+    </form>
+  );
+}
+
+function CamposReserva({ prefijo, fecha, r }: { prefijo: string; fecha: string; r?: Reserva }) {
+  return (
+    <>
+      <CamposHorario fecha={fecha} prefijo={prefijo} r={r} />
+      <label className="flex flex-col gap-1 text-sm font-semibold">
+        Cliente
+        <input id={`${prefijo}-cliente`} name="cliente" maxLength={80} defaultValue={r?.cliente} className="campo" />
+      </label>
+      <label className="flex flex-col gap-1 text-sm font-semibold">
+        Teléfono o Instagram
+        <input id={`${prefijo}-contacto`} name="contacto" maxLength={80} defaultValue={r?.contacto} className="campo" />
+      </label>
+      <label className="flex flex-col gap-1 text-sm font-semibold">
+        Nota
+        <textarea id={`${prefijo}-nota`} name="nota" maxLength={500} rows={2} placeholder="Ej.: antebrazo, 2ª sesión" defaultValue={r?.nota} className="campo" />
+      </label>
+      <CamposPago prefijo={prefijo} precio={r?.precio_cents} entregado={r?.entregado_cents} />
+    </>
+  );
+}
+
+/** Datos de una reserva desde su formulario, o el mensaje de error. */
+function leerReserva(f: FormData) {
+  const todo = f.get('todo') === 'on';
+  const precio = aCents(f.get('precio'));
+  const entregado = aCents(f.get('entregado')) ?? 0;
+  if (Number.isNaN(precio) || Number.isNaN(entregado)) return ERROR_IMPORTE;
+  return {
+    fecha: String(f.get('fecha')),
+    inicio: todo ? '00:00' : String(f.get('inicio')),
+    fin: todo ? '24:00' : String(f.get('fin')),
+    cliente: String(f.get('cliente') ?? '').trim(),
+    contacto: String(f.get('contacto') ?? '').trim(),
+    nota: String(f.get('nota') ?? '').trim(),
+    precio_cents: precio,
+    entregado_cents: entregado,
+  };
+}
+
+function CamposHorario({ fecha, prefijo, r }: { fecha: string; prefijo: string; r?: Reserva }) {
+  const [todo, setTodo] = useState(r ? esTodoElDia(r) : false);
+  const todoAntes = r && esTodoElDia(r);
   return (
     <>
       <label className="flex flex-col gap-1 text-sm font-semibold">
@@ -361,11 +553,11 @@ function CamposHorario({ fecha, prefijo }: { fecha: string; prefijo: string }) {
         <div className="grid grid-cols-2 gap-2">
           <label className="flex flex-col gap-1 text-sm font-semibold">
             Desde
-            <input id={`${prefijo}-inicio`} name="inicio" type="time" required defaultValue="11:00" step={900} className="campo" />
+            <input id={`${prefijo}-inicio`} name="inicio" type="time" required defaultValue={r && !todoAntes ? r.inicio.slice(0, 5) : '11:00'} step={900} className="campo" />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">
             Hasta
-            <input id={`${prefijo}-fin`} name="fin" type="time" required defaultValue="14:00" step={900} className="campo" />
+            <input id={`${prefijo}-fin`} name="fin" type="time" required defaultValue={r && !todoAntes ? r.fin.slice(0, 5) : '14:00'} step={900} className="campo" />
           </label>
         </div>
       ) : null}
@@ -420,31 +612,6 @@ function EtiquetaPago({ r }: { r: Reserva }) {
       ) : null}
       <span className={`text-sm font-semibold ${color}`}>{e.texto}</span>
     </span>
-  );
-}
-
-function EditarPago({ r, onHecho }: { r: Reserva; onHecho: (cambiado: boolean) => void }) {
-  const [error, setError] = useState('');
-  async function guardar(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const precio = aCents(f.get('precio'));
-    const entregado = aCents(f.get('entregado')) ?? 0;
-    if (Number.isNaN(precio) || Number.isNaN(entregado)) return setError(ERROR_IMPORTE);
-    const { error } = await supabase().from('reservas').update({ precio_cents: precio, entregado_cents: entregado }).eq('id', r.id);
-    if (error) return setError('No se pudo guardar el pago. Inténtalo de nuevo.');
-    onHecho(true);
-  }
-  return (
-    <form onSubmit={guardar} className="flex flex-col gap-2 border-t border-borde pt-2">
-      <CamposPago prefijo={`pago-${r.id}`} precio={r.precio_cents} entregado={r.entregado_cents} />
-      <p className="text-xs text-tenue">En «Ya ha entregado» pon todo lo que ha pagado hasta ahora, señal incluida.</p>
-      {error ? <p role="alert" className="text-sm text-aviso">{error}</p> : null}
-      <span className="flex gap-2">
-        <button type="submit" className="atardecer rounded-lg px-3 py-1.5 text-xs font-semibold text-noche">Guardar pago</button>
-        <button type="button" onClick={() => onHecho(false)} className="text-xs text-tenue">Cancelar</button>
-      </span>
-    </form>
   );
 }
 
