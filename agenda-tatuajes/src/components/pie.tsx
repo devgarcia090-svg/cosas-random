@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { ESTUDIO } from '@/lib/estudio';
 
 export function Pie() {
@@ -6,6 +7,7 @@ export function Pie() {
       <a href={ESTUDIO.mapa} target="_blank" rel="noreferrer" className="hover:text-texto">{ESTUDIO.direccion}</a>
       <a href={`tel:${ESTUDIO.telefono.replace(/\s/g, '')}`} className="tabular-nums hover:text-texto">{ESTUDIO.telefono}</a>
       <a href={`https://instagram.com/${ESTUDIO.instagram}`} target="_blank" rel="noreferrer" className="hover:text-texto">@{ESTUDIO.instagram}</a>
+      <Link href="/panel/" className="ml-auto text-xs opacity-60 hover:text-texto hover:opacity-100">Acceso estudio</Link>
     </footer>
   );
 }
