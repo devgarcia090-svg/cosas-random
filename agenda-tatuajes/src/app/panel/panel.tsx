@@ -1,8 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
-import { verEnMovil } from '@/lib/movil';
+import { useEffect, useState } from 'react';
 import { Calendario, Leyenda } from '@/components/calendario';
 import { Cabecera } from '@/components/cabecera';
 import { rangoVisible, useTatuadores } from '@/lib/datos';
@@ -116,7 +115,30 @@ function Escritorio({ yo, tatuadores, lectura }: { yo: Tatuador; tatuadores: Tat
   }, [anio, mes, version, yo.id]);
 
   const todas = [...mias, ...otras];
-  const detalle = useRef<HTMLElement>(null);
+  const [hoja, setHoja] = useState(false);
+  const [anadir, setAnadir] = useState(false);
+  const [mover, setMover] = useState<Reserva | null>(null);
+  const [aviso, setAviso] = useState('');
+
+  useEffect(() => {
+    if (!aviso) return;
+    const t = window.setTimeout(() => setAviso(''), 3500);
+    return () => window.clearTimeout(t);
+  }, [aviso]);
+
+  /** Mueve una cita a otro día con la misma hora; la base de datos impide que se pise con otra. */
+  async function moverA(r: Reserva, fecha: string) {
+    if (fecha === r.fecha) return;
+    const { error } = await supabase().from('reservas').update({ fecha }).eq('id', r.id);
+    if (error) {
+      setAviso(error.code === '23P01'
+        ? `El ${diaLargo(fecha).toLowerCase()} ya tienes otra cita a esa hora. No se ha movido.`
+        : 'No se pudo mover la cita. Revisa la conexión e inténtalo de nuevo.');
+      return;
+    }
+    setAviso(`${r.cliente || 'La cita'} pasa al ${diaLargo(fecha).toLowerCase()}, ${rango(r)}.`);
+    irA(fecha);
+  }
   const cambiarMes = (a: number, m: number) => {
     setAnio(a);
     setMes(m);
@@ -173,7 +195,13 @@ function Escritorio({ yo, tatuadores, lectura }: { yo: Tatuador; tatuadores: Tat
           <>
             <Solicitudes solicitudes={solicitudes} onCambio={recargar} soloLectura={soloLectura} />
 
-            <section className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+            <section className="flex flex-col gap-4">
+              {mover ? (
+                <div className="sticky top-[env(safe-area-inset-top)] z-20 flex items-center justify-between gap-3 rounded-2xl border border-rosa bg-elevada p-3 text-sm shadow-xl">
+                  <span>Toca el día al que quieres mover <b>{mover.cliente || 'la cita'} · {rango(mover)}</b></span>
+                  <button type="button" onClick={() => setMover(null)} className="shrink-0 text-tenue underline underline-offset-2">Cancelar</button>
+                </div>
+              ) : null}
               <Calendario
                 anio={anio}
                 mes={mes}
@@ -182,15 +210,36 @@ function Escritorio({ yo, tatuadores, lectura }: { yo: Tatuador; tatuadores: Tat
                 ocupado={todas}
                 dia={dia}
                 onDia={(f) => {
+                  if (mover) {
+                    const r = mover;
+                    setMover(null);
+                    moverA(r, f);
+                    return;
+                  }
                   setDia(f);
-                  verEnMovil(detalle.current);
+                  setAnadir(false);
+                  setHoja(true);
+                }}
+                puedeMover={soloLectura ? undefined : (o) => o.tatuador_id === yo.id}
+                onSoltar={(id, f) => {
+                  const r = mias.find((x) => x.id === id);
+                  if (r) moverA(r, f);
                 }}
               />
-              <aside ref={detalle} className="flex scroll-mt-4 flex-col gap-5 rounded-2xl border border-borde bg-superficie p-5" aria-label="Día seleccionado">
-                <div className="flex flex-col gap-2">
-                  <h2 className="font-display text-lg">{diaLargo(dia)}</h2>
-                  <Leyenda tatuadores={tatuadores} />
-                </div>
+            </section>
+
+            {hoja ? (
+              <HojaDia titulo={diaLargo(dia)} onCerrar={() => setHoja(false)}>
+                <Leyenda tatuadores={tatuadores} />
+                {soloLectura ? null : anadir ? (
+                  <div className="rounded-2xl border border-borde bg-noche p-4">
+                    <NuevaReserva key={`${dia}-${version}`} yo={yo} dia={dia} onCreada={(f) => { setHoja(false); setAviso('Cita añadida.'); irA(f); }} />
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => setAnadir(true)} className="atardecer rounded-xl px-5 py-3.5 font-semibold text-noche">
+                    + Añadir cita este día
+                  </button>
+                )}
                 {tatuadores.map((t) => (
                   <ReservasDelDia
                     key={t.id}
@@ -199,20 +248,45 @@ function Escritorio({ yo, tatuadores, lectura }: { yo: Tatuador; tatuadores: Tat
                     soloLectura={soloLectura}
                     reservas={todas.filter((r) => r.fecha === dia && r.tatuador_id === t.id)}
                     onCambio={irA}
+                    onMover={(r) => { setHoja(false); setMover(r); }}
                   />
                 ))}
-                {soloLectura ? null : (
-                  <>
-                    <hr className="border-borde" />
-                    <NuevaReserva key={`${dia}-${version}`} yo={yo} dia={dia} onCreada={irA} />
-                  </>
-                )}
-              </aside>
-            </section>
+              </HojaDia>
+            ) : null}
+
+            {aviso ? (
+              <div role="status" className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-2xl bg-texto px-4 py-3 text-center text-sm font-semibold text-noche shadow-2xl">
+                {aviso}
+              </div>
+            ) : null}
           </>
         )}
       </main>
     </>
+  );
+}
+
+/** Hoja que sube desde abajo en el móvil (ventana centrada en escritorio) con lo de un día. */
+function HojaDia({ titulo, onCerrar, children }: { titulo: string; onCerrar: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') onCerrar(); };
+    window.addEventListener('keydown', tecla);
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', tecla); document.body.style.overflow = antes; };
+  }, [onCerrar]);
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={titulo}>
+      <button type="button" aria-label="Cerrar" onClick={onCerrar} className="absolute inset-0 bg-noche/75 backdrop-blur-sm" />
+      <div className="hoja relative flex max-h-[88dvh] w-full flex-col gap-5 overflow-y-auto rounded-t-3xl border border-borde bg-superficie px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:max-w-lg sm:rounded-3xl sm:pt-5">
+        <span className="mx-auto h-1.5 w-10 shrink-0 rounded-full bg-borde sm:hidden" aria-hidden />
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="font-display text-xl">{titulo}</h2>
+          <button type="button" onClick={onCerrar} className="text-sm text-tenue hover:text-texto">Cerrar</button>
+        </div>
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -455,8 +529,8 @@ function TarjetaSolicitud({ s, onCambio, soloLectura }: { s: Solicitud; onCambio
 
 // ---------------------------------------------------------------- reservas --
 
-function ReservasDelDia({ tatuador, mia, soloLectura, reservas, onCambio }: {
-  tatuador: Tatuador; mia: boolean; soloLectura: boolean; reservas: Reserva[]; onCambio: (fecha?: string) => void;
+function ReservasDelDia({ tatuador, mia, soloLectura, reservas, onCambio, onMover }: {
+  tatuador: Tatuador; mia: boolean; soloLectura: boolean; reservas: Reserva[]; onCambio: (fecha?: string) => void; onMover?: (r: Reserva) => void;
 }) {
   const [borrar, setBorrar] = useState<string | null>(null);
   const [editar, setEditar] = useState<string | null>(null);
@@ -493,6 +567,7 @@ function ReservasDelDia({ tatuador, mia, soloLectura, reservas, onCambio }: {
                   ) : (
                     <span className="flex gap-3 text-xs">
                       <button type="button" onClick={() => setEditar(r.id)} className="font-semibold underline underline-offset-2">Editar</button>
+                      {onMover ? <button type="button" onClick={() => onMover(r)} className="font-semibold underline underline-offset-2">Mover</button> : null}
                       <button type="button" onClick={() => setBorrar(r.id)} className="text-tenue underline underline-offset-2">Borrar</button>
                     </span>
                   )

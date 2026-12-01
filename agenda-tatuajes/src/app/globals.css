@@ -132,3 +132,12 @@ body {
   from { opacity: 0; transform: translateY(48px) scale(0.97); }
   to { opacity: 1; transform: none; }
 }
+
+/* Hoja del día del panel: sube desde abajo. */
+@media (prefers-reduced-motion: no-preference) {
+  .hoja { animation: hoja-sube 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+}
+@keyframes hoja-sube {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
