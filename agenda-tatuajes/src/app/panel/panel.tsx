@@ -352,6 +352,7 @@ function Facturacion({ anio, mes, onMes, reservas, onCambio, soloLectura }: {
                     : <span className="text-naranja">Falta {euros(r.precio_cents - r.entregado_cents)}</span>}
                 </span>
               </div>
+              {soloLectura ? null : <AccionesPago r={r} onHecho={() => onCambio()} />}
             </li>
           ))}
         </ul>
@@ -388,7 +389,14 @@ function Facturacion({ anio, mes, onMes, reservas, onCambio, soloLectura }: {
                       : <span className="text-naranja">{euros(r.precio_cents - r.entregado_cents)}</span>}
                   </td>
                   <td className="px-4 py-3 text-right">
-                    {soloLectura ? null : <button type="button" onClick={() => setEditar(r.id)} className="text-xs font-semibold underline underline-offset-2">Editar</button>}
+                    {soloLectura ? null : (
+                      <span className="flex justify-end gap-3">
+                        {r.precio_cents !== null && r.entregado_cents < r.precio_cents ? (
+                          <button type="button" onClick={() => marcarPagado(r).then(() => onCambio())} className="text-xs font-semibold text-ok underline underline-offset-2">Pagado</button>
+                        ) : null}
+                        <button type="button" onClick={() => setEditar(r.id)} className="text-xs font-semibold underline underline-offset-2">Editar</button>
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -568,6 +576,7 @@ function ReservasDelDia({ tatuador, mia, soloLectura, reservas, onCambio, onMove
               {mia && r.contacto ? <EnlacesContacto contacto={r.contacto} /> : null}
               {r.nota ? <span className="text-tenue whitespace-pre-line">{r.nota}</span> : null}
               {mia ? <EtiquetaPago r={r} /> : null}
+              {mia && !soloLectura ? <AccionesPago r={r} onHecho={() => onCambio()} /> : null}
             </li>
           ))}
         </ul>
@@ -738,6 +747,60 @@ function CamposPago({ prefijo, precio, entregado }: { prefijo: string; precio?: 
           </span>
         </p>
       ) : null}
+    </div>
+  );
+}
+
+async function marcarPagado(r: Reserva) {
+  if (r.precio_cents === null) return null;
+  return supabase().from('reservas').update({ entregado_cents: r.precio_cents }).eq('id', r.id);
+}
+
+/** Cobros rápidos: sumar lo que entrega ahora o dejarla pagada de un toque. */
+function AccionesPago({ r, onHecho }: { r: Reserva; onHecho: () => void }) {
+  const [sumando, setSumando] = useState(false);
+  const [error, setError] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  if (r.precio_cents !== null && r.entregado_cents >= r.precio_cents) return null;
+
+  async function guardar(entregado: number) {
+    setOcupado(true);
+    setError('');
+    const { error } = await supabase().from('reservas').update({ entregado_cents: entregado }).eq('id', r.id);
+    setOcupado(false);
+    if (error) return setError('No se pudo guardar. Revisa la conexión y vuelve a intentarlo.');
+    setSumando(false);
+    onHecho();
+  }
+
+  async function sumar(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const c = aCents(new FormData(e.currentTarget).get('importe'));
+    if (c === null || Number.isNaN(c) || c <= 0) return setError(ERROR_IMPORTE);
+    guardar(r.entregado_cents + c);
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      {sumando ? (
+        <form onSubmit={sumar} className="flex items-center gap-2">
+          <input id={`sumar-${r.id}`} name="importe" inputMode="decimal" placeholder="Lo que da ahora, ej.: 100" autoFocus aria-label="Importe que entrega ahora, en euros" className="campo min-w-0 flex-1" />
+          <button type="submit" disabled={ocupado} className="atardecer shrink-0 rounded-xl px-4 py-3 text-sm font-semibold text-noche disabled:opacity-60">Sumar</button>
+          <button type="button" onClick={() => setSumando(false)} aria-label="Cancelar" className="shrink-0 px-2 text-tenue">✕</button>
+        </form>
+      ) : (
+        <div className="flex gap-2">
+          <button type="button" onClick={() => setSumando(true)} className="flex-1 rounded-xl border border-borde px-3 py-2.5 text-sm font-semibold hover:border-tenue">
+            + Ha dado más
+          </button>
+          {r.precio_cents !== null ? (
+            <button type="button" disabled={ocupado} onClick={() => guardar(r.precio_cents!)} className="flex-1 rounded-xl border border-ok px-3 py-2.5 text-sm font-semibold text-ok disabled:opacity-60">
+              ✓ Pagado
+            </button>
+          ) : null}
+        </div>
+      )}
+      {error ? <p role="alert" className="text-xs text-aviso">{error}</p> : null}
     </div>
   );
 }
