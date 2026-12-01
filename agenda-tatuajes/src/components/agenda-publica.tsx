@@ -65,7 +65,7 @@ export function AgendaPublica({ slug }: { slug?: string }) {
       <aside className="flex flex-col gap-5 rounded-2xl border border-borde bg-superficie p-5" aria-label="Día seleccionado">
         <div className="flex flex-col gap-2">
           <h2 className="font-display text-lg">{diaLargo(dia)}</h2>
-          <Leyenda tatuadores={visibles} />
+          {visibles.length > 1 ? <Leyenda tatuadores={visibles} /> : null}
         </div>
         {visibles.map((t) => {
           const os = ocupado.filter((o) => o.fecha === dia && o.tatuador_id === t.id);
