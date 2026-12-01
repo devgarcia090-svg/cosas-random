@@ -20,12 +20,14 @@ type Props = {
   /** Panel: qué citas se pueden arrastrar a otro día y qué hacer al soltarlas. */
   puedeMover?: (o: Marca) => boolean;
   onSoltar?: (id: string, fecha: string) => void;
+  /** Días que el tatuador no abre (horario o cierre): se pintan rayados. */
+  cerrado?: (tatuadorId: string, fecha: string) => boolean;
 };
 
 type Arrastre = { id: string; etiqueta: string; desde: string; x: number; y: number; sobre: string | null };
 
 /** Mes con una franja vertical por tatuador en cada día (de 10:00 a 21:00). */
-export function Calendario({ anio, mes, onMes, tatuadores, ocupado, dia, onDia, puedeMover, onSoltar }: Props) {
+export function Calendario({ anio, mes, onMes, tatuadores, ocupado, dia, onDia, puedeMover, onSoltar, cerrado }: Props) {
   const hoyStr = hoy();
   const arrastre = useArrastre(ocupado, puedeMover, onSoltar);
   const span = (JORNADA.hasta - JORNADA.desde) * 60;
@@ -64,10 +66,13 @@ export function Calendario({ anio, mes, onMes, tatuadores, ocupado, dia, onDia, 
       <div className="grid grid-cols-7 gap-1">
         {diasDelMes(anio, mes).map((c) => {
           const delDia = (t: Tatuador) => ocupado.filter((o) => o.fecha === c.fecha && o.tatuador_id === t.id);
-          const lleno = tatuadores.length > 0 && tatuadores.every((t) => delDia(t).some(esTodoElDia));
+          const cerradoT = (t: Tatuador) => Boolean(cerrado?.(t.id, c.fecha));
+          const todoCerrado = tatuadores.length > 0 && tatuadores.every(cerradoT);
+          const lleno = !todoCerrado && tatuadores.length > 0 && tatuadores.every((t) => cerradoT(t) || delDia(t).some(esTodoElDia));
           const etiqueta = [diaLargo(c.fecha)]
             .concat(tatuadores.map((t) => {
               const os = delDia(t);
+              if (cerradoT(t) && !os.length) return `${t.nombre}: cerrado`;
               return `${t.nombre}: ${os.length ? 'ocupado ' + os.map(rango).join(', ') : 'libre'}`;
             }))
             .join('. ');
@@ -93,11 +98,12 @@ export function Calendario({ anio, mes, onMes, tatuadores, ocupado, dia, onDia, 
             >
               <span className="flex items-center justify-between text-xs font-semibold tabular-nums sm:text-sm">
                 <span className={c.fecha === hoyStr ? 'atardecer rounded px-1 text-noche' : ''}>{c.dia}</span>
-                {lleno ? <span className="hidden text-[0.6rem] tracking-wider text-tenue uppercase sm:inline">Completo</span> : null}
+                {todoCerrado ? <span className="hidden text-[0.6rem] tracking-wider text-tenue uppercase sm:inline">Cerrado</span>
+                  : lleno ? <span className="hidden text-[0.6rem] tracking-wider text-tenue uppercase sm:inline">Completo</span> : null}
               </span>
               <span className="flex flex-1 gap-0.5 sm:gap-1" aria-hidden>
                 {tatuadores.map((t) => (
-                  <span key={t.id} className="relative flex-1 overflow-hidden rounded-sm bg-libre">
+                  <span key={t.id} className={'relative flex-1 overflow-hidden rounded-sm ' + (cerradoT(t) ? 'carril-cerrado' : 'bg-libre')}>
                     {delDia(t).map((o, i) => {
                       const ini = Math.max(minutos(o.inicio), JORNADA.desde * 60);
                       const fin = Math.min(minutos(o.fin), JORNADA.hasta * 60);
@@ -124,7 +130,7 @@ export function Calendario({ anio, mes, onMes, tatuadores, ocupado, dia, onDia, 
         })}
       </div>
       <p className="text-xs text-tenue">
-        Cada franja es la jornada de {JORNADA.desde}:00 a {JORNADA.hasta}:00. Lo pintado está ocupado; lo oscuro, libre.
+        Cada franja es la jornada de {JORNADA.desde}:00 a {JORNADA.hasta}:00. Lo pintado está ocupado; lo oscuro, libre{cerrado ? '; lo rayado, cerrado' : ''}.
         {puedeMover ? ' Mantén pulsada una cita tuya y arrástrala a otro día para moverla.' : ''}
       </p>
       {arrastre.estado ? (

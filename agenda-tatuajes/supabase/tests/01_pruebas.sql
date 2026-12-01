@@ -117,3 +117,23 @@ select count(*) from admins;
 select set_config('request.jwt.claim.sub', :u_sergio, false);
 select 'T18 Sergio no es admin: ' || es_admin() || '   (esperado false)';
 reset role;
+
+-- ================================================================ horarios ==
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_sergio, false);
+-- Sergio cierra los domingos y se va de vacaciones dentro de 10 días.
+with u as (update horarios set abierto = false where tatuador_id = :sergio and dia = 7 returning 1) select 'T19 Sergio cierra el domingo: ' || count(*) || '   (esperado 1)' from u;
+with u as (update horarios set abierto = false where tatuador_id = :josan and dia = 7 returning 1) select 'T20 Sergio toca el horario de Josan: ' || count(*) || '   (esperado 0)' from u;
+insert into cierres (tatuador_id, desde, hasta, motivo) values (:sergio, current_date + 10, current_date + 12, 'Convención');
+insert into cierres (tatuador_id, desde, hasta) values (:josan, current_date + 10, current_date + 12);
+reset role;
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+select 'T21 público ve el cierre: ' || count(*) || '   (esperado 1)' from (select id, desde, hasta from cierres) c;
+select motivo from cierres;
+select 'T22 abierto en vacaciones: ' || dia_abierto(:sergio, current_date + 11) || ' · Josan ese día: ' || dia_abierto(:josan, current_date + 11) || '   (esperado false · true)';
+-- Pedir cita en un día cerrado: rechazada. En uno abierto: entra.
+insert into solicitudes (tatuador_id, nombre, contacto, idea, fecha_preferida) values (:sergio, 'Vacas', '611223344', 'idea idea', current_date + 11);
+insert into solicitudes (tatuador_id, nombre, contacto, idea, fecha_preferida) values (:josan, 'Josan', '611223344', 'idea idea', current_date + 11);
+reset role;
+select 'T23 solicitudes en vacaciones: Sergio ' || count(*) filter (where nombre = 'Vacas') || ', Josan ' || count(*) filter (where nombre = 'Josan') || '   (esperado 0, 1)' from solicitudes;

@@ -157,3 +157,9 @@ body {
   from { transform: translateY(40px); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
+
+/* Día cerrado en el calendario: rayado, sin color de libre. */
+.carril-cerrado {
+  background: repeating-linear-gradient(135deg, var(--color-borde) 0 3px, transparent 3px 7px);
+  opacity: 0.8;
+}

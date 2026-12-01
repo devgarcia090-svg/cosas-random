@@ -4,13 +4,14 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Calendario } from '@/components/calendario';
 import { Cabecera } from '@/components/cabecera';
-import { rangoVisible, useTatuadores } from '@/lib/datos';
+import { estadoDia, rangoVisible, useHorarios, useTatuadores } from '@/lib/datos';
 import { colorDe } from '@/lib/estudio';
 import { aCents, euros, estadoPago } from '@/lib/dinero';
 import { deIso, diaLargo, esTodoElDia, hoy, nombreMes, rango } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 import type { Reserva, Solicitud, Tatuador } from '@/lib/types';
 import { EnlacesContacto } from './contacto';
+import { EditorHorario } from './horario';
 import { CambiarClave } from './cambiar-clave';
 import { Login } from './login';
 import { useSesion } from './sesion';
@@ -80,7 +81,8 @@ function Salir() {
 function Escritorio({ yo, lectura }: { yo: Tatuador; lectura?: React.ReactNode }) {
   const soloLectura = Boolean(lectura);
   const ahora = new Date();
-  const [vista, setVista] = useState<'agenda' | 'facturacion'>('agenda');
+  const [vista, setVista] = useState<'agenda' | 'facturacion' | 'horario'>('agenda');
+  const { horarios, cierres, recargar: recargarHorario } = useHorarios(true);
   const [anio, setAnio] = useState(ahora.getFullYear());
   const [mes, setMes] = useState(ahora.getMonth());
   const [dia, setDia] = useState(hoy());
@@ -167,14 +169,14 @@ function Escritorio({ yo, lectura }: { yo: Tatuador; lectura?: React.ReactNode }
         ) : null}
 
         <div className="flex gap-1 self-start rounded-full border border-borde p-1" role="tablist" aria-label="Secciones del panel">
-          {([['agenda', 'Agenda'], ['facturacion', 'Facturación']] as const).map(([id, nombre]) => (
+          {([['agenda', 'Agenda'], ['facturacion', 'Facturación'], ['horario', 'Horario']] as const).map(([id, nombre]) => (
             <button
               key={id}
               type="button"
               role="tab"
               aria-selected={vista === id}
               onClick={() => setVista(id)}
-              className="rounded-full px-4 py-1.5 text-sm font-semibold text-tenue aria-selected:bg-elevada aria-selected:text-texto"
+              className="rounded-full px-3 py-1.5 text-sm font-semibold text-tenue aria-selected:bg-elevada aria-selected:text-texto sm:px-4"
             >
               {nombre}
               {id === 'agenda' && solicitudes.length ? (
@@ -184,7 +186,9 @@ function Escritorio({ yo, lectura }: { yo: Tatuador; lectura?: React.ReactNode }
           ))}
         </div>
 
-        {vista === 'facturacion' ? (
+        {vista === 'horario' ? (
+          <EditorHorario yo={yo} horarios={horarios} cierres={cierres} soloLectura={soloLectura} onCambio={recargarHorario} />
+        ) : vista === 'facturacion' ? (
           <Facturacion anio={anio} mes={mes} onMes={cambiarMes} reservas={mias} onCambio={irA} soloLectura={soloLectura} />
         ) : (
           <>
@@ -216,6 +220,7 @@ function Escritorio({ yo, lectura }: { yo: Tatuador; lectura?: React.ReactNode }
                   setHoja(true);
                 }}
                 puedeMover={soloLectura ? undefined : (o) => o.tatuador_id === yo.id}
+                cerrado={(id, f) => estadoDia(horarios, cierres, id, f).cerrado}
                 onSoltar={(id, f) => {
                   const r = mias.find((x) => x.id === id);
                   if (r) moverA(r, f);
@@ -225,6 +230,11 @@ function Escritorio({ yo, lectura }: { yo: Tatuador; lectura?: React.ReactNode }
 
             {hoja ? (
               <HojaDia titulo={diaLargo(dia)} onCerrar={() => setHoja(false)}>
+                {estadoDia(horarios, cierres, yo.id, dia).cerrado ? (
+                  <p className="rounded-xl border border-borde bg-noche px-4 py-3 text-sm text-tenue">
+                    Este día lo tienes cerrado: los clientes no pueden pedir cita. Tú sí puedes apuntar una si quieres.
+                  </p>
+                ) : null}
                 {soloLectura ? null : anadir ? (
                   <div className="rounded-2xl border border-borde bg-noche p-4">
                     <NuevaReserva key={`${dia}-${version}`} yo={yo} dia={dia} onCreada={(f) => { setHoja(false); setAviso('Cita añadida.'); irA(f); }} />

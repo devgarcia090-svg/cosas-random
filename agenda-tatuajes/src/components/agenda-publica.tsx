@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { verEnMovil } from '@/lib/movil';
 import { Calendario, Leyenda } from '@/components/calendario';
-import { useOcupacion, useTatuadores } from '@/lib/datos';
+import { estadoDia, useHorarios, useOcupacion, useTatuadores } from '@/lib/datos';
 import { colorDe } from '@/lib/estudio';
 import { diaLargo, hoy, rango } from '@/lib/fechas';
 
@@ -18,6 +18,7 @@ export function AgendaPublica({ slug }: { slug?: string }) {
   const detalle = useRef<HTMLElement>(null);
   const { tatuadores, error: errorT } = useTatuadores();
   const { ocupado, cargando, error } = useOcupacion(anio, mes);
+  const { horarios, cierres } = useHorarios();
 
   const visibles = tatuadores.filter((t) => filtro === 'todos' || t.slug === filtro);
   const pasado = dia < hoy();
@@ -59,6 +60,7 @@ export function AgendaPublica({ slug }: { slug?: string }) {
             setDia(f);
             verEnMovil(detalle.current);
           }}
+          cerrado={(id, f) => estadoDia(horarios, cierres, id, f).cerrado}
         />
         {error || errorT ? (
           <p role="alert" className="text-sm text-aviso">No se pudo cargar la agenda. Revisa la conexión y recarga la página.</p>
@@ -74,11 +76,24 @@ export function AgendaPublica({ slug }: { slug?: string }) {
         </div>
         {visibles.map((t) => {
           const os = ocupado.filter((o) => o.fecha === dia && o.tatuador_id === t.id);
+          const est = estadoDia(horarios, cierres, t.id, dia);
+          if (est.cerrado) {
+            return (
+              <div key={t.id} className="flex flex-col gap-2">
+                <h3 className="flex items-center gap-2 font-semibold">
+                  <span className="size-2.5 rounded-sm" style={{ background: colorDe(t.slug) }} />
+                  {t.nombre}
+                </h3>
+                <p className="text-sm text-tenue">{est.cierre ? 'No está en el estudio estos días.' : 'Este día no abre.'} Elige otro día.</p>
+              </div>
+            );
+          }
           return (
             <div key={t.id} className="flex flex-col gap-2">
               <h3 className="flex items-center gap-2 font-semibold">
                 <span className="size-2.5 rounded-sm" style={{ background: colorDe(t.slug) }} />
                 {t.nombre}
+                <span className="ml-auto text-xs font-normal text-tenue tabular-nums">{est.abre} – {est.cierra}</span>
               </h3>
               {os.length ? (
                 <ul className="flex flex-col gap-1.5">

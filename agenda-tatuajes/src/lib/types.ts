@@ -23,3 +23,7 @@ export type Solicitud = {
   estado: 'pendiente' | 'aceptada' | 'rechazada';
   created_at: string;
 };
+
+export type Horario = { tatuador_id: string; dia: number; abierto: boolean; abre: string; cierra: string };
+
+export type Cierre = { id: string; tatuador_id: string; desde: string; hasta: string; motivo?: string };

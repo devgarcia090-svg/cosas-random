@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { useTatuadores } from '@/lib/datos';
+import { estadoDia, useHorarios, useTatuadores } from '@/lib/datos';
 import { colorDe, ESTUDIO } from '@/lib/estudio';
 import { diaLargo, hoy } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
@@ -12,6 +12,7 @@ import { CambiarCita } from '@/components/cambiar-cita';
 export function FormularioCita() {
   const params = useSearchParams();
   const { tatuadores } = useTatuadores();
+  const { horarios, cierres } = useHorarios();
   const [slug, setSlug] = useState(params.get('t') ?? '');
   const fechaInicial = params.get('f') ?? '';
   const [estado, setEstado] = useState<'editando' | 'enviando' | 'enviada'>('editando');
@@ -24,6 +25,10 @@ export function FormularioCita() {
     const f = new FormData(e.currentTarget);
     if (f.get('web')) return setEstado('enviada'); // campo trampa: sólo lo rellenan los bots
     if (!elegido) return setError('Elige con quién quieres tatuarte.');
+    const fecha = String(f.get('fecha') || '');
+    if (fecha && estadoDia(horarios, cierres, elegido.id, fecha).cerrado) {
+      return setError(`${elegido.nombre} no abre el ${diaLargo(fecha).toLowerCase()}. Elige otro día o déjalo en blanco.`);
+    }
     setEstado('enviando');
     setError('');
     const { error } = await supabase()
@@ -40,7 +45,7 @@ export function FormularioCita() {
       setEstado('editando');
       setError(
         error.code === '23514' || error.code === '42501'
-          ? 'Revisa los datos: nombre de al menos 2 letras, un teléfono o Instagram y una fecha de hoy en adelante.'
+          ? 'Revisa los datos: nombre de al menos 2 letras, un teléfono o Instagram y un día de hoy en adelante en el que abra tu tatuador.'
           : 'No se pudo enviar. Revisa la conexión y vuelve a intentarlo.',
       );
       return;
