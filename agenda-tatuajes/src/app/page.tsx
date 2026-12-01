@@ -3,6 +3,7 @@ import { Cabecera } from '@/components/cabecera';
 import { FaltaConfigurar } from '@/components/falta-configurar';
 import { Pie } from '@/components/pie';
 import { Artistas } from '@/components/trabajos';
+import { CambiarCita } from '@/components/cambiar-cita';
 import { hasSupabaseEnv } from '@/lib/env';
 import { ESTUDIO } from '@/lib/estudio';
 
@@ -31,6 +32,8 @@ export default function Inicio() {
           <h2 className="text-xs font-semibold tracking-[0.3em] text-tenue uppercase">Agenda del estudio</h2>
           <AgendaPublica />
         </section>
+
+        <CambiarCita />
       </main>
       <Pie />
     </>

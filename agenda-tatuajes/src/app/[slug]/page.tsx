@@ -6,6 +6,7 @@ import { Cabecera } from '@/components/cabecera';
 import { FaltaConfigurar } from '@/components/falta-configurar';
 import { Pie } from '@/components/pie';
 import { Trabajos } from '@/components/trabajos';
+import { CambiarCita } from '@/components/cambiar-cita';
 import { hasSupabaseEnv } from '@/lib/env';
 import { ARTISTAS, colorDe, TATUADORES } from '@/lib/estudio';
 
@@ -55,6 +56,7 @@ export default async function AgendaTatuador({ params }: { params: Promise<{ slu
           <p className="text-tenue">Toca un día para ver sus horas libres y pedir cita.</p>
         </div>
         <AgendaPublica slug={slug} />
+        <CambiarCita tatuador={t.nombre} />
       </main>
       <Pie />
     </>

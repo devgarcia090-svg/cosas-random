@@ -7,6 +7,7 @@ import { useTatuadores } from '@/lib/datos';
 import { colorDe, ESTUDIO } from '@/lib/estudio';
 import { diaLargo, hoy } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
+import { CambiarCita } from '@/components/cambiar-cita';
 
 export function FormularioCita() {
   const params = useSearchParams();
@@ -59,6 +60,7 @@ export function FormularioCita() {
         <Link href={elegido ? `/${elegido.slug}/` : '/'} className="text-sm font-semibold underline underline-offset-4">
           Volver a la agenda
         </Link>
+        <CambiarCita compacto tatuador={elegido?.nombre} />
       </div>
     );
   }
@@ -124,7 +126,8 @@ export function FormularioCita() {
         {estado === 'enviando' ? 'Enviando…' : 'Enviar solicitud'}
       </button>
       <p className="text-xs text-tenue">
-        Sólo el tatuador que elijas ve tus datos, y los usa para contactarte sobre esta cita.
+        Sólo el tatuador que elijas ve tus datos, y los usa para contactarte sobre esta cita. Para cambiarla o
+        cancelarla, escríbenos por WhatsApp: si cancelas, la señal no se devuelve.
       </p>
     </form>
   );
