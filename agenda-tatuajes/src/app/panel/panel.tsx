@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Calendario, Leyenda } from '@/components/calendario';
+import { Calendario } from '@/components/calendario';
 import { Cabecera } from '@/components/cabecera';
 import { rangoVisible, useTatuadores } from '@/lib/datos';
 import { colorDe } from '@/lib/estudio';
 import { aCents, euros, estadoPago } from '@/lib/dinero';
 import { deIso, diaLargo, esTodoElDia, hoy, nombreMes, rango } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
-import type { Ocupacion, Reserva, Solicitud, Tatuador } from '@/lib/types';
+import type { Reserva, Solicitud, Tatuador } from '@/lib/types';
 import { EnlacesContacto } from './contacto';
 import { CambiarClave } from './cambiar-clave';
 import { Login } from './login';
@@ -41,7 +41,7 @@ export function Panel() {
     );
   }
   if (!yo) return <p className="gutter py-10 text-tenue">Cargando…</p>;
-  return <Escritorio yo={yo} tatuadores={tatuadores} />;
+  return <Escritorio yo={yo} />;
 }
 
 /** Cuenta de administración: ve la agenda, solicitudes y facturación de cada tatuador, sin poder cambiar nada. */
@@ -66,7 +66,7 @@ function Administracion({ tatuadores }: { tatuadores: Tatuador[] }) {
       ))}
     </div>
   );
-  return <Escritorio key={actual.id} yo={actual} tatuadores={tatuadores} lectura={selector} />;
+  return <Escritorio key={actual.id} yo={actual} lectura={selector} />;
 }
 
 function Salir() {
@@ -77,7 +77,7 @@ function Salir() {
   );
 }
 
-function Escritorio({ yo, tatuadores, lectura }: { yo: Tatuador; tatuadores: Tatuador[]; lectura?: React.ReactNode }) {
+function Escritorio({ yo, lectura }: { yo: Tatuador; lectura?: React.ReactNode }) {
   const soloLectura = Boolean(lectura);
   const ahora = new Date();
   const [vista, setVista] = useState<'agenda' | 'facturacion'>('agenda');
@@ -85,7 +85,6 @@ function Escritorio({ yo, tatuadores, lectura }: { yo: Tatuador; tatuadores: Tat
   const [mes, setMes] = useState(ahora.getMonth());
   const [dia, setDia] = useState(hoy());
   const [mias, setMias] = useState<Reserva[]>([]);
-  const [otras, setOtras] = useState<Reserva[]>([]);
   const [solicitudes, setSolicitudes] = useState<Solicitud[]>([]);
   const [version, setVersion] = useState(0);
   const recargar = () => setVersion((v) => v + 1);
@@ -103,18 +102,14 @@ function Escritorio({ yo, tatuadores, lectura }: { yo: Tatuador; tatuadores: Tat
   useEffect(() => {
     const { desde, hasta } = rangoVisible(anio, mes);
     const sb = supabase();
-    // Lo mío, completo. Del compañero, sólo las horas ocupadas (como el público).
+    // Cada tatuador ve solo su agenda.
     sb.from('reservas').select('*').eq('tatuador_id', yo.id).gte('fecha', desde).lte('fecha', hasta).order('inicio')
       .then(({ data }) => setMias((data as Reserva[]) ?? []));
-    sb.rpc('ocupacion', { desde, hasta }).then(({ data }) =>
-      setOtras(((data as Ocupacion[]) ?? [])
-        .filter((o) => o.tatuador_id !== yo.id)
-        .map((o) => ({ ...o, id: `${o.tatuador_id}-${o.fecha}-${o.inicio}`, cliente: '', contacto: '', nota: '', precio_cents: null, entregado_cents: 0 }))));
     sb.from('solicitudes').select('*').eq('tatuador_id', yo.id).eq('estado', 'pendiente').order('created_at')
       .then(({ data }) => setSolicitudes((data as Solicitud[]) ?? []));
   }, [anio, mes, version, yo.id]);
 
-  const todas = [...mias, ...otras];
+  const todas = mias;
   const [hoja, setHoja] = useState(false);
   const [anadir, setAnadir] = useState(false);
   const [mover, setMover] = useState<Reserva | null>(null);
@@ -206,7 +201,7 @@ function Escritorio({ yo, tatuadores, lectura }: { yo: Tatuador; tatuadores: Tat
                 anio={anio}
                 mes={mes}
                 onMes={cambiarMes}
-                tatuadores={tatuadores}
+                tatuadores={[yo]}
                 ocupado={todas}
                 dia={dia}
                 onDia={(f) => {
@@ -230,7 +225,6 @@ function Escritorio({ yo, tatuadores, lectura }: { yo: Tatuador; tatuadores: Tat
 
             {hoja ? (
               <HojaDia titulo={diaLargo(dia)} onCerrar={() => setHoja(false)}>
-                <Leyenda tatuadores={tatuadores} />
                 {soloLectura ? null : anadir ? (
                   <div className="rounded-2xl border border-borde bg-noche p-4">
                     <NuevaReserva key={`${dia}-${version}`} yo={yo} dia={dia} onCreada={(f) => { setHoja(false); setAviso('Cita añadida.'); irA(f); }} />
@@ -240,17 +234,14 @@ function Escritorio({ yo, tatuadores, lectura }: { yo: Tatuador; tatuadores: Tat
                     + Añadir cita este día
                   </button>
                 )}
-                {tatuadores.map((t) => (
-                  <ReservasDelDia
-                    key={t.id}
-                    tatuador={t}
-                    mia={t.id === yo.id}
-                    soloLectura={soloLectura}
-                    reservas={todas.filter((r) => r.fecha === dia && r.tatuador_id === t.id)}
-                    onCambio={irA}
-                    onMover={(r) => { setHoja(false); setMover(r); }}
-                  />
-                ))}
+                <ReservasDelDia
+                  tatuador={yo}
+                  mia
+                  soloLectura={soloLectura}
+                  reservas={todas.filter((r) => r.fecha === dia)}
+                  onCambio={irA}
+                  onMover={(r) => { setHoja(false); setMover(r); }}
+                />
               </HojaDia>
             ) : null}
 
@@ -546,7 +537,6 @@ function ReservasDelDia({ tatuador, mia, soloLectura, reservas, onCambio, onMove
       <h3 className="flex items-center gap-2 font-semibold">
         <span className="size-2.5 rounded-sm" style={{ background: colorDe(tatuador.slug) }} />
         {tatuador.nombre}
-        {mia ? <span className="text-xs font-normal text-tenue">(tú)</span> : null}
       </h3>
       {reservas.length ? (
         <ul className="flex flex-col gap-2">
