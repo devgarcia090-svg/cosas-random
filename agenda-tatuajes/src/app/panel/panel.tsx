@@ -779,7 +779,7 @@ function Recordatorio({ r, tatuador }: { r: Reserva; tatuador: Tatuador }) {
   const cuando = esTodoElDia(r) ? `el ${diaLargo(r.fecha).toLowerCase()}` : `el ${diaLargo(r.fecha).toLowerCase()} a las ${r.inicio.slice(0, 5)}`;
   const texto =
     `Hola${r.cliente ? ` ${r.cliente.split(' ')[0]}` : ''}, te recordamos tu cita en ${ESTUDIO.nombre} ${cuando} con ${tatuador.nombre}. ` +
-    `Estamos en ${ESTUDIO.direccion}. Si necesitas cambiarla, avísanos por aquí; recuerda que si cancelas, la señal no se devuelve. ¡Te esperamos!`;
+    `Estamos en ${ESTUDIO.direccion.replace(' · ', ' (')}). Si necesitas cambiarla, avísanos por aquí; recuerda que si cancelas, la señal no se devuelve. ¡Te esperamos!`;
   return (
     <a
       href={`https://wa.me/${wa}?text=${encodeURIComponent(texto)}`}
