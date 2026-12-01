@@ -11,6 +11,7 @@ import { deIso, diaLargo, esTodoElDia, hoy, nombreMes, rango } from '@/lib/fecha
 import { supabase } from '@/lib/supabase';
 import type { Reserva, Solicitud, Tatuador } from '@/lib/types';
 import { EnlacesContacto } from './contacto';
+import { AvisosTelegram, ConfigurarTelegram } from './avisos';
 import { EditorHorario } from './horario';
 import { CambiarClave } from './cambiar-clave';
 import { Login } from './login';
@@ -165,11 +166,12 @@ function Escritorio({ yo, lectura }: { yo: Tatuador; lectura?: React.ReactNode }
           <div className="flex flex-col gap-3 rounded-2xl border border-borde bg-superficie p-4">
             <p className="text-sm"><b>Administración · solo lectura.</b> <span className="text-tenue">Ves todo lo de cada tatuador, pero solo él puede cambiarlo.</span></p>
             {lectura}
+            <ConfigurarTelegram />
           </div>
         ) : null}
 
         <div className="flex gap-1 self-start rounded-full border border-borde p-1" role="tablist" aria-label="Secciones del panel">
-          {([['agenda', 'Agenda'], ['facturacion', 'Facturación'], ['horario', 'Horario']] as const).map(([id, nombre]) => (
+          {([['agenda', 'Agenda'], ['facturacion', 'Facturación'], ['horario', 'Ajustes']] as const).map(([id, nombre]) => (
             <button
               key={id}
               type="button"
@@ -187,11 +189,15 @@ function Escritorio({ yo, lectura }: { yo: Tatuador; lectura?: React.ReactNode }
         </div>
 
         {vista === 'horario' ? (
-          <EditorHorario yo={yo} horarios={horarios} cierres={cierres} soloLectura={soloLectura} onCambio={recargarHorario} />
+          <div className="flex flex-col gap-8">
+            {soloLectura ? null : <AvisosTelegram />}
+            <EditorHorario yo={yo} horarios={horarios} cierres={cierres} soloLectura={soloLectura} onCambio={recargarHorario} />
+          </div>
         ) : vista === 'facturacion' ? (
           <Facturacion anio={anio} mes={mes} onMes={cambiarMes} reservas={mias} onCambio={irA} soloLectura={soloLectura} />
         ) : (
           <>
+            {soloLectura ? null : <AvisosTelegram compacto />}
             <Solicitudes solicitudes={solicitudes} onCambio={recargar} soloLectura={soloLectura} />
 
             <section className="flex flex-col gap-4">

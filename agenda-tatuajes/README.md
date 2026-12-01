@@ -56,6 +56,9 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
    - `supabase/migrations/0001_agenda.sql`
    - `supabase/migrations/0002_pagos.sql`
    - `supabase/migrations/0003_cada_uno_lo_suyo.sql`
+   - `supabase/migrations/0004_administracion.sql`
+   - `supabase/migrations/0005_horarios.sql`
+   - `supabase/migrations/0006_avisos_telegram.sql`
    - `supabase/seed.sql` (da de alta a Sergio y Josan)
 3. En **Authentication → Sign In / Providers**, desactiva **Allow new users to
    sign up**. Las cuentas las creas tú: así nadie más puede registrarse.
