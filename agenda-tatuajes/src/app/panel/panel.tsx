@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { verEnMovil } from '@/lib/movil';
 import { Calendario, Leyenda } from '@/components/calendario';
 import { Cabecera } from '@/components/cabecera';
 import { rangoVisible, useTatuadores } from '@/lib/datos';
@@ -115,6 +116,7 @@ function Escritorio({ yo, tatuadores, lectura }: { yo: Tatuador; tatuadores: Tat
   }, [anio, mes, version, yo.id]);
 
   const todas = [...mias, ...otras];
+  const detalle = useRef<HTMLElement>(null);
   const cambiarMes = (a: number, m: number) => {
     setAnio(a);
     setMes(m);
@@ -179,9 +181,12 @@ function Escritorio({ yo, tatuadores, lectura }: { yo: Tatuador; tatuadores: Tat
                 tatuadores={tatuadores}
                 ocupado={todas}
                 dia={dia}
-                onDia={setDia}
+                onDia={(f) => {
+                  setDia(f);
+                  verEnMovil(detalle.current);
+                }}
               />
-              <aside className="flex flex-col gap-5 rounded-2xl border border-borde bg-superficie p-5" aria-label="Día seleccionado">
+              <aside ref={detalle} className="flex scroll-mt-4 flex-col gap-5 rounded-2xl border border-borde bg-superficie p-5" aria-label="Día seleccionado">
                 <div className="flex flex-col gap-2">
                   <h2 className="font-display text-lg">{diaLargo(dia)}</h2>
                   <Leyenda tatuadores={tatuadores} />
@@ -240,7 +245,7 @@ function Facturacion({ anio, mes, onMes, reservas, onCambio, soloLectura }: {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <Cifra titulo="Estimado del mes" valor={euros(estimado)} detalle={`Precio de ${delMes.length - sinPrecio} reserva${delMes.length - sinPrecio === 1 ? '' : 's'}`} />
         <Cifra titulo="Cobrado" valor={euros(cobrado)} detalle="Señales y pagos entregados" tono="text-ok" />
         <Cifra titulo="Falta por cobrar" valor={euros(pendiente)} detalle={estimado ? `${Math.round((cobrado / estimado) * 100)} % cobrado` : 'Sin precios este mes'} tono="text-naranja" />
@@ -257,7 +262,35 @@ function Facturacion({ anio, mes, onMes, reservas, onCambio, soloLectura }: {
       ) : null}
 
       {delMes.length ? (
-        <div className="relative min-w-0 overflow-x-auto rounded-2xl border border-borde">
+        <>
+        {/* Móvil: una tarjeta por reserva con la resta a la vista. */}
+        <ul className="flex flex-col gap-2 sm:hidden">
+          {delMes.map((r) => editar === r.id ? (
+            <li key={r.id} className="rounded-2xl border border-borde bg-superficie p-4">
+              <EditarReserva r={r} onHecho={(fecha) => { setEditar(null); if (fecha) onCambio(fecha); }} />
+            </li>
+          ) : (
+            <li key={r.id} className="flex flex-col gap-2 rounded-2xl border border-borde bg-superficie p-4 text-sm tabular-nums">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-semibold">
+                  {deIso(r.fecha).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })} · {r.cliente || 'Sin nombre'}
+                </span>
+                {soloLectura ? null : <button type="button" onClick={() => setEditar(r.id)} className="text-xs font-semibold underline underline-offset-2">Editar</button>}
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-tenue">
+                  {r.precio_cents === null ? 'Sin precio' : `${euros(r.precio_cents)} − ${euros(r.entregado_cents)}`}
+                </span>
+                <span className="font-semibold">
+                  {r.precio_cents === null ? <span className="text-aviso">Ponle precio</span> : r.entregado_cents >= r.precio_cents
+                    ? <span className="text-ok">Pagado</span>
+                    : <span className="text-naranja">Falta {euros(r.precio_cents - r.entregado_cents)}</span>}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="relative hidden min-w-0 overflow-x-auto rounded-2xl border border-borde sm:block">
           <table className="w-full min-w-[36rem] text-sm tabular-nums">
             <thead className="bg-superficie text-left text-xs tracking-wider text-tenue uppercase">
               <tr>
@@ -297,11 +330,12 @@ function Facturacion({ anio, mes, onMes, reservas, onCambio, soloLectura }: {
             </tbody>
           </table>
         </div>
+        </>
       ) : (
         <p className="text-sm text-tenue">No tienes reservas este mes. Cuando añadas reservas con precio, aquí verás lo que vas a facturar.</p>
       )}
       <p className="text-xs text-tenue">
-        Cuenta las reservas con fecha en este mes. «Cobrado» incluye las señales de esas citas aunque las dieran antes.
+        Cuenta las reservas con fecha en este mes. «Cobrado» incluye las señales de esas citas aunque las dieran antes.{' '}
         {soloLectura ? 'Son las reservas de este tatuador.' : 'Sólo ves tus reservas: los números de tu compañero son suyos.'}
       </p>
     </section>
@@ -310,10 +344,10 @@ function Facturacion({ anio, mes, onMes, reservas, onCambio, soloLectura }: {
 
 function Cifra({ titulo, valor, detalle, tono = '' }: { titulo: string; valor: string; detalle: string; tono?: string }) {
   return (
-    <div className="flex flex-col gap-1 rounded-2xl border border-borde bg-superficie p-5">
-      <span className="text-xs font-semibold tracking-wider text-tenue uppercase">{titulo}</span>
-      <span className={`font-display text-3xl tabular-nums ${tono}`}>{valor}</span>
-      <span className="text-xs text-tenue">{detalle}</span>
+    <div className="flex min-w-0 flex-col gap-1 rounded-2xl border border-borde bg-superficie p-3 sm:p-5">
+      <span className="text-[10px] leading-tight font-semibold tracking-wider text-tenue uppercase sm:text-xs">{titulo}</span>
+      <span className={`font-display text-lg tabular-nums sm:text-3xl ${tono}`}>{valor}</span>
+      <span className="hidden text-xs text-tenue sm:block">{detalle}</span>
     </div>
   );
 }

@@ -118,7 +118,7 @@ body {
     .trabajos {
       animation: trabajos-entran linear both;
       animation-timeline: view();
-      animation-range: entry 0% cover 30%;
+      animation-range: entry 0% entry 70%;
     }
   }
 }

@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { verEnMovil } from '@/lib/movil';
 import { Calendario, Leyenda } from '@/components/calendario';
 import { useOcupacion, useTatuadores } from '@/lib/datos';
 import { colorDe } from '@/lib/estudio';
@@ -14,6 +15,7 @@ export function AgendaPublica({ slug }: { slug?: string }) {
   const [mes, setMes] = useState(ahora.getMonth());
   const [dia, setDia] = useState(hoy());
   const [filtro, setFiltro] = useState(slug ?? 'todos');
+  const detalle = useRef<HTMLElement>(null);
   const { tatuadores, error: errorT } = useTatuadores();
   const { ocupado, cargando, error } = useOcupacion(anio, mes);
 
@@ -53,7 +55,10 @@ export function AgendaPublica({ slug }: { slug?: string }) {
           tatuadores={visibles}
           ocupado={ocupado}
           dia={dia}
-          onDia={setDia}
+          onDia={(f) => {
+            setDia(f);
+            verEnMovil(detalle.current);
+          }}
         />
         {error || errorT ? (
           <p role="alert" className="text-sm text-aviso">No se pudo cargar la agenda. Revisa la conexión y recarga la página.</p>
@@ -62,7 +67,7 @@ export function AgendaPublica({ slug }: { slug?: string }) {
         ) : null}
       </div>
 
-      <aside className="flex flex-col gap-5 rounded-2xl border border-borde bg-superficie p-5" aria-label="Día seleccionado">
+      <aside ref={detalle} className="flex scroll-mt-4 flex-col gap-5 rounded-2xl border border-borde bg-superficie p-5" aria-label="Día seleccionado">
         <div className="flex flex-col gap-2">
           <h2 className="font-display text-lg">{diaLargo(dia)}</h2>
           {visibles.length > 1 ? <Leyenda tatuadores={visibles} /> : null}
