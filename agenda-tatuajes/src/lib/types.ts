@@ -10,6 +10,7 @@ export type Reserva = Ocupacion & {
   nota: string;
   precio_cents: number | null;
   entregado_cents: number;
+  fotos?: string[];
 };
 
 export type Solicitud = {
@@ -22,6 +23,7 @@ export type Solicitud = {
   franja: 'mañana' | 'tarde' | 'indiferente';
   estado: 'pendiente' | 'aceptada' | 'rechazada';
   created_at: string;
+  fotos?: string[];
 };
 
 export type Horario = { tatuador_id: string; dia: number; abierto: boolean; abre: string; cierra: string };

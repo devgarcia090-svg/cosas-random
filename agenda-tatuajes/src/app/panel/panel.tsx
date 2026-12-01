@@ -10,7 +10,9 @@ import { aCents, euros, estadoPago } from '@/lib/dinero';
 import { deIso, diaLargo, esTodoElDia, hoy, nombreMes, rango } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 import type { Reserva, Solicitud, Tatuador } from '@/lib/types';
-import { EnlacesContacto } from './contacto';
+import { EnlacesContacto, numeroWhatsapp } from './contacto';
+import { FotosReferencia } from './fotos';
+import { ESTUDIO } from '@/lib/estudio';
 import { AvisosTelegram, ConfigurarTelegram } from './avisos';
 import { EditorHorario } from './horario';
 import { CambiarClave } from './cambiar-clave';
@@ -508,6 +510,7 @@ function TarjetaSolicitud({ s, onCambio, soloLectura }: { s: Solicitud; onCambio
         </span>
       </div>
       <p className="text-sm whitespace-pre-line text-tenue">{s.idea}</p>
+      <FotosReferencia rutas={s.fotos} />
       <EnlacesContacto contacto={s.contacto} />
 
       {soloLectura ? null : modo === 'dar' ? (
@@ -591,7 +594,9 @@ function ReservasDelDia({ tatuador, mia, soloLectura, reservas, onCambio, onMove
               {r.cliente ? <span>{r.cliente}</span> : null}
               {mia && r.contacto ? <EnlacesContacto contacto={r.contacto} /> : null}
               {r.nota ? <span className="text-tenue whitespace-pre-line">{r.nota}</span> : null}
+              {mia ? <FotosReferencia rutas={r.fotos} /> : null}
               {mia ? <EtiquetaPago r={r} /> : null}
+              {mia && !soloLectura ? <Recordatorio r={r} tatuador={tatuador} /> : null}
               {mia && !soloLectura ? <AccionesPago r={r} onHecho={() => onCambio()} /> : null}
             </li>
           ))}
@@ -764,6 +769,26 @@ function CamposPago({ prefijo, precio, entregado }: { prefijo: string; precio?: 
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** Abre el WhatsApp del cliente con el recordatorio de la cita ya escrito. */
+function Recordatorio({ r, tatuador }: { r: Reserva; tatuador: Tatuador }) {
+  const wa = numeroWhatsapp(r.contacto);
+  if (!wa || r.fecha < hoy()) return null;
+  const cuando = esTodoElDia(r) ? `el ${diaLargo(r.fecha).toLowerCase()}` : `el ${diaLargo(r.fecha).toLowerCase()} a las ${r.inicio.slice(0, 5)}`;
+  const texto =
+    `Hola${r.cliente ? ` ${r.cliente.split(' ')[0]}` : ''}, te recordamos tu cita en ${ESTUDIO.nombre} ${cuando} con ${tatuador.nombre}. ` +
+    `Estamos en ${ESTUDIO.direccion}. Si necesitas cambiarla, avísanos por aquí; recuerda que si cancelas, la señal no se devuelve. ¡Te esperamos!`;
+  return (
+    <a
+      href={`https://wa.me/${wa}?text=${encodeURIComponent(texto)}`}
+      target="_blank"
+      rel="noreferrer"
+      className="rounded-xl border border-borde px-3 py-2.5 text-center text-sm font-semibold hover:border-tenue"
+    >
+      Recordar cita por WhatsApp
+    </a>
   );
 }
 

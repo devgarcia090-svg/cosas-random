@@ -7,6 +7,9 @@ export const ESTUDIO = {
   mapa: 'https://maps.google.com/?q=Calle+Paz+de+Belgrado+13+Cartagena',
   telefono: '+34 690 314 229',
   instagram: 'origintattoospain',
+  /** Para la política de privacidad: nombre o razón social del titular y su NIF. */
+  titular: '',
+  nif: '',
 };
 
 export const TATUADORES = [

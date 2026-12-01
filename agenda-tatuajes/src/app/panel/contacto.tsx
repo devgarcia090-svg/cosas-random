@@ -1,18 +1,23 @@
+/** Número para WhatsApp (con prefijo, sin «+») si el contacto es un teléfono; si no, null. */
+export function numeroWhatsapp(contacto: string) {
+  const digitos = contacto.replace(/[^\d+]/g, '');
+  if (digitos.replace('+', '').length < 9) return null;
+  return digitos.startsWith('+') ? digitos.slice(1) : digitos.length === 9 ? '34' + digitos : digitos;
+}
+
 /** Enlaces para contactar a un cliente según lo que haya dejado (teléfono o @instagram). */
 export function EnlacesContacto({ contacto }: { contacto: string }) {
-  const digitos = contacto.replace(/[^\d+]/g, '');
-  const esTelefono = digitos.replace('+', '').length >= 9;
+  const wa = numeroWhatsapp(contacto);
   const insta = contacto.trim().match(/^@?([a-zA-Z0-9._]{2,30})$/);
-  const wa = digitos.startsWith('+') ? digitos.slice(1) : digitos.length === 9 ? '34' + digitos : digitos;
 
   const clase = 'rounded-full border border-borde px-3 py-1 text-xs font-semibold hover:border-tenue';
   return (
     <span className="flex flex-wrap items-center gap-2">
       <span className="text-sm tabular-nums">{contacto}</span>
-      {esTelefono ? (
+      {wa ? (
         <>
           <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" className={clase}>WhatsApp</a>
-          <a href={`tel:${digitos}`} className={clase}>Llamar</a>
+          <a href={`tel:+${wa}`} className={clase}>Llamar</a>
         </>
       ) : insta ? (
         <a href={`https://instagram.com/${insta[1]}`} target="_blank" rel="noreferrer" className={clase}>Instagram</a>

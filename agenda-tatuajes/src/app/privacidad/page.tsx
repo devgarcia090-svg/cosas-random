@@ -1,0 +1,84 @@
+import type { Metadata } from 'next';
+import { Cabecera } from '@/components/cabecera';
+import { Pie } from '@/components/pie';
+import { ESTUDIO } from '@/lib/estudio';
+
+export const metadata: Metadata = { title: 'Política de privacidad' };
+
+/** Política de privacidad de la agenda (RGPD). Revisarla con la gestoría y completar el titular y su NIF. */
+export default function Privacidad() {
+  const titular = ESTUDIO.titular ? `${ESTUDIO.titular}${ESTUDIO.nif ? `, con NIF ${ESTUDIO.nif}` : ''}` : ESTUDIO.nombre;
+  return (
+    <>
+      <Cabecera />
+      <main className="gutter mx-auto flex w-full max-w-2xl flex-col gap-6 pt-4 pb-12 leading-relaxed">
+        <h1 className="font-display text-3xl">Política de privacidad</h1>
+        <p className="text-tenue">
+          Aquí te contamos qué hacemos con los datos que nos das al pedir cita en la agenda de {ESTUDIO.nombre}.
+        </p>
+
+        <Bloque titulo="Quién es el responsable">
+          <p>
+            {titular}. {ESTUDIO.direccion}. Teléfono {ESTUDIO.telefono}. Instagram @{ESTUDIO.instagram}.
+          </p>
+        </Bloque>
+
+        <Bloque titulo="Qué datos recogemos">
+          <p>
+            Tu nombre, tu teléfono o usuario de Instagram, la descripción de tu idea, el día que prefieres y, si las
+            adjuntas, fotos de referencia. Si se cierra la cita, también el día, la hora, el precio y lo que hayas
+            pagado.
+          </p>
+        </Bloque>
+
+        <Bloque titulo="Para qué los usamos">
+          <p>
+            Solo para atender tu solicitud: contactarte, darte cita, preparar el diseño y llevar la cuenta de la
+            señal y los pagos. No los usamos para publicidad ni los vendemos.
+          </p>
+        </Bloque>
+
+        <Bloque titulo="Por qué podemos usarlos">
+          <p>
+            Porque nos das tu consentimiento al enviar la solicitud y porque son necesarios para preparar y
+            prestar el servicio que nos pides. Puedes retirar tu consentimiento cuando quieras.
+          </p>
+        </Bloque>
+
+        <Bloque titulo="Quién los ve">
+          <p>
+            Solo el tatuador que elijas y la administración del estudio. Para que la agenda funcione usamos
+            proveedores que guardan o transmiten los datos por nosotros: Supabase (base de datos y fotos, con
+            servidores en la Unión Europea), Cloudflare (la web) y Telegram (el aviso al tatuador de que tiene una
+            solicitud nueva).
+          </p>
+        </Bloque>
+
+        <Bloque titulo="Cuánto tiempo los guardamos">
+          <p>
+            Mientras gestionamos tu solicitud o tu cita y, después, el tiempo que obliguen las leyes (por ejemplo,
+            las fiscales). Si tu solicitud no termina en cita y nos lo pides, la borramos.
+          </p>
+        </Bloque>
+
+        <Bloque titulo="Tus derechos">
+          <p>
+            Puedes pedirnos ver, corregir o borrar tus datos, limitar su uso u oponerte a él, y llevártelos.
+            Escríbenos por WhatsApp o Instagram, o llámanos al {ESTUDIO.telefono}. Si crees que no los tratamos
+            bien, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).
+          </p>
+        </Bloque>
+      </main>
+      <Pie />
+    </>
+  );
+}
+
+function Bloque({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="font-display text-lg">{titulo}</h2>
+      <div className="text-tenue">{children}</div>
+    </section>
+  );
+}

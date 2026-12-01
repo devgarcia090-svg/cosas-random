@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { subirFotos } from '@/lib/fotos';
 import { estadoDia, useHorarios, useTatuadores } from '@/lib/datos';
 import { colorDe, ESTUDIO } from '@/lib/estudio';
 import { diaLargo, hoy } from '@/lib/fechas';
@@ -17,6 +18,7 @@ export function FormularioCita() {
   const fechaInicial = params.get('f') ?? '';
   const [estado, setEstado] = useState<'editando' | 'enviando' | 'enviada'>('editando');
   const [error, setError] = useState('');
+  const [fotos, setFotos] = useState<File[]>([]);
 
   const elegido = tatuadores.find((t) => t.slug === slug);
 
@@ -31,9 +33,18 @@ export function FormularioCita() {
     }
     setEstado('enviando');
     setError('');
+    let rutas: string[] = [];
+    try {
+      rutas = await subirFotos(elegido.id, fotos);
+    } catch {
+      setEstado('editando');
+      return setError('No se pudieron subir las fotos. Prueba con otras o envía la solicitud sin fotos.');
+    }
     const { error } = await supabase()
       .from('solicitudes')
       .insert({
+        fotos: rutas,
+        acepta_privacidad: f.get('privacidad') === 'on',
         tatuador_id: elegido.id,
         nombre: String(f.get('nombre')).trim(),
         contacto: String(f.get('contacto')).trim(),
@@ -45,7 +56,7 @@ export function FormularioCita() {
       setEstado('editando');
       setError(
         error.code === '23514' || error.code === '42501'
-          ? 'Revisa los datos: nombre de al menos 2 letras, un teléfono o Instagram y un día de hoy en adelante en el que abra tu tatuador.'
+          ? 'Revisa los datos: nombre de al menos 2 letras, un teléfono o Instagram, un día de hoy en adelante en el que abra tu tatuador y acepta la política de privacidad.'
           : 'No se pudo enviar. Revisa la conexión y vuelve a intentarlo.',
       );
       return;
@@ -118,6 +129,16 @@ export function FormularioCita() {
         </Campo>
       </div>
 
+      <SelectorFotos fotos={fotos} onCambio={setFotos} />
+
+      <label className="flex items-start gap-3 text-sm">
+        <input id="privacidad" name="privacidad" type="checkbox" required className="mt-0.5 size-5 shrink-0 accent-[var(--color-rosa)]" />
+        <span>
+          He leído y acepto la{' '}
+          <Link href="/privacidad/" target="_blank" className="font-semibold underline underline-offset-2">política de privacidad</Link>.
+        </span>
+      </label>
+
       {/* Trampa para bots: invisible para personas. */}
       <input name="web" tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
 
@@ -145,5 +166,51 @@ function Campo({ etiqueta, ayuda, children }: { etiqueta: string; ayuda?: string
       {children}
       {ayuda ? <span className="text-xs font-normal text-tenue">{ayuda}</span> : null}
     </label>
+  );
+}
+
+/** Hasta 3 fotos de referencia, con vista previa y opción de quitarlas. */
+function SelectorFotos({ fotos, onCambio }: { fotos: File[]; onCambio: (f: File[]) => void }) {
+  const vistas = useMemo(() => fotos.map((f) => URL.createObjectURL(f)), [fotos]);
+  useEffect(() => () => vistas.forEach((u) => URL.revokeObjectURL(u)), [vistas]);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-sm font-semibold">Fotos de referencia (opcional)</span>
+      <span className="text-xs text-tenue">Hasta 3: la idea, un diseño que te guste o la zona del cuerpo. Solo las verá tu tatuador.</span>
+      <div className="flex flex-wrap gap-2">
+        {vistas.map((u, i) => (
+          <div key={u} className="relative size-24 overflow-hidden rounded-xl border border-borde">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={u} alt={`Foto de referencia ${i + 1}`} className="size-full object-cover" />
+            <button
+              type="button"
+              onClick={() => onCambio(fotos.filter((_, j) => j !== i))}
+              aria-label={`Quitar foto ${i + 1}`}
+              className="absolute top-1 right-1 grid size-7 place-items-center rounded-full bg-noche/80 text-sm"
+            >
+              ✕
+            </button>
+          </div>
+        ))}
+        {fotos.length < 3 ? (
+          <label className="grid size-24 cursor-pointer place-items-center rounded-xl border border-dashed border-tenue text-center text-xs text-tenue hover:border-texto">
+            <span><span className="block text-2xl leading-none">+</span>Añadir foto</span>
+            <input
+              id="fotos"
+              type="file"
+              accept="image/*"
+              multiple
+              className="sr-only"
+              onChange={(e) => {
+                const nuevas = Array.from(e.target.files ?? []).filter((f) => f.type.startsWith('image/'));
+                onCambio([...fotos, ...nuevas].slice(0, 3));
+                e.target.value = '';
+              }}
+            />
+          </label>
+        ) : null}
+      </div>
+    </div>
   );
 }
