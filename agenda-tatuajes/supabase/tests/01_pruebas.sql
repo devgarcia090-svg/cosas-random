@@ -99,3 +99,21 @@ select set_config('request.jwt.claim.sub', :u_josan, false);
 select aceptar_solicitud((select id from solicitudes limit 1), current_date + 6, '10:00', '11:00');
 reset role;
 select 'T13 total reservas: ' || count(*) || '   (esperado 4)' from reservas;
+
+-- ========================================================== administración ==
+\set u_admin '''00000000-0000-4000-8000-0000000000e9'''
+insert into auth.users (id, email) values (:u_admin, 'admin@test');
+insert into admins (user_id) values (:u_admin);
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_admin, false);
+select 'T14 admin lee todas las reservas: ' || count(*) || '   (esperado 4)' from reservas;
+select 'T15 admin lee las solicitudes: ' || count(*) || '   (esperado 1)' from solicitudes;
+with b as (delete from reservas returning 1) select 'T16 admin borra: ' || count(*) || '   (esperado 0)' from b;
+with u as (update reservas set nota = 'x' returning 1) select 'T17 admin cambia: ' || count(*) || '   (esperado 0)' from u;
+-- Crear una reserva: rechazada.
+insert into reservas (tatuador_id, fecha, inicio, fin) values (:sergio, current_date + 20, '10:00', '11:00');
+-- Nadie más puede leer la tabla de administradores.
+select count(*) from admins;
+select set_config('request.jwt.claim.sub', :u_sergio, false);
+select 'T18 Sergio no es admin: ' || es_admin() || '   (esperado false)';
+reset role;

@@ -11,6 +11,7 @@ import { deIso, diaLargo, esTodoElDia, hoy, nombreMes, rango } from '@/lib/fecha
 import { supabase } from '@/lib/supabase';
 import type { Ocupacion, Reserva, Solicitud, Tatuador } from '@/lib/types';
 import { EnlacesContacto } from './contacto';
+import { CambiarClave } from './cambiar-clave';
 import { Login } from './login';
 import { useSesion } from './sesion';
 
@@ -20,6 +21,9 @@ export function Panel() {
 
   if (sesion.cargando) return <p className="gutter py-10 text-tenue">Cargando…</p>;
   if (!sesion.sesion) return <Login />;
+
+  if (sesion.debeCambiarClave) return <CambiarClave email={sesion.sesion.user.email ?? ''} />;
+  if (sesion.admin && !sesion.tatuadorId) return <Administracion tatuadores={tatuadores} />;
 
   const yo = tatuadores.find((t) => t.id === sesion.tatuadorId);
   if (!sesion.tatuadorId) {
@@ -40,6 +44,31 @@ export function Panel() {
   return <Escritorio yo={yo} tatuadores={tatuadores} />;
 }
 
+/** Cuenta de administración: ve la agenda, solicitudes y facturación de cada tatuador, sin poder cambiar nada. */
+function Administracion({ tatuadores }: { tatuadores: Tatuador[] }) {
+  const [slug, setSlug] = useState<string | null>(null);
+  const actual = tatuadores.find((t) => t.slug === slug) ?? tatuadores[0];
+  if (!actual) return <p className="gutter py-10 text-tenue">Cargando…</p>;
+  const selector = (
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Ver el panel de">
+      <span className="text-sm text-tenue">Ver el panel de</span>
+      {tatuadores.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          aria-pressed={t.id === actual.id}
+          onClick={() => setSlug(t.slug)}
+          className="flex items-center gap-2 rounded-full border border-borde px-4 py-1.5 text-sm font-semibold aria-pressed:border-texto aria-pressed:bg-elevada"
+        >
+          <span className="size-2.5 rounded-sm" style={{ background: colorDe(t.slug) }} />
+          {t.nombre}
+        </button>
+      ))}
+    </div>
+  );
+  return <Escritorio key={actual.id} yo={actual} tatuadores={tatuadores} lectura={selector} />;
+}
+
 function Salir() {
   return (
     <button type="button" onClick={() => supabase().auth.signOut()} className="text-sm text-tenue hover:text-texto">
@@ -48,7 +77,8 @@ function Salir() {
   );
 }
 
-function Escritorio({ yo, tatuadores }: { yo: Tatuador; tatuadores: Tatuador[] }) {
+function Escritorio({ yo, tatuadores, lectura }: { yo: Tatuador; tatuadores: Tatuador[]; lectura?: React.ReactNode }) {
+  const soloLectura = Boolean(lectura);
   const ahora = new Date();
   const [vista, setVista] = useState<'agenda' | 'facturacion'>('agenda');
   const [anio, setAnio] = useState(ahora.getFullYear());
@@ -80,7 +110,7 @@ function Escritorio({ yo, tatuadores }: { yo: Tatuador; tatuadores: Tatuador[] }
       setOtras(((data as Ocupacion[]) ?? [])
         .filter((o) => o.tatuador_id !== yo.id)
         .map((o) => ({ ...o, id: `${o.tatuador_id}-${o.fecha}-${o.inicio}`, cliente: '', contacto: '', nota: '', precio_cents: null, entregado_cents: 0 }))));
-    sb.from('solicitudes').select('*').eq('estado', 'pendiente').order('created_at')
+    sb.from('solicitudes').select('*').eq('tatuador_id', yo.id).eq('estado', 'pendiente').order('created_at')
       .then(({ data }) => setSolicitudes((data as Solicitud[]) ?? []));
   }, [anio, mes, version, yo.id]);
 
@@ -104,10 +134,18 @@ function Escritorio({ yo, tatuadores }: { yo: Tatuador; tatuadores: Tatuador[] }
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h1 className="flex items-center gap-3 font-display text-3xl">
             <span className="size-3.5 rounded" style={{ background: colorDe(yo.slug) }} />
-            Hola, {yo.nombre}
+            {soloLectura ? `Panel de ${yo.nombre}` : `Hola, ${yo.nombre}`}
           </h1>
-          <Link href={`/${yo.slug}/`} className="text-sm text-tenue hover:text-texto">Ver mi agenda pública →</Link>
+          <Link href={`/${yo.slug}/`} className="text-sm text-tenue hover:text-texto">
+            {soloLectura ? 'Ver su agenda pública →' : 'Ver mi agenda pública →'}
+          </Link>
         </div>
+        {soloLectura ? (
+          <div className="flex flex-col gap-3 rounded-2xl border border-borde bg-superficie p-4">
+            <p className="text-sm"><b>Administración · solo lectura.</b> <span className="text-tenue">Ves todo lo de cada tatuador, pero solo él puede cambiarlo.</span></p>
+            {lectura}
+          </div>
+        ) : null}
 
         <div className="flex gap-1 self-start rounded-full border border-borde p-1" role="tablist" aria-label="Secciones del panel">
           {([['agenda', 'Agenda'], ['facturacion', 'Facturación']] as const).map(([id, nombre]) => (
@@ -128,10 +166,10 @@ function Escritorio({ yo, tatuadores }: { yo: Tatuador; tatuadores: Tatuador[] }
         </div>
 
         {vista === 'facturacion' ? (
-          <Facturacion anio={anio} mes={mes} onMes={cambiarMes} reservas={mias} onCambio={irA} />
+          <Facturacion anio={anio} mes={mes} onMes={cambiarMes} reservas={mias} onCambio={irA} soloLectura={soloLectura} />
         ) : (
           <>
-            <Solicitudes solicitudes={solicitudes} onCambio={recargar} />
+            <Solicitudes solicitudes={solicitudes} onCambio={recargar} soloLectura={soloLectura} />
 
             <section className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
               <Calendario
@@ -153,12 +191,17 @@ function Escritorio({ yo, tatuadores }: { yo: Tatuador; tatuadores: Tatuador[] }
                     key={t.id}
                     tatuador={t}
                     mia={t.id === yo.id}
+                    soloLectura={soloLectura}
                     reservas={todas.filter((r) => r.fecha === dia && r.tatuador_id === t.id)}
                     onCambio={irA}
                   />
                 ))}
-                <hr className="border-borde" />
-                <NuevaReserva key={`${dia}-${version}`} yo={yo} dia={dia} onCreada={irA} />
+                {soloLectura ? null : (
+                  <>
+                    <hr className="border-borde" />
+                    <NuevaReserva key={`${dia}-${version}`} yo={yo} dia={dia} onCreada={irA} />
+                  </>
+                )}
               </aside>
             </section>
           </>
@@ -170,8 +213,8 @@ function Escritorio({ yo, tatuadores }: { yo: Tatuador; tatuadores: Tatuador[] }
 
 // ------------------------------------------------------------- facturación --
 
-function Facturacion({ anio, mes, onMes, reservas, onCambio }: {
-  anio: number; mes: number; onMes: (anio: number, mes: number) => void; reservas: Reserva[]; onCambio: (fecha?: string) => void;
+function Facturacion({ anio, mes, onMes, reservas, onCambio, soloLectura }: {
+  anio: number; mes: number; onMes: (anio: number, mes: number) => void; reservas: Reserva[]; onCambio: (fecha?: string) => void; soloLectura: boolean;
 }) {
   const [editar, setEditar] = useState<string | null>(null);
   const prefijo = `${anio}-${String(mes + 1).padStart(2, '0')}-`;
@@ -247,7 +290,7 @@ function Facturacion({ anio, mes, onMes, reservas, onCambio }: {
                       : <span className="text-naranja">{euros(r.precio_cents - r.entregado_cents)}</span>}
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <button type="button" onClick={() => setEditar(r.id)} className="text-xs font-semibold underline underline-offset-2">Editar</button>
+                    {soloLectura ? null : <button type="button" onClick={() => setEditar(r.id)} className="text-xs font-semibold underline underline-offset-2">Editar</button>}
                   </td>
                 </tr>
               ))}
@@ -259,7 +302,7 @@ function Facturacion({ anio, mes, onMes, reservas, onCambio }: {
       )}
       <p className="text-xs text-tenue">
         Cuenta las reservas con fecha en este mes. «Cobrado» incluye las señales de esas citas aunque las dieran antes.
-        Sólo ves tus reservas: los números de tu compañero son suyos.
+        {soloLectura ? 'Son las reservas de este tatuador.' : 'Sólo ves tus reservas: los números de tu compañero son suyos.'}
       </p>
     </section>
   );
@@ -277,7 +320,7 @@ function Cifra({ titulo, valor, detalle, tono = '' }: { titulo: string; valor: s
 
 // ------------------------------------------------------------- solicitudes --
 
-function Solicitudes({ solicitudes, onCambio }: { solicitudes: Solicitud[]; onCambio: () => void }) {
+function Solicitudes({ solicitudes, onCambio, soloLectura }: { solicitudes: Solicitud[]; onCambio: () => void; soloLectura: boolean }) {
   return (
     <section className="flex flex-col gap-3" aria-labelledby="t-solicitudes">
       <h2 id="t-solicitudes" className="flex items-center gap-2 text-xs font-semibold tracking-[0.3em] text-tenue uppercase">
@@ -288,7 +331,7 @@ function Solicitudes({ solicitudes, onCambio }: { solicitudes: Solicitud[]; onCa
       </h2>
       {solicitudes.length ? (
         <div className="grid gap-3 md:grid-cols-2">
-          {solicitudes.map((s) => <TarjetaSolicitud key={s.id} s={s} onCambio={onCambio} />)}
+          {solicitudes.map((s) => <TarjetaSolicitud key={s.id} s={s} onCambio={onCambio} soloLectura={soloLectura} />)}
         </div>
       ) : (
         <p className="text-sm text-tenue">No tienes solicitudes pendientes. Cuando un cliente pida cita desde la web, aparecerá aquí.</p>
@@ -297,7 +340,7 @@ function Solicitudes({ solicitudes, onCambio }: { solicitudes: Solicitud[]; onCa
   );
 }
 
-function TarjetaSolicitud({ s, onCambio }: { s: Solicitud; onCambio: () => void }) {
+function TarjetaSolicitud({ s, onCambio, soloLectura }: { s: Solicitud; onCambio: () => void; soloLectura: boolean }) {
   const [modo, setModo] = useState<'ver' | 'dar' | 'rechazar'>('ver');
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -344,7 +387,7 @@ function TarjetaSolicitud({ s, onCambio }: { s: Solicitud; onCambio: () => void 
       <p className="text-sm whitespace-pre-line text-tenue">{s.idea}</p>
       <EnlacesContacto contacto={s.contacto} />
 
-      {modo === 'dar' ? (
+      {soloLectura ? null : modo === 'dar' ? (
         <form onSubmit={darCita} className="flex flex-col gap-3 rounded-xl bg-noche p-3">
           <CamposHorario fecha={s.fecha_preferida ?? hoy()} prefijo={`s-${s.id}`} />
           <CamposPago prefijo={`s-${s.id}`} />
@@ -378,8 +421,8 @@ function TarjetaSolicitud({ s, onCambio }: { s: Solicitud; onCambio: () => void 
 
 // ---------------------------------------------------------------- reservas --
 
-function ReservasDelDia({ tatuador, mia, reservas, onCambio }: {
-  tatuador: Tatuador; mia: boolean; reservas: Reserva[]; onCambio: (fecha?: string) => void;
+function ReservasDelDia({ tatuador, mia, soloLectura, reservas, onCambio }: {
+  tatuador: Tatuador; mia: boolean; soloLectura: boolean; reservas: Reserva[]; onCambio: (fecha?: string) => void;
 }) {
   const [borrar, setBorrar] = useState<string | null>(null);
   const [editar, setEditar] = useState<string | null>(null);
@@ -407,7 +450,7 @@ function ReservasDelDia({ tatuador, mia, reservas, onCambio }: {
             <li key={r.id} className="flex flex-col gap-1.5 rounded-lg bg-noche px-3 py-2.5 text-sm" style={{ borderLeft: `3px solid ${colorDe(tatuador.slug)}` }}>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold tabular-nums">{rango(r)}</span>
-                {mia ? (
+                {mia && !soloLectura ? (
                   borrar === r.id ? (
                     <span className="flex gap-2 text-xs">
                       <button type="button" onClick={() => confirmarBorrado(r.id)} className="font-semibold text-aviso">Sí, borrar</button>
