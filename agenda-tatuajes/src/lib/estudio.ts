@@ -14,6 +14,28 @@ export const TATUADORES = [
   { slug: 'josan', nombre: 'Josan', color: 'var(--color-josan)' },
 ] as const;
 
+/** Presentación de cada tatuador y sus trabajos destacados (fotos en public/trabajos). */
+export const ARTISTAS: Record<string, { estilo: string; instagram: string; trabajos: { img: string; titulo: string; detalle: string; alt: string }[] }> = {
+  sergio: {
+    estilo: 'Anime y blackwork con puntillismo',
+    instagram: 'sergioescuderotattoo',
+    trabajos: [
+      { img: '/trabajos/sergio-jack.webp', titulo: 'Jack el Destripador', detalle: '1.er premio Anime · Ibiza Tattoo Convention', alt: 'Tatuaje en el muslo de Jack el Destripador estilo anime, junto al trofeo de primer premio' },
+      { img: '/trabajos/sergio-cell.webp', titulo: 'Perfect Cell', detalle: '2.º premio Anime · Sevilla Tattoo Convention 2026', alt: 'Tatuaje de Perfect Cell en el muslo, junto al trofeo de segundo premio de anime' },
+      { img: '/trabajos/sergio-roshi.webp', titulo: 'Muten Roshi', detalle: 'Categoría Anime · Jerez 2026', alt: 'Tatuaje de Muten Roshi en el muslo, en puntillismo, junto a un trofeo' },
+    ],
+  },
+  josan: {
+    estilo: 'Realismo en negro y gris',
+    instagram: 'josanalbaladejotattoo',
+    trabajos: [
+      { img: '/trabajos/josan-egipcia.webp', titulo: 'Manga egipcia', detalle: 'Manga completa, ya curada', alt: 'Manga completa de realismo con una reina egipcia y Anubis' },
+      { img: '/trabajos/josan-angel.webp', titulo: 'Ángel', detalle: '10 horas de trabajo', alt: 'Tatuaje realista de un ángel rezando en el antebrazo' },
+      { img: '/trabajos/josan-mono.webp', titulo: 'Mono', detalle: 'Propuesta para Almería Tattoo Convention', alt: 'Tatuaje realista de un mono con puro en la pierna' },
+    ],
+  },
+};
+
 export type Slug = (typeof TATUADORES)[number]['slug'];
 
 export function colorDe(slug: string) {
