@@ -6,15 +6,15 @@ export function Trabajos({ slug, prioridad = false }: { slug: string; prioridad?
   const a = ARTISTAS[slug];
   if (!a) return null;
   return (
-    <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0">
+    <ul className="trabajos -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0">
       {a.trabajos.map((t) => (
-        <li key={t.img} className="group relative w-[78%] shrink-0 snap-center overflow-hidden rounded-2xl border border-borde bg-superficie sm:w-auto">
+        <li key={t.img} className="trabajo relative w-[78%] shrink-0 snap-center overflow-hidden rounded-2xl border border-borde bg-superficie sm:w-auto">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={t.img}
             alt={t.alt}
             loading={prioridad ? 'eager' : 'lazy'}
-            className="aspect-[4/5] w-full object-cover transition-transform duration-500 group-hover:scale-[1.04] motion-reduce:transition-none"
+            className="aspect-[4/5] w-full object-cover"
           />
           <div className="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 bg-gradient-to-t from-noche via-noche/80 to-transparent p-4 pt-14">
             <span className="font-display text-base">{t.titulo}</span>

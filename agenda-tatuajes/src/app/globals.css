@@ -104,3 +104,31 @@ body {
   html, body { background: #fff !important; }
   .cartel-marco { zoom: 1; box-shadow: none; max-width: none; }
 }
+
+/* Trabajos: entran al hacer scroll y cada foto respira con un zoom lento, desfasado. */
+.trabajo { transition: transform 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease; }
+.trabajo:hover { transform: translateY(-6px); border-color: var(--color-tenue); box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .trabajo img { animation: trabajo-respira 9s ease-in-out infinite alternate; transform-origin: 50% 35%; }
+  .trabajo:nth-child(2) img { animation-delay: -3s; animation-duration: 10s; }
+  .trabajo:nth-child(3) img { animation-delay: -6s; animation-duration: 11s; }
+
+  @supports (animation-timeline: view()) {
+    .trabajos {
+      animation: trabajos-entran linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 30%;
+    }
+  }
+}
+
+@keyframes trabajo-respira {
+  from { transform: scale(1) translateY(0); }
+  to { transform: scale(1.07) translateY(-1.5%); }
+}
+
+@keyframes trabajos-entran {
+  from { opacity: 0; transform: translateY(48px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
