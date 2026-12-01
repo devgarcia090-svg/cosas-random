@@ -26,19 +26,23 @@ export function AvisosTelegram({ compacto = false }: { compacto?: boolean }) {
     setBuscando(true);
     setError('');
     const sb = supabase();
-    const { data: peticion, error } = await sb.rpc('telegram_buscar');
-    if (error) {
-      setBuscando(false);
-      return setError('No se pudo comprobar. Inténtalo de nuevo en unos segundos.');
-    }
-    for (let i = 0; i < 6; i++) {
-      await esperar(1200);
-      const { data } = await sb.rpc('telegram_comprobar', { p_peticion: peticion });
-      if (data === 'conectado') {
+    // Telegram tarda unos segundos en entregar el «Iniciar»: se pregunta varias veces.
+    for (let intento = 0; intento < 5; intento++) {
+      const { data: peticion, error } = await sb.rpc('telegram_buscar');
+      if (error) {
         setBuscando(false);
-        return cargar();
+        return setError('No se pudo comprobar. Inténtalo de nuevo en unos segundos.');
       }
-      if (data === 'no_encontrado') break;
+      for (let i = 0; i < 5; i++) {
+        await esperar(800);
+        const { data } = await sb.rpc('telegram_comprobar', { p_peticion: peticion });
+        if (data === 'conectado') {
+          setBuscando(false);
+          return cargar();
+        }
+        if (data === 'no_encontrado') break;
+      }
+      await esperar(1500);
     }
     setBuscando(false);
     setError('No encuentro tu mensaje. Abre el bot con el botón 1, pulsa «Iniciar» y vuelve a probar.');
