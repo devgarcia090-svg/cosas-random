@@ -71,3 +71,36 @@ body {
 @media print {
   .no-imprimir { display: none !important; }
 }
+
+/* Cartel A4: medidas reales en mm; en pantalla se ve reducido con zoom. */
+.cartel-hoja {
+  display: flex;
+  flex-direction: column;
+  width: 210mm;
+  height: 297mm;
+  overflow: hidden;
+  background: #fff;
+  color: #0d0c11;
+  font-family: var(--font-sans);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.cartel-marco {
+  zoom: 0.66;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+}
+
+@media (max-width: 560px) {
+  .cartel-marco { zoom: 0.42; }
+}
+
+@page {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  html, body { background: #fff !important; }
+  .cartel-marco { zoom: 1; box-shadow: none; max-width: none; }
+}
