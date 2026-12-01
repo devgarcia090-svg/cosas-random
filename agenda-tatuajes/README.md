@@ -20,6 +20,10 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
 
 - Solicitudes pendientes: botones de WhatsApp, llamar o Instagram para hablar
   con el cliente, **Dar cita** (crea la reserva) o **Rechazar**.
+- **Pagos** de cada reserva: precio del tatuaje y lo que el cliente ya ha
+  entregado. El panel hace la resta y muestra lo que falta por cobrar («Sin
+  señal», «Falta por cobrar: 150 €» o «Pagado entero»). Con **Apuntar pago** se
+  actualiza cuando el cliente da más dinero.
 - Calendario con las reservas de los dos, para coordinarse. Cada uno sólo puede
   crear o borrar las suyas.
 - Una reserva no se puede solapar con otra del mismo tatuador; lo impide la
@@ -44,6 +48,7 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
    gratuito; elige región de Europa).
 2. En **SQL Editor** ejecuta, en este orden:
    - `supabase/migrations/0001_agenda.sql`
+   - `supabase/migrations/0002_pagos.sql`
    - `supabase/seed.sql` (da de alta a Sergio y Josan)
 3. En **Authentication → Sign In / Providers**, desactiva **Allow new users to
    sign up**. Las cuentas las creas tú: así nadie más puede registrarse.
@@ -102,8 +107,8 @@ psql "$DATABASE_URL" -f supabase/tests/01_pruebas.sql
 
 Comprueba que no se solapan reservas, que un tatuador no puede tocar las del
 otro ni ver sus solicitudes, que el público sólo ve horas ocupadas (ni clientes,
-ni notas, ni solicitudes) y que aceptar una solicitud crea la reserva una sola
-vez. Las líneas `ERROR` que salen son los intentos que tienen que fallar. Contra
+ni notas, ni solicitudes, ni pagos), que aceptar una solicitud crea la reserva
+una sola vez con su precio y señal, y que no se aceptan importes negativos. Las líneas `ERROR` que salen son los intentos que tienen que fallar. Contra
 un Postgres local sin Supabase, ejecuta antes
 `supabase/tests/00_shim_postgres_local.sql`. Usa una base de pruebas, no la real.
 
@@ -111,6 +116,10 @@ un Postgres local sin Supabase, ejecuta antes
 
 - **Avisos**: ahora el tatuador ve las solicitudes al abrir el panel. Se puede
   añadir un aviso por correo o Telegram cuando llega una nueva.
-- **Editar una reserva**: de momento se borra y se crea otra.
+- **Editar una reserva**: de momento se borra y se crea otra (los pagos sí se
+  pueden cambiar).
+- **Pagos entre compañeros**: el panel sólo enseña a cada uno sus propios pagos,
+  pero la base de datos deja que los dos tatuadores lean todas las reservas del
+  estudio. Si el dinero de cada uno tiene que ser privado, se cierra en la RLS.
 - **Límite de solicitudes**: hay una trampa para bots, pero nada impide que
   alguien envíe muchas a mano. Si pasa, se añade un límite por día.

@@ -8,6 +8,8 @@ export type Reserva = Ocupacion & {
   cliente: string;
   contacto: string;
   nota: string;
+  precio_cents: number | null;
+  entregado_cents: number;
 };
 
 export type Solicitud = {

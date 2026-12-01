@@ -6,6 +6,7 @@ import { Calendario, Leyenda } from '@/components/calendario';
 import { Cabecera } from '@/components/cabecera';
 import { rangoVisible, useTatuadores } from '@/lib/datos';
 import { colorDe } from '@/lib/estudio';
+import { aCents, euros, estadoPago } from '@/lib/dinero';
 import { diaLargo, hoy, rango } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 import type { Reserva, Solicitud, Tatuador } from '@/lib/types';
@@ -115,7 +116,7 @@ function Escritorio({ yo, tatuadores }: { yo: Tatuador; tatuadores: Tatuador[] }
               />
             ))}
             <hr className="border-borde" />
-            <NuevaReserva key={dia} yo={yo} dia={dia} onCreada={(f) => { setDia(f); recargar(); }} />
+            <NuevaReserva key={`${dia}-${version}`} yo={yo} dia={dia} onCreada={(f) => { setDia(f); recargar(); }} />
           </aside>
         </section>
       </main>
@@ -154,6 +155,9 @@ function TarjetaSolicitud({ s, onCambio }: { s: Solicitud; onCambio: () => void 
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const todo = f.get('todo') === 'on';
+    const precio = aCents(f.get('precio'));
+    const entregado = aCents(f.get('entregado')) ?? 0;
+    if (Number.isNaN(precio) || Number.isNaN(entregado)) return setError(ERROR_IMPORTE);
     setOcupado(true);
     setError('');
     const { error } = await supabase().rpc('aceptar_solicitud', {
@@ -161,6 +165,8 @@ function TarjetaSolicitud({ s, onCambio }: { s: Solicitud; onCambio: () => void 
       p_fecha: f.get('fecha'),
       p_inicio: todo ? '00:00' : f.get('inicio'),
       p_fin: todo ? '24:00' : f.get('fin'),
+      p_precio_cents: precio,
+      p_entregado_cents: entregado,
     });
     setOcupado(false);
     if (error) return setError(mensajeError(error.code));
@@ -190,6 +196,7 @@ function TarjetaSolicitud({ s, onCambio }: { s: Solicitud; onCambio: () => void 
       {modo === 'dar' ? (
         <form onSubmit={darCita} className="flex flex-col gap-3 rounded-xl bg-noche p-3">
           <CamposHorario fecha={s.fecha_preferida ?? hoy()} prefijo={`s-${s.id}`} />
+          <CamposPago prefijo={`s-${s.id}`} />
           <div className="flex gap-2">
             <button type="submit" disabled={ocupado} className="atardecer rounded-lg px-4 py-2 text-sm font-semibold text-noche disabled:opacity-60">
               Guardar cita
@@ -224,6 +231,7 @@ function ReservasDelDia({ tatuador, mia, reservas, onCambio }: {
   tatuador: Tatuador; mia: boolean; reservas: Reserva[]; onCambio: () => void;
 }) {
   const [borrar, setBorrar] = useState<string | null>(null);
+  const [pago, setPago] = useState<string | null>(null);
 
   async function confirmarBorrado(id: string) {
     await supabase().from('reservas').delete().eq('id', id);
@@ -258,6 +266,18 @@ function ReservasDelDia({ tatuador, mia, reservas, onCambio }: {
               {r.cliente ? <span>{r.cliente}</span> : null}
               {mia && r.contacto ? <EnlacesContacto contacto={r.contacto} /> : null}
               {r.nota ? <span className="text-tenue whitespace-pre-line">{r.nota}</span> : null}
+              {mia ? (
+                pago === r.id ? (
+                  <EditarPago r={r} onHecho={(cambiado) => { setPago(null); if (cambiado) onCambio(); }} />
+                ) : (
+                  <span className="flex flex-wrap items-center justify-between gap-2">
+                    <EtiquetaPago r={r} />
+                    <button type="button" onClick={() => setPago(r.id)} className="text-xs text-tenue underline underline-offset-2">
+                      Apuntar pago
+                    </button>
+                  </span>
+                )
+              ) : null}
             </li>
           ))}
         </ul>
@@ -277,9 +297,14 @@ function NuevaReserva({ yo, dia, onCreada }: { yo: Tatuador; dia: string; onCrea
     const form = e.currentTarget;
     const f = new FormData(form);
     const todo = f.get('todo') === 'on';
+    const precio = aCents(f.get('precio'));
+    const entregado = aCents(f.get('entregado')) ?? 0;
+    if (Number.isNaN(precio) || Number.isNaN(entregado)) return setError(ERROR_IMPORTE);
     setEnviando(true);
     setError('');
     const { error } = await supabase().from('reservas').insert({
+      precio_cents: precio,
+      entregado_cents: entregado,
       tatuador_id: yo.id,
       fecha: f.get('fecha'),
       inicio: todo ? '00:00' : f.get('inicio'),
@@ -310,7 +335,8 @@ function NuevaReserva({ yo, dia, onCreada }: { yo: Tatuador; dia: string; onCrea
         Nota
         <input id="nueva-nota" name="nota" maxLength={500} placeholder="Ej.: antebrazo, 2ª sesión" className="campo" />
       </label>
-      <p className="text-xs text-tenue">Los clientes sólo ven que la hora está ocupada; el resto lo veis Sergio y Josan.</p>
+      <CamposPago prefijo="nueva" />
+      <p className="text-xs text-tenue">Los clientes sólo ven que la hora está ocupada. Cliente, nota y pagos sólo se ven en el panel.</p>
       {error ? <p role="alert" className="text-sm text-aviso">{error}</p> : null}
       <button type="submit" disabled={enviando} className="atardecer rounded-xl px-5 py-3 font-semibold text-noche disabled:opacity-60">
         {enviando ? 'Guardando…' : 'Añadir reserva'}
@@ -344,6 +370,81 @@ function CamposHorario({ fecha, prefijo }: { fecha: string; prefijo: string }) {
         </div>
       ) : null}
     </>
+  );
+}
+
+// ------------------------------------------------------------------- pagos --
+
+const ERROR_IMPORTE = 'Escribe los importes en euros, por ejemplo 150 o 49,90.';
+
+function CamposPago({ prefijo, precio, entregado }: { prefijo: string; precio?: number | null; entregado?: number }) {
+  const inicial = (c?: number | null) => (c ? String(c / 100).replace('.', ',') : '');
+  const [p, setP] = useState(inicial(precio));
+  const [e, setE] = useState(inicial(entregado));
+  const pc = aCents(p);
+  const ec = aCents(e) ?? 0;
+  const cuentaValida = pc !== null && !Number.isNaN(pc) && !Number.isNaN(ec);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="grid grid-cols-2 gap-2">
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          Precio del tatuaje (€)
+          <input id={`${prefijo}-precio`} name="precio" inputMode="decimal" placeholder="Ej.: 200" value={p} onChange={(ev) => setP(ev.target.value)} className="campo" />
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          Ya ha entregado (€)
+          <input id={`${prefijo}-entregado`} name="entregado" inputMode="decimal" placeholder="Señal, ej.: 50" value={e} onChange={(ev) => setE(ev.target.value)} className="campo" />
+        </label>
+      </div>
+      {cuentaValida ? (
+        <p className="flex justify-between rounded-lg bg-elevada px-3 py-2 text-sm tabular-nums" aria-live="polite">
+          <span className="text-tenue">{euros(pc)} − {euros(ec)}</span>
+          <span className="font-semibold">
+            {ec >= pc ? 'Pagado entero' : `Falta por cobrar: ${euros(pc - ec)}`}
+          </span>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function EtiquetaPago({ r }: { r: Reserva }) {
+  const e = estadoPago(r.precio_cents, r.entregado_cents);
+  const color = e.tipo === 'pagado' ? 'text-ok' : e.tipo === 'sin-senal' ? 'text-aviso' : 'text-naranja';
+  return (
+    <span className="flex min-w-0 flex-col gap-0.5 tabular-nums">
+      {r.precio_cents !== null ? (
+        <span className="text-xs text-tenue">
+          Precio {euros(r.precio_cents)} − entregado {euros(r.entregado_cents)}
+        </span>
+      ) : null}
+      <span className={`text-sm font-semibold ${color}`}>{e.texto}</span>
+    </span>
+  );
+}
+
+function EditarPago({ r, onHecho }: { r: Reserva; onHecho: (cambiado: boolean) => void }) {
+  const [error, setError] = useState('');
+  async function guardar(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const precio = aCents(f.get('precio'));
+    const entregado = aCents(f.get('entregado')) ?? 0;
+    if (Number.isNaN(precio) || Number.isNaN(entregado)) return setError(ERROR_IMPORTE);
+    const { error } = await supabase().from('reservas').update({ precio_cents: precio, entregado_cents: entregado }).eq('id', r.id);
+    if (error) return setError('No se pudo guardar el pago. Inténtalo de nuevo.');
+    onHecho(true);
+  }
+  return (
+    <form onSubmit={guardar} className="flex flex-col gap-2 border-t border-borde pt-2">
+      <CamposPago prefijo={`pago-${r.id}`} precio={r.precio_cents} entregado={r.entregado_cents} />
+      <p className="text-xs text-tenue">En «Ya ha entregado» pon todo lo que ha pagado hasta ahora, señal incluida.</p>
+      {error ? <p role="alert" className="text-sm text-aviso">{error}</p> : null}
+      <span className="flex gap-2">
+        <button type="submit" className="atardecer rounded-lg px-3 py-1.5 text-xs font-semibold text-noche">Guardar pago</button>
+        <button type="button" onClick={() => onHecho(false)} className="text-xs text-tenue">Cancelar</button>
+      </span>
+    </form>
   );
 }
 

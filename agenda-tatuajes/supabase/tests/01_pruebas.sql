@@ -1,5 +1,5 @@
 -- Pruebas de permisos y reglas de la agenda.
--- Requisito: base recién migrada y con seed.sql. Cada línea imprime lo obtenido
+-- Requisito: base recién migrada (todas las migraciones) y con seed.sql. Cada línea imprime lo obtenido
 -- y, entre paréntesis, lo esperado.
 --
 --   psql "$DATABASE_URL" -f supabase/tests/01_pruebas.sql
@@ -77,9 +77,16 @@ select set_config('request.jwt.claim.sub', :u_sergio, false);
 select 'T10 Sergio ve sus solicitudes: ' || count(*) || '   (esperado 1)' from solicitudes;
 
 select 'T11 aceptar crea reserva: ' || (aceptar_solicitud(
-  (select id from solicitudes limit 1), current_date + 5, '17:00', '19:00') is not null) || '   (esperado true)';
-select 'T12 estado: ' || estado || ', cliente: ' || r.cliente || '   (esperado aceptada, Marta)'
+  (select id from solicitudes limit 1), current_date + 5, '17:00', '19:00', '', 15000, 5000) is not null) || '   (esperado true)';
+select 'T12 estado: ' || estado || ', cliente: ' || r.cliente || ', pago: ' || r.entregado_cents || '/' || r.precio_cents
+  || '   (esperado aceptada, Marta, pago: 5000/15000)'
   from solicitudes s join reservas r on r.id = s.reserva_id;
+
+-- Registrar el resto del pago en su reserva.
+with u as (update reservas set entregado_cents = 15000 where cliente = 'Marta' returning entregado_cents)
+select 'T12b pago completado: ' || entregado_cents || '   (esperado 15000)' from u;
+-- Importe negativo: rechazado.
+update reservas set entregado_cents = -1 where cliente = 'Marta';
 -- Aceptarla otra vez: error.
 select aceptar_solicitud((select id from solicitudes limit 1), current_date + 6, '17:00', '19:00');
 
