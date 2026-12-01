@@ -692,7 +692,7 @@ function CamposHorario({ fecha, prefijo, r }: { fecha: string; prefijo: string; 
         Todo el día (sesión larga, vacaciones…)
       </label>
       {!todo ? (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
           <label className="flex flex-col gap-1 text-sm font-semibold">
             Desde
             <input id={`${prefijo}-inicio`} name="inicio" type="time" required defaultValue={r && !todoAntes ? r.inicio.slice(0, 5) : '11:00'} step={900} className="campo" />
@@ -720,7 +720,7 @@ function CamposPago({ prefijo, precio, entregado }: { prefijo: string; precio?: 
   const cuentaValida = pc !== null && !Number.isNaN(pc) && !Number.isNaN(ec);
   return (
     <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
         <label className="flex flex-col gap-1 text-sm font-semibold">
           Precio del tatuaje (€)
           <input id={`${prefijo}-precio`} name="precio" inputMode="decimal" placeholder="Ej.: 200" value={p} onChange={(ev) => setP(ev.target.value)} className="campo" />

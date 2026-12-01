@@ -100,7 +100,7 @@ export function FormularioCita() {
         <textarea id="idea" name="idea" required minLength={5} maxLength={1000} rows={4} className="campo" />
       </Campo>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
         <Campo etiqueta="Día que prefieres (opcional)" ayuda={fechaInicial ? `Has elegido el ${diaLargo(fechaInicial).toLowerCase()}.` : undefined}>
           <input id="fecha" name="fecha" type="date" min={hoy()} defaultValue={fechaInicial >= hoy() ? fechaInicial : ''} className="campo" />
         </Campo>
