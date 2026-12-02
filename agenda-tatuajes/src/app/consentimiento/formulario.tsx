@@ -15,7 +15,7 @@ export function FormularioConsentimiento() {
   const token = useSearchParams().get('t') ?? '';
   const [cargada, setInfo] = useState<Info | null | 'no'>(null);
   const info = token ? cargada : 'no';
-  const [nacimiento, setNacimiento] = useState('');
+  const [menor, setMenor] = useState(false);
   const [firma, setFirma] = useState<string | null>(null);
   const [estado, setEstado] = useState<'editando' | 'enviando' | 'hecho'>('editando');
   const [error, setError] = useState('');
@@ -25,12 +25,14 @@ export function FormularioConsentimiento() {
     supabase().rpc('consentimiento_ver', { p_token: token }).then(({ data }) => setInfo((data as Info) ?? 'no'));
   }, [token]);
 
-  const menor = nacimiento ? edad(nacimiento) < 18 : false;
-
   async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const t = (k: string) => String(f.get(k) ?? '').trim();
+    // La casilla manda; la fecha sólo sirve para avisar si no cuadra con ella.
+    const anios = edad(t('nacimiento'));
+    if (anios < 18 && !menor) return setError(`Por tu fecha de nacimiento tienes ${anios} años. Revisa la fecha o marca «Soy menor de 18 años» y añade los datos de tu madre, padre o tutor.`);
+    if (anios >= 18 && menor) return setError('Has marcado que eres menor de 18 años, pero tu fecha de nacimiento dice que no. Revisa la fecha o quita la marca.');
     if (!firma) return setError(menor ? 'Falta la firma de la madre, el padre o el tutor.' : 'Falta tu firma.');
     const datos: DatosConsentimiento = {
       version: VERSION_CONSENTIMIENTO,
@@ -92,17 +94,21 @@ export function FormularioConsentimiento() {
             <input id="dni" name="dni" required minLength={8} maxLength={12} autoCapitalize="characters" className="campo uppercase" />
           </Campo>
           <Campo etiqueta="Fecha de nacimiento">
-            <input id="nacimiento" name="nacimiento" type="date" required max={hoy()} value={nacimiento} onChange={(e) => setNacimiento(e.target.value)} className="campo" />
+            <input id="nacimiento" name="nacimiento" type="date" required max={hoy()} className="campo" />
           </Campo>
         </div>
         <Campo etiqueta="Teléfono">
           <input id="telefono" name="telefono" type="tel" required minLength={9} maxLength={20} autoComplete="tel" className="campo" />
         </Campo>
+        <label className="flex items-center gap-3 text-sm">
+          <input id="menor" type="checkbox" checked={menor} onChange={(e) => setMenor(e.target.checked)} className="size-5 shrink-0 accent-[var(--color-rosa)]" />
+          Soy menor de 18 años
+        </label>
       </Seccion>
 
       {menor ? (
         <Seccion titulo="Madre, padre o tutor">
-          <p className="text-sm text-tenue">Tienes menos de 18 años: tiene que autorizarlo y firmar tu madre, tu padre o tu tutor legal, que debe venir contigo a la cita.</p>
+          <p className="text-sm text-tenue">Como eres menor de 18 años, tiene que autorizarlo y firmar tu madre, tu padre o tu tutor legal, que debe venir contigo a la cita.</p>
           <Campo etiqueta="Nombre y apellidos">
             <input id="tutor_nombre" name="tutor_nombre" required minLength={3} maxLength={120} className="campo" />
           </Campo>
