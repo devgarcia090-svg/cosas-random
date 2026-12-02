@@ -50,8 +50,8 @@ export function Documento() {
         <button type="button" onClick={() => window.print()} className="atardecer rounded-xl px-4 py-2.5 text-sm font-semibold text-noche">Imprimir o guardar PDF</button>
       </div>
 
-      <article className="w-full max-w-[210mm] bg-white p-6 text-[13px] leading-relaxed text-neutral-900 sm:p-12 print:p-0">
-        <header className="flex items-start justify-between gap-4 border-b border-neutral-300 pb-4">
+      <article className="w-full max-w-[210mm] bg-white p-6 text-[13px] leading-relaxed text-neutral-900 sm:p-12 print:max-w-none print:px-[14mm] print:py-[10mm] print:text-[11px] print:leading-snug">
+        <header className="flex items-start justify-between gap-4 border-b border-neutral-300 pb-4 print:pb-2">
           <div>
             <h1 className="font-display text-xl">Consentimiento informado para tatuaje</h1>
             <p className="text-neutral-600">{ESTUDIO.nombre} · {ESTUDIO.direccion} · {ESTUDIO.telefono}</p>
@@ -83,7 +83,7 @@ export function Documento() {
         </Apartado>
 
         <Apartado titulo="Salud">
-          <ul className="col-span-2 grid gap-x-6 sm:grid-cols-2">
+          <ul className="col-span-2 grid gap-x-6 sm:grid-cols-2 print:grid-cols-2">
             {SALUD.map((s) => (
               <li key={s.id} className="flex gap-2">
                 <b className="w-6 shrink-0">{d.salud.includes(s.id) ? 'Sí' : 'No'}</b>
@@ -95,24 +95,24 @@ export function Documento() {
         </Apartado>
 
         <Apartado titulo="Declara que">
-          <ul className="col-span-2 flex flex-col gap-1">
+          <ul className="col-span-2 flex flex-col gap-1 print:gap-0.5">
             {DECLARACIONES.map((t) => <li key={t}>☑ {t}</li>)}
             <li>{d.fotos ? '☑' : '☐'} {PERMISO_FOTOS}</li>
           </ul>
         </Apartado>
 
-        <section className="mt-6 flex items-end justify-between gap-6 border-t border-neutral-300 pt-4">
+        <section className="mt-6 flex break-inside-avoid items-end justify-between gap-6 border-t border-neutral-300 pt-4 print:mt-3 print:pt-2">
           <div>
             <p className="text-neutral-600">Firma {d.tutor ? `de ${d.tutor.nombre} (${d.tutor.relacion.toLowerCase()})` : `de ${d.nombre}`}</p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={vista.firma} alt="Firma" className="h-24 w-auto" />
+            <img src={vista.firma} alt="Firma" className="h-24 w-auto print:h-16" />
           </div>
           <p className="text-right text-neutral-600">
             Firmado electrónicamente el<br />
             {firmadoEl.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })} a las {firmadoEl.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
           </p>
         </section>
-        <p className="mt-4 text-[11px] text-neutral-500">
+        <p className="mt-4 text-[11px] text-neutral-500 print:mt-2 print:text-[9px]">
           Documento conservado por {ESTUDIO.nombre} conforme a la normativa higiénico-sanitaria de tatuaje de la Región de Murcia. Referencia {vista.id}.
         </p>
       </article>
@@ -122,8 +122,8 @@ export function Documento() {
 
 function Apartado({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
-    <section className="mt-5 break-inside-avoid">
-      <h2 className="mb-2 text-[11px] font-bold tracking-[0.2em] text-neutral-500 uppercase">{titulo}</h2>
+    <section className="mt-5 break-inside-avoid print:mt-3">
+      <h2 className="mb-2 print:mb-1 text-[11px] font-bold tracking-[0.2em] text-neutral-500 uppercase">{titulo}</h2>
       <div className="grid grid-cols-2 gap-x-6 gap-y-1">{children}</div>
     </section>
   );
