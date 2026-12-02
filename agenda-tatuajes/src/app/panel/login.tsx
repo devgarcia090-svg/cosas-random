@@ -2,19 +2,29 @@
 
 import { useState } from 'react';
 import { Cabecera } from '@/components/cabecera';
-import { supabase } from '@/lib/supabase';
+import { CORREO, recordarSesion, supabase } from '@/lib/supabase';
 
 export function Login() {
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [guardado] = useState(() => {
+    try { return localStorage.getItem(CORREO) ?? ''; } catch { return ''; }
+  });
 
   async function entrar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    const email = String(f.get('email')).trim();
+    const recordar = f.get('recordar') === 'on';
     setEnviando(true);
     setError('');
+    recordarSesion(recordar);
+    try {
+      if (recordar) localStorage.setItem(CORREO, email);
+      else localStorage.removeItem(CORREO);
+    } catch {}
     const { error } = await supabase().auth.signInWithPassword({
-      email: String(f.get('email')),
+      email,
       password: String(f.get('password')),
     });
     if (error) {
@@ -34,11 +44,15 @@ export function Login() {
         <form onSubmit={entrar} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
             Correo
-            <input id="email" name="email" type="email" required autoComplete="username" className="campo" />
+            <input id="email" name="email" type="email" required autoComplete="username" defaultValue={guardado} className="campo" />
           </label>
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
             Contraseña
-            <input id="password" name="password" type="password" required autoComplete="current-password" className="campo" />
+            <input id="password" name="password" type="password" required autoComplete="current-password" autoFocus={Boolean(guardado)} className="campo" />
+          </label>
+          <label className="flex items-center gap-3 text-sm">
+            <input id="recordar" name="recordar" type="checkbox" defaultChecked className="size-5 shrink-0 accent-[var(--color-rosa)]" />
+            Recordarme en este dispositivo
           </label>
           {error ? <p role="alert" className="text-sm text-aviso">{error}</p> : null}
           <button type="submit" disabled={enviando} className="atardecer rounded-xl px-5 py-3 font-semibold text-noche disabled:opacity-60">

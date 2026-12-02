@@ -28,7 +28,7 @@ export function CambiarClave({ email }: { email: string }) {
 
   return (
     <>
-      <Cabecera derecha={<button type="button" onClick={() => supabase().auth.signOut()} className="text-sm text-tenue hover:text-texto">Cerrar sesión</button>} />
+      <Cabecera derecha={<button type="button" onClick={() => supabase().auth.signOut()} className="rounded-full border border-borde shrink-0 px-3 py-1.5 font-semibold hover:border-tenue">Cerrar sesión</button>} />
       <main className="gutter mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 py-10">
         <div className="flex flex-col gap-1">
           <h1 className="font-display text-2xl">Pon tu contraseña</h1>

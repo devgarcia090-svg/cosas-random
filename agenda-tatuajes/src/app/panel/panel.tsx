@@ -77,7 +77,7 @@ function Administracion({ tatuadores }: { tatuadores: Tatuador[] }) {
 
 function Salir() {
   return (
-    <button type="button" onClick={() => supabase().auth.signOut()} className="text-sm text-tenue hover:text-texto">
+    <button type="button" onClick={() => supabase().auth.signOut()} className="rounded-full border border-borde shrink-0 px-3 py-1.5 font-semibold hover:border-tenue">
       Cerrar sesión
     </button>
   );
@@ -148,23 +148,19 @@ function Escritorio({ yo, lectura }: { yo: Tatuador; lectura?: React.ReactNode }
 
   return (
     <>
-      <Cabecera
-        derecha={
-          <span className="flex items-center gap-4 whitespace-nowrap">
-            <Link href="/panel/qr/" className="text-sm text-tenue hover:text-texto">Cartel QR</Link>
-            <Salir />
-          </span>
-        }
-      />
+      <Cabecera derecha={<Salir />} />
       <main className="gutter mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-8 pt-2 pb-12">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h1 className="flex items-center gap-3 font-display text-3xl">
             <span className="size-3.5 rounded" style={{ background: colorDe(yo.slug) }} />
             {soloLectura ? `Panel de ${yo.nombre}` : `Hola, ${yo.nombre}`}
           </h1>
-          <Link href={`/${yo.slug}/`} className="text-sm text-tenue hover:text-texto">
-            {soloLectura ? 'Ver su agenda pública →' : 'Ver mi agenda pública →'}
-          </Link>
+          <span className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-tenue">
+            <Link href={`/${yo.slug}/`} className="hover:text-texto">
+              {soloLectura ? 'Ver su agenda pública →' : 'Ver mi agenda pública →'}
+            </Link>
+            <Link href="/panel/qr/" className="hover:text-texto">Cartel QR →</Link>
+          </span>
         </div>
         {soloLectura ? (
           <div className="flex flex-col gap-3 rounded-2xl border border-borde bg-superficie p-4">
