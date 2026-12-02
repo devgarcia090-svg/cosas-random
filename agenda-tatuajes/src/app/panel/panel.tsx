@@ -11,6 +11,7 @@ import { AccionesPago, CampoForma, ERROR_IMPORTE, HistorialPagos } from './pagos
 import { Facturacion } from './facturacion';
 import { Clientes } from './clientes';
 import { ConsentimientoCita } from './consentimiento';
+import { EnviarCuidados, Seguimiento } from './seguimiento';
 import { deIso, diaLargo, esTodoElDia, hoy, rango } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 import type { Reserva, Solicitud, Tatuador } from '@/lib/types';
@@ -207,6 +208,7 @@ function Escritorio({ yo, lectura }: { yo: Tatuador; lectura?: React.ReactNode }
           <>
             {soloLectura ? null : <AvisosTelegram compacto />}
             <Solicitudes solicitudes={solicitudes} onCambio={recargar} soloLectura={soloLectura} />
+            {soloLectura ? null : <Seguimiento yo={yo} version={version} onCambio={recargar} />}
 
             <section className="flex flex-col gap-4">
               {mover ? (
@@ -469,6 +471,7 @@ function ReservasDelDia({ tatuador, mia, soloLectura, reservas, onCambio, onMove
               {mia ? <FotosReferencia rutas={r.fotos} /> : null}
               {mia ? <EtiquetaPago r={r} /> : null}
               {mia && !soloLectura ? <Recordatorio r={r} tatuador={tatuador} /> : null}
+              {mia && !soloLectura ? <EnviarCuidados r={r} tatuador={tatuador} onHecho={() => onCambio()} /> : null}
               {mia && !soloLectura ? <AccionesPago r={r} onHecho={() => onCambio()} /> : null}
               {mia ? <ConsentimientoCita r={r} tatuador={tatuador} soloLectura={soloLectura} /> : null}
               {mia ? <HistorialPagos key={`${r.id}-${r.entregado_cents}`} r={r} tatuador={tatuador} soloLectura={soloLectura} onCambio={() => onCambio()} /> : null}

@@ -43,6 +43,16 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
   se conserva aunque se borre la cita y se imprime o guarda en PDF desde el
   panel. Los textos están en `src/lib/consentimiento.ts`: revisadlos con el
   estudio y su normativa (Decreto 17/2003 de la Región de Murcia).
+- **Cuidados y reseña**: en una cita de hoy o pasada, **Enviar cuidados por
+  WhatsApp** abre el mensaje con los cuidados ya escrito (los textos están en
+  `src/lib/cuidados.ts`). Entre 7 y 21 días después, la agenda muestra a quién
+  preguntar por la curación; si `ESTUDIO.resenas` tiene el enlace de reseñas de
+  Google, el mensaje lo incluye.
+- **Galería**: desde la ficha, cada foto del trabajo terminado se puede publicar
+  en la web del tatuador (y quitar). Solo si el cliente dio permiso de fotos al
+  firmar el consentimiento; lo comprueba la base de datos.
+- **Resumen diario por Telegram** a las 8:00 (Madrid): las citas de hoy, lo que
+  falta cobrar, los consentimientos sin firmar y quién de mañana no ha firmado.
 - Calendario con las dos agendas para coordinarse. **Cada tatuador sólo ve lo
   suyo**: de su compañero ve las horas ocupadas, sin clientes, notas ni dinero
   (lo impide la base de datos, no sólo la pantalla).
@@ -76,6 +86,8 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
    - `supabase/migrations/0007_fotos_y_privacidad.sql`
    - `supabase/migrations/0008_pagos_con_fecha.sql`
    - `supabase/migrations/0009_clientes_y_consentimientos.sql`
+   - `supabase/migrations/0010_cuidados_y_galeria.sql`
+   - `supabase/migrations/0011_resumen_diario.sql` (usa `pg_cron`)
    - `supabase/seed.sql` (da de alta a Sergio y Josan)
 3. En **Authentication → Sign In / Providers**, desactiva **Allow new users to
    sign up**. Las cuentas las creas tú: así nadie más puede registrarse.

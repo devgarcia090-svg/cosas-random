@@ -16,7 +16,13 @@ export type Reserva = Ocupacion & {
   /** Fotos del tatuaje terminado. */
   fotos_final?: string[];
   cliente_id?: string | null;
+  /** Cuándo se mandaron los cuidados del tatuaje y cuándo se preguntó por la curación. */
+  cuidados_at?: string | null;
+  seguimiento_at?: string | null;
 };
+
+/** Foto de un trabajo terminado publicada en la web. */
+export type FotoGaleria = { id: string; tatuador_id: string; reserva_id?: string | null; origen?: string; ruta: string; titulo: string; created_at: string };
 
 /** Ficha de cliente (cada tatuador tiene los suyos; se crea sola al guardar una cita). */
 export type Cliente = { id: string; tatuador_id: string; nombre: string; contacto: string; notas: string; created_at: string };

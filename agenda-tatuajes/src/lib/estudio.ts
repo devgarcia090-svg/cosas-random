@@ -10,6 +10,8 @@ export const ESTUDIO = {
   /** Para la política de privacidad: nombre o razón social del titular y su NIF. */
   titular: '',
   nif: '',
+  /** Enlace para dejar una reseña en Google (Google Business Profile → «Pedir reseñas»). Vacío: no se pide reseña. */
+  resenas: '',
 };
 
 export const TATUADORES = [

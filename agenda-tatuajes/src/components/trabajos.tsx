@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ARTISTAS, colorDe, TATUADORES } from '@/lib/estudio';
+import { TrabajosPublicados } from './galeria';
 
 /** Los tres trabajos de un tatuador: cuadrícula en escritorio, carrusel deslizable en el móvil. */
 export function Trabajos({ slug, prioridad = false }: { slug: string; prioridad?: boolean }) {
@@ -7,6 +8,7 @@ export function Trabajos({ slug, prioridad = false }: { slug: string; prioridad?
   if (!a) return null;
   return (
     <ul className="trabajos -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0">
+      <TrabajosPublicados slug={slug} nombre={TATUADORES.find((t) => t.slug === slug)?.nombre ?? ''} />
       {a.trabajos.map((t) => (
         <li key={t.img} className="trabajo relative w-[78%] shrink-0 snap-center overflow-hidden rounded-2xl border border-borde bg-superficie sm:w-auto">
           {/* eslint-disable-next-line @next/next/no-img-element */}

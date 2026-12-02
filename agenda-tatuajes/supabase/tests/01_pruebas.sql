@@ -195,3 +195,36 @@ select set_config('request.jwt.claim.sub', :u_sergio, false);
 select 'T35 Sergio ve el firmado: ' || (datos ->> 'nombre') || ', ficha enlazada ' || (cliente_id is not null) || '   (esperado Marta García, ficha enlazada true)' from consentimientos;
 with b as (delete from consentimientos returning 1) select 'T36 borrar uno firmado: ' || count(*) || '   (esperado 0)' from b;
 reset role;
+
+-- ============================================================== galería y resumen ==
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_sergio, false);
+-- La cita de Marta G. tiene una foto del trabajo terminado, pero aún no hay consentimiento con permiso de fotos.
+update reservas set fotos_final = array['00000000-0000-4000-8000-00000000000a/final.jpg'] where cliente = 'Marta G.';
+insert into galeria (tatuador_id, reserva_id, origen, ruta) select :sergio, id, fotos_final[1], '00000000-0000-4000-8000-00000000000a/pub.jpg' from reservas where cliente = 'Marta G.';
+insert into consentimientos (tatuador_id, reserva_id) select :sergio, id from reservas where cliente = 'Marta G.';
+reset role;
+select token as tk2 from consentimientos where firmado_at is null limit 1 \gset
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+select consentimiento_firmar(:'tk2', '{"nombre": "Marta G.", "dni": "1234", "fotos": true}', 'data:image/png;base64,AAAA');
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_sergio, false);
+with i as (insert into galeria (tatuador_id, reserva_id, origen, ruta) select :sergio, id, fotos_final[1], '00000000-0000-4000-8000-00000000000a/pub.jpg' from reservas where cliente = 'Marta G.' returning 1)
+select 'T37 publica con permiso: ' || count(*) || '   (esperado 1)' from i;
+-- Una foto que no es de esa cita: rechazada.
+insert into galeria (tatuador_id, reserva_id, origen, ruta) select :sergio, id, 'otra.jpg', '00000000-0000-4000-8000-00000000000a/x.jpg' from reservas where cliente = 'Marta G.';
+select set_config('request.jwt.claim.sub', :u_josan, false);
+-- Josan intenta publicar en la cita de Sergio: rechazado.
+insert into galeria (tatuador_id, reserva_id, origen, ruta) select :josan, id, fotos_final[1], '00000000-0000-4000-8000-00000000000b/y.jpg' from reservas where cliente = 'Marta G.';
+with b as (delete from galeria returning 1) select 'T38 Josan quita la de Sergio: ' || count(*) || '   (esperado 0)' from b;
+reset role;
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+select 'T39 el público ve la galería: ' || count(*) || '   (esperado 1)' from (select id, ruta, titulo from galeria) g;
+select origen from galeria;
+reset role;
+update tatuadores set telegram_chat_id = 123 where id = :sergio;
+insert into reservas (tatuador_id, fecha, inicio, fin, cliente, precio_cents) values (:sergio, (now() at time zone 'Europe/Madrid')::date, '20:00', '21:00', 'Hoy', 10000);
+select 'T40 resumen forzado: ' || resumen_diario(true) || ' aviso(s)   (esperado 1)';

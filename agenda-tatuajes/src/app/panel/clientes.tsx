@@ -10,6 +10,7 @@ import type { Cliente, Consentimiento, Reserva, Tatuador } from '@/lib/types';
 import { ConsentimientoCita, fechaFirma } from './consentimiento';
 import { EnlacesContacto } from './contacto';
 import { FotosReferencia } from './fotos';
+import { PublicarFotos } from './galeria';
 import { AccionesPago, HistorialPagos } from './pagos';
 
 type Props = {
@@ -250,6 +251,7 @@ function FotosTrabajo({ r, soloLectura, onCambio }: { r: Reserva; soloLectura: b
     <div className="flex flex-col gap-1.5">
       <span className="text-xs text-tenue">Trabajo terminado</span>
       <FotosReferencia rutas={fotos} nombre="Foto del tatuaje" />
+      <PublicarFotos r={r} soloLectura={soloLectura} />
       {!soloLectura && fotos.length < 6 ? (
         <label className="cursor-pointer self-start rounded-xl border border-dashed border-tenue px-3 py-2 text-xs text-tenue hover:border-texto">
           {subiendo ? 'Subiendo…' : '+ Añadir foto del tatuaje'}
