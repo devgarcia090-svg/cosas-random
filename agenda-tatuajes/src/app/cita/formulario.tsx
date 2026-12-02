@@ -27,6 +27,10 @@ export function FormularioCita() {
     const f = new FormData(e.currentTarget);
     if (f.get('web')) return setEstado('enviada'); // campo trampa: sólo lo rellenan los bots
     if (!elegido) return setError('Elige con quién quieres tatuarte.');
+    // El iPhone no siempre avisa de los mínimos: se comprueban aquí, campo a campo.
+    if (String(f.get('nombre')).trim().length < 2) return setError('Escribe tu nombre (al menos 2 letras).');
+    if (String(f.get('contacto')).trim().length < 6) return setError('Escribe un teléfono o tu usuario de Instagram.');
+    if (String(f.get('idea')).trim().length < 5) return setError('Cuéntanos un poco más tu idea: qué quieres, en qué zona y de qué tamaño.');
     const fecha = String(f.get('fecha') || '');
     if (fecha && estadoDia(horarios, cierres, elegido.id, fecha).cerrado) {
       return setError(`${elegido.nombre} no abre el ${diaLargo(fecha).toLowerCase()}. Elige otro día o déjalo en blanco.`);
@@ -56,7 +60,7 @@ export function FormularioCita() {
       setEstado('editando');
       setError(
         error.code === '23514' || error.code === '42501'
-          ? 'Revisa los datos: nombre de al menos 2 letras, un teléfono o Instagram, un día de hoy en adelante en el que abra tu tatuador y acepta la política de privacidad.'
+          ? 'Revisa los datos: nombre de al menos 2 letras, un teléfono o Instagram, tu idea en unas palabras, un día de hoy en adelante en el que abra tu tatuador y acepta la política de privacidad.'
           : 'No se pudo enviar. Revisa la conexión y vuelve a intentarlo.',
       );
       return;
