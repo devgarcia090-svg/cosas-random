@@ -10,7 +10,22 @@ export type Reserva = Ocupacion & {
   nota: string;
   precio_cents: number | null;
   entregado_cents: number;
+  /** Precio menos lo entregado (lo calcula la base de datos); null si no tiene precio. */
+  falta_cents?: number | null;
   fotos?: string[];
+};
+
+export type FormaPago = 'efectivo' | 'tarjeta' | 'bizum' | 'transferencia';
+
+/** Un cobro de una reserva, con su día y su forma (null en los apuntados antes de existir la forma). */
+export type Pago = {
+  id: string;
+  reserva_id: string;
+  tatuador_id: string;
+  fecha: string;
+  importe_cents: number;
+  forma: FormaPago | null;
+  reservas?: { cliente: string; fecha: string } | null;
 };
 
 export type Solicitud = {

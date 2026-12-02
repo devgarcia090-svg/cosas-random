@@ -7,7 +7,9 @@ import { Cabecera } from '@/components/cabecera';
 import { estadoDia, rangoVisible, useHorarios, useTatuadores } from '@/lib/datos';
 import { colorDe } from '@/lib/estudio';
 import { aCents, euros, estadoPago } from '@/lib/dinero';
-import { deIso, diaLargo, esTodoElDia, hoy, nombreMes, rango } from '@/lib/fechas';
+import { AccionesPago, CampoForma, ERROR_IMPORTE, HistorialPagos } from './pagos';
+import { Facturacion } from './facturacion';
+import { deIso, diaLargo, esTodoElDia, hoy, rango } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 import type { Reserva, Solicitud, Tatuador } from '@/lib/types';
 import { EnlacesContacto, numeroWhatsapp } from './contacto';
@@ -196,7 +198,10 @@ function Escritorio({ yo, lectura }: { yo: Tatuador; lectura?: React.ReactNode }
             <EditorHorario yo={yo} horarios={horarios} cierres={cierres} soloLectura={soloLectura} onCambio={recargarHorario} />
           </div>
         ) : vista === 'facturacion' ? (
-          <Facturacion anio={anio} mes={mes} onMes={cambiarMes} reservas={mias} onCambio={irA} soloLectura={soloLectura} />
+          <Facturacion
+            yo={yo} anio={anio} mes={mes} onMes={cambiarMes} version={version} onCambio={irA} soloLectura={soloLectura}
+            editar={(r, cerrar) => <EditarReserva r={r} onHecho={(fecha) => { cerrar(); if (fecha) irA(fecha); }} />}
+          />
         ) : (
           <>
             {soloLectura ? null : <AvisosTelegram compacto />}
@@ -299,150 +304,6 @@ function HojaDia({ titulo, onCerrar, children }: { titulo: string; onCerrar: () 
   );
 }
 
-// ------------------------------------------------------------- facturación --
-
-function Facturacion({ anio, mes, onMes, reservas, onCambio, soloLectura }: {
-  anio: number; mes: number; onMes: (anio: number, mes: number) => void; reservas: Reserva[]; onCambio: (fecha?: string) => void; soloLectura: boolean;
-}) {
-  const [editar, setEditar] = useState<string | null>(null);
-  const prefijo = `${anio}-${String(mes + 1).padStart(2, '0')}-`;
-  const delMes = reservas
-    .filter((r) => r.fecha.startsWith(prefijo))
-    .sort((a, b) => (a.fecha + a.inicio).localeCompare(b.fecha + b.inicio));
-  const estimado = delMes.reduce((t, r) => t + (r.precio_cents ?? 0), 0);
-  const cobrado = delMes.reduce((t, r) => t + r.entregado_cents, 0);
-  const pendiente = delMes.reduce((t, r) => t + Math.max((r.precio_cents ?? 0) - r.entregado_cents, 0), 0);
-  const sinPrecio = delMes.filter((r) => r.precio_cents === null).length;
-  const mover = (n: number) => {
-    const d = new Date(anio, mes + n, 1);
-    onMes(d.getFullYear(), d.getMonth());
-  };
-
-  return (
-    <section className="flex min-w-0 flex-col gap-6" aria-labelledby="t-facturacion">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="t-facturacion" className="font-display text-xl">Facturación de {nombreMes(anio, mes).toLowerCase()}</h2>
-        <div className="flex gap-1.5">
-          <button type="button" aria-label="Mes anterior" onClick={() => mover(-1)} className="grid size-9 place-items-center rounded-full border border-borde text-lg hover:border-tenue">‹</button>
-          <button type="button" aria-label="Mes siguiente" onClick={() => mover(1)} className="grid size-9 place-items-center rounded-full border border-borde text-lg hover:border-tenue">›</button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <Cifra titulo="Estimado del mes" valor={euros(estimado)} detalle={`Precio de ${delMes.length - sinPrecio} reserva${delMes.length - sinPrecio === 1 ? '' : 's'}`} />
-        <Cifra titulo="Cobrado" valor={euros(cobrado)} detalle="Señales y pagos entregados" tono="text-ok" />
-        <Cifra titulo="Falta por cobrar" valor={euros(pendiente)} detalle={estimado ? `${Math.round((cobrado / estimado) * 100)} % cobrado` : 'Sin precios este mes'} tono="text-naranja" />
-      </div>
-      {estimado > 0 ? (
-        <div className="h-2 overflow-hidden rounded-full bg-libre" aria-hidden>
-          <div className="atardecer h-full rounded-full" style={{ width: `${Math.min(100, (cobrado / estimado) * 100)}%` }} />
-        </div>
-      ) : null}
-      {sinPrecio ? (
-        <p className="text-sm text-aviso">
-          {sinPrecio} reserva{sinPrecio === 1 ? '' : 's'} sin precio: no cuenta{sinPrecio === 1 ? '' : 'n'} en el estimado hasta que le pongas uno.
-        </p>
-      ) : null}
-
-      {delMes.length ? (
-        <>
-        {/* Móvil: una tarjeta por reserva con la resta a la vista. */}
-        <ul className="flex flex-col gap-2 sm:hidden">
-          {delMes.map((r) => editar === r.id ? (
-            <li key={r.id} className="rounded-2xl border border-borde bg-superficie p-4">
-              <EditarReserva r={r} onHecho={(fecha) => { setEditar(null); if (fecha) onCambio(fecha); }} />
-            </li>
-          ) : (
-            <li key={r.id} className="flex flex-col gap-2 rounded-2xl border border-borde bg-superficie p-4 text-sm tabular-nums">
-              <div className="flex items-center justify-between gap-3">
-                <span className="font-semibold">
-                  {deIso(r.fecha).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })} · {r.cliente || 'Sin nombre'}
-                </span>
-                {soloLectura ? null : <button type="button" onClick={() => setEditar(r.id)} className="text-xs font-semibold underline underline-offset-2">Editar</button>}
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-tenue">
-                  {r.precio_cents === null ? 'Sin precio' : `${euros(r.precio_cents)} − ${euros(r.entregado_cents)}`}
-                </span>
-                <span className="font-semibold">
-                  {r.precio_cents === null ? <span className="text-aviso">Ponle precio</span> : r.entregado_cents >= r.precio_cents
-                    ? <span className="text-ok">Pagado</span>
-                    : <span className="text-naranja">Falta {euros(r.precio_cents - r.entregado_cents)}</span>}
-                </span>
-              </div>
-              {soloLectura ? null : <AccionesPago r={r} onHecho={() => onCambio()} />}
-            </li>
-          ))}
-        </ul>
-        <div className="relative hidden min-w-0 overflow-x-auto rounded-2xl border border-borde sm:block">
-          <table className="w-full min-w-[36rem] text-sm tabular-nums">
-            <thead className="bg-superficie text-left text-xs tracking-wider text-tenue uppercase">
-              <tr>
-                <th className="px-4 py-3 font-semibold">Día</th>
-                <th className="px-4 py-3 font-semibold">Cliente</th>
-                <th className="px-4 py-3 text-right font-semibold">Precio</th>
-                <th className="px-4 py-3 text-right font-semibold">Entregado</th>
-                <th className="px-4 py-3 text-right font-semibold">Falta</th>
-                <th className="px-4 py-3"><span className="sr-only">Acciones</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {delMes.map((r) => editar === r.id ? (
-                <tr key={r.id} className="border-t border-borde">
-                  <td colSpan={6} className="p-4">
-                    <div className="max-w-md">
-                      <EditarReserva r={r} onHecho={(fecha) => { setEditar(null); if (fecha) onCambio(fecha); }} />
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                <tr key={r.id} className="border-t border-borde">
-                  <td className="px-4 py-3 whitespace-nowrap">{deIso(r.fecha).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })}</td>
-                  <td className="px-4 py-3">{r.cliente || <span className="text-tenue">Sin nombre</span>}</td>
-                  <td className="px-4 py-3 text-right">{r.precio_cents === null ? <span className="text-aviso">Sin precio</span> : euros(r.precio_cents)}</td>
-                  <td className="px-4 py-3 text-right">{euros(r.entregado_cents)}</td>
-                  <td className="px-4 py-3 text-right font-semibold">
-                    {r.precio_cents === null ? '—' : r.entregado_cents >= r.precio_cents
-                      ? <span className="text-ok">Pagado</span>
-                      : <span className="text-naranja">{euros(r.precio_cents - r.entregado_cents)}</span>}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    {soloLectura ? null : (
-                      <span className="flex justify-end gap-3">
-                        {r.precio_cents !== null && r.entregado_cents < r.precio_cents ? (
-                          <button type="button" onClick={() => marcarPagado(r).then(() => onCambio())} className="text-xs font-semibold text-ok underline underline-offset-2">Pagado</button>
-                        ) : null}
-                        <button type="button" onClick={() => setEditar(r.id)} className="text-xs font-semibold underline underline-offset-2">Editar</button>
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        </>
-      ) : (
-        <p className="text-sm text-tenue">No tienes reservas este mes. Cuando añadas reservas con precio, aquí verás lo que vas a facturar.</p>
-      )}
-      <p className="text-xs text-tenue">
-        Cuenta las reservas con fecha en este mes. «Cobrado» incluye las señales de esas citas aunque las dieran antes.{' '}
-        {soloLectura ? 'Son las reservas de este tatuador.' : 'Sólo ves tus reservas: los números de tu compañero son suyos.'}
-      </p>
-    </section>
-  );
-}
-
-function Cifra({ titulo, valor, detalle, tono = '' }: { titulo: string; valor: string; detalle: string; tono?: string }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-2xl border border-borde bg-superficie p-3 sm:p-5">
-      <span className="text-[10px] leading-tight font-semibold tracking-wider text-tenue uppercase sm:text-xs">{titulo}</span>
-      <span className={`font-display text-lg tabular-nums sm:text-3xl ${tono}`}>{valor}</span>
-      <span className="hidden text-xs text-tenue sm:block">{detalle}</span>
-    </div>
-  );
-}
-
 // ------------------------------------------------------------- solicitudes --
 
 function Solicitudes({ solicitudes, onCambio, soloLectura }: { solicitudes: Solicitud[]; onCambio: () => void; soloLectura: boolean }) {
@@ -486,6 +347,7 @@ function TarjetaSolicitud({ s, onCambio, soloLectura }: { s: Solicitud; onCambio
       p_fin: todo ? '24:00' : f.get('fin'),
       p_precio_cents: precio,
       p_entregado_cents: entregado,
+      p_forma: f.get('forma'),
     });
     setOcupado(false);
     if (error) return setError(mensajeError(error.code));
@@ -516,7 +378,7 @@ function TarjetaSolicitud({ s, onCambio, soloLectura }: { s: Solicitud; onCambio
       {soloLectura ? null : modo === 'dar' ? (
         <form onSubmit={darCita} className="flex flex-col gap-3 rounded-xl bg-noche p-3">
           <CamposHorario fecha={s.fecha_preferida ?? hoy()} prefijo={`s-${s.id}`} />
-          <CamposPago prefijo={`s-${s.id}`} />
+          <CamposPago prefijo={`s-${s.id}`} conSenal />
           <div className="flex gap-2">
             <button type="submit" disabled={ocupado} className="atardecer rounded-lg px-4 py-2 text-sm font-semibold text-noche disabled:opacity-60">
               Guardar cita
@@ -598,6 +460,7 @@ function ReservasDelDia({ tatuador, mia, soloLectura, reservas, onCambio, onMove
               {mia ? <EtiquetaPago r={r} /> : null}
               {mia && !soloLectura ? <Recordatorio r={r} tatuador={tatuador} /> : null}
               {mia && !soloLectura ? <AccionesPago r={r} onHecho={() => onCambio()} /> : null}
+              {mia ? <HistorialPagos key={`${r.id}-${r.entregado_cents}`} r={r} tatuador={tatuador} soloLectura={soloLectura} onCambio={() => onCambio()} /> : null}
             </li>
           ))}
         </ul>
@@ -618,16 +481,21 @@ function NuevaReserva({ yo, dia, onCreada }: { yo: Tatuador; dia: string; onCrea
     if (typeof datos === 'string') return setError(datos);
     setEnviando(true);
     setError('');
-    const { error } = await supabase().from('reservas').insert({ ...datos, tatuador_id: yo.id });
+    const { reserva, senal, forma } = datos;
+    const sb = supabase();
+    const { data, error } = await sb.from('reservas').insert({ ...reserva, tatuador_id: yo.id }).select('id').single();
+    if (!error && senal > 0) {
+      await sb.from('pagos').insert({ reserva_id: data.id, tatuador_id: yo.id, importe_cents: senal, forma });
+    }
     setEnviando(false);
     if (error) return setError(mensajeError(error.code));
-    onCreada(datos.fecha);
+    onCreada(reserva.fecha);
   }
 
   return (
     <form onSubmit={crear} className="flex flex-col gap-3">
       <h3 className="text-xs font-semibold tracking-[0.3em] text-tenue uppercase">Nueva reserva</h3>
-      <CamposReserva prefijo="nueva" fecha={dia} />
+      <CamposReserva prefijo="nueva" fecha={dia} conSenal />
       <p className="text-xs text-tenue">Los clientes sólo ven que la hora está ocupada. Cliente, nota y pagos sólo se ven en el panel.</p>
       {error ? <p role="alert" className="text-sm text-aviso">{error}</p> : null}
       <button type="submit" disabled={enviando} className="atardecer rounded-xl px-5 py-3 font-semibold text-noche disabled:opacity-60">
@@ -648,10 +516,10 @@ function EditarReserva({ r, onHecho }: { r: Reserva; onHecho: (fechaGuardada?: s
     if (typeof datos === 'string') return setError(datos);
     setEnviando(true);
     setError('');
-    const { error } = await supabase().from('reservas').update(datos).eq('id', r.id);
+    const { error } = await supabase().from('reservas').update(datos.reserva).eq('id', r.id);
     setEnviando(false);
     if (error) return setError(mensajeError(error.code));
-    onHecho(datos.fecha);
+    onHecho(datos.reserva.fecha);
   }
 
   return (
@@ -669,7 +537,7 @@ function EditarReserva({ r, onHecho }: { r: Reserva; onHecho: (fechaGuardada?: s
   );
 }
 
-function CamposReserva({ prefijo, fecha, r }: { prefijo: string; fecha: string; r?: Reserva }) {
+function CamposReserva({ prefijo, fecha, r, conSenal }: { prefijo: string; fecha: string; r?: Reserva; conSenal?: boolean }) {
   return (
     <>
       <CamposHorario fecha={fecha} prefijo={prefijo} r={r} />
@@ -685,7 +553,7 @@ function CamposReserva({ prefijo, fecha, r }: { prefijo: string; fecha: string; 
         Nota
         <textarea id={`${prefijo}-nota`} name="nota" maxLength={500} rows={2} placeholder="Ej.: antebrazo, 2ª sesión" defaultValue={r?.nota} className="campo" />
       </label>
-      <CamposPago prefijo={prefijo} precio={r?.precio_cents} entregado={r?.entregado_cents} />
+      <CamposPago prefijo={prefijo} precio={r?.precio_cents} entregado={r?.entregado_cents} conSenal={conSenal} />
     </>
   );
 }
@@ -694,9 +562,9 @@ function CamposReserva({ prefijo, fecha, r }: { prefijo: string; fecha: string; 
 function leerReserva(f: FormData) {
   const todo = f.get('todo') === 'on';
   const precio = aCents(f.get('precio'));
-  const entregado = aCents(f.get('entregado')) ?? 0;
-  if (Number.isNaN(precio) || Number.isNaN(entregado)) return ERROR_IMPORTE;
-  return {
+  const senal = aCents(f.get('entregado')) ?? 0;
+  if (Number.isNaN(precio) || Number.isNaN(senal)) return ERROR_IMPORTE;
+  const reserva = {
     fecha: String(f.get('fecha')),
     inicio: todo ? '00:00' : String(f.get('inicio')),
     fin: todo ? '24:00' : String(f.get('fin')),
@@ -704,8 +572,9 @@ function leerReserva(f: FormData) {
     contacto: String(f.get('contacto') ?? '').trim(),
     nota: String(f.get('nota') ?? '').trim(),
     precio_cents: precio,
-    entregado_cents: entregado,
   };
+  // La señal de una cita nueva se apunta como pago, con su forma.
+  return { reserva, senal, forma: f.get('forma') };
 }
 
 function CamposHorario({ fecha, prefijo, r }: { fecha: string; prefijo: string; r?: Reserva }) {
@@ -739,14 +608,13 @@ function CamposHorario({ fecha, prefijo, r }: { fecha: string; prefijo: string; 
 
 // ------------------------------------------------------------------- pagos --
 
-const ERROR_IMPORTE = 'Escribe los importes en euros, por ejemplo 150 o 49,90.';
-
-function CamposPago({ prefijo, precio, entregado }: { prefijo: string; precio?: number | null; entregado?: number }) {
+/** Precio y, en una cita nueva, la señal con su forma. En una cita ya hecha, lo entregado sale de sus pagos. */
+function CamposPago({ prefijo, precio, entregado = 0, conSenal }: { prefijo: string; precio?: number | null; entregado?: number; conSenal?: boolean }) {
   const inicial = (c?: number | null) => (c ? String(c / 100).replace('.', ',') : '');
   const [p, setP] = useState(inicial(precio));
-  const [e, setE] = useState(inicial(entregado));
+  const [e, setE] = useState('');
   const pc = aCents(p);
-  const ec = aCents(e) ?? 0;
+  const ec = conSenal ? aCents(e) ?? 0 : entregado;
   const cuentaValida = pc !== null && !Number.isNaN(pc) && !Number.isNaN(ec);
   return (
     <div className="flex flex-col gap-2">
@@ -755,11 +623,19 @@ function CamposPago({ prefijo, precio, entregado }: { prefijo: string; precio?: 
           Precio del tatuaje (€)
           <input id={`${prefijo}-precio`} name="precio" inputMode="decimal" placeholder="Ej.: 200" value={p} onChange={(ev) => setP(ev.target.value)} className="campo" />
         </label>
-        <label className="flex flex-col gap-1 text-sm font-semibold">
-          Ya ha entregado (€)
-          <input id={`${prefijo}-entregado`} name="entregado" inputMode="decimal" placeholder="Señal, ej.: 50" value={e} onChange={(ev) => setE(ev.target.value)} className="campo" />
-        </label>
+        {conSenal ? (
+          <label className="flex flex-col gap-1 text-sm font-semibold">
+            Señal (€)
+            <input id={`${prefijo}-entregado`} name="entregado" inputMode="decimal" placeholder="Ej.: 50" value={e} onChange={(ev) => setE(ev.target.value)} className="campo" />
+          </label>
+        ) : (
+          <span className="flex flex-col gap-1 text-sm font-semibold">
+            Ya ha entregado
+            <span className="py-2.5 font-normal tabular-nums">{euros(entregado)}</span>
+          </span>
+        )}
       </div>
+      {conSenal && ec > 0 ? <CampoForma prefijo={prefijo} /> : null}
       {cuentaValida ? (
         <p className="flex justify-between rounded-lg bg-elevada px-3 py-2 text-sm tabular-nums" aria-live="polite">
           <span className="text-tenue">{euros(pc)} − {euros(ec)}</span>
@@ -768,6 +644,7 @@ function CamposPago({ prefijo, precio, entregado }: { prefijo: string; precio?: 
           </span>
         </p>
       ) : null}
+      {conSenal ? null : <p className="text-xs text-tenue">Los pagos se apuntan con «+ Ha dado más» o «✓ Pagado», y se quitan desde «Ver pagos».</p>}
     </div>
   );
 }
@@ -789,60 +666,6 @@ function Recordatorio({ r, tatuador }: { r: Reserva; tatuador: Tatuador }) {
     >
       Recordar cita por WhatsApp
     </a>
-  );
-}
-
-async function marcarPagado(r: Reserva) {
-  if (r.precio_cents === null) return null;
-  return supabase().from('reservas').update({ entregado_cents: r.precio_cents }).eq('id', r.id);
-}
-
-/** Cobros rápidos: sumar lo que entrega ahora o dejarla pagada de un toque. */
-function AccionesPago({ r, onHecho }: { r: Reserva; onHecho: () => void }) {
-  const [sumando, setSumando] = useState(false);
-  const [error, setError] = useState('');
-  const [ocupado, setOcupado] = useState(false);
-  if (r.precio_cents !== null && r.entregado_cents >= r.precio_cents) return null;
-
-  async function guardar(entregado: number) {
-    setOcupado(true);
-    setError('');
-    const { error } = await supabase().from('reservas').update({ entregado_cents: entregado }).eq('id', r.id);
-    setOcupado(false);
-    if (error) return setError('No se pudo guardar. Revisa la conexión y vuelve a intentarlo.');
-    setSumando(false);
-    onHecho();
-  }
-
-  async function sumar(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const c = aCents(new FormData(e.currentTarget).get('importe'));
-    if (c === null || Number.isNaN(c) || c <= 0) return setError(ERROR_IMPORTE);
-    guardar(r.entregado_cents + c);
-  }
-
-  return (
-    <div className="flex flex-col gap-2">
-      {sumando ? (
-        <form onSubmit={sumar} className="flex items-center gap-2">
-          <input id={`sumar-${r.id}`} name="importe" inputMode="decimal" placeholder="Lo que da ahora, ej.: 100" autoFocus aria-label="Importe que entrega ahora, en euros" className="campo min-w-0 flex-1" />
-          <button type="submit" disabled={ocupado} className="atardecer shrink-0 rounded-xl px-4 py-3 text-sm font-semibold text-noche disabled:opacity-60">Sumar</button>
-          <button type="button" onClick={() => setSumando(false)} aria-label="Cancelar" className="shrink-0 px-2 text-tenue">✕</button>
-        </form>
-      ) : (
-        <div className="flex gap-2">
-          <button type="button" onClick={() => setSumando(true)} className="flex-1 rounded-xl border border-borde px-3 py-2.5 text-sm font-semibold hover:border-tenue">
-            + Ha dado más
-          </button>
-          {r.precio_cents !== null ? (
-            <button type="button" disabled={ocupado} onClick={() => guardar(r.precio_cents!)} className="flex-1 rounded-xl border border-ok px-3 py-2.5 text-sm font-semibold text-ok disabled:opacity-60">
-              ✓ Pagado
-            </button>
-          ) : null}
-        </div>
-      )}
-      {error ? <p role="alert" className="text-xs text-aviso">{error}</p> : null}
-    </div>
   );
 }
 

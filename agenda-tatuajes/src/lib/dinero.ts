@@ -1,3 +1,5 @@
+import type { FormaPago } from './types';
+
 const formato = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2, minimumFractionDigits: 0 });
 
 export function euros(cents: number) {
@@ -13,6 +15,15 @@ export function aCents(texto: FormDataEntryValue | null): number | null {
   const n = Number(s);
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : NaN;
 }
+
+export const FORMAS: { id: FormaPago; nombre: string }[] = [
+  { id: 'efectivo', nombre: 'Efectivo' },
+  { id: 'tarjeta', nombre: 'Tarjeta' },
+  { id: 'bizum', nombre: 'Bizum' },
+  { id: 'transferencia', nombre: 'Transferencia' },
+];
+
+export const nombreForma = (f: FormaPago | null) => FORMAS.find((x) => x.id === f)?.nombre ?? 'Sin indicar';
 
 /** Estado de pago de una reserva, para la etiqueta del panel. */
 export function estadoPago(precio: number | null, entregado: number) {

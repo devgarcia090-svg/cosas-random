@@ -20,15 +20,18 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
 
 - Solicitudes pendientes: botones de WhatsApp, llamar o Instagram para hablar
   con el cliente, **Dar cita** (crea la reserva) o **Rechazar**.
-- **Pagos** de cada reserva: precio del tatuaje y lo que el cliente ya ha
-  entregado. El panel hace la resta y muestra lo que falta por cobrar («Sin
-  señal», «Falta por cobrar: 150 €» o «Pagado entero»). Con **Apuntar pago** se
-  actualiza cuando el cliente da más dinero.
-- **Editar** cualquier dato de una reserva: día, horas, cliente, contacto, nota,
-  precio y lo entregado.
-- **Facturación** por mes: estimado (suma de los precios de las reservas del
-  mes), cobrado (señales y pagos entregados), lo que falta por cobrar y la lista
-  de reservas con lo pendiente de cada una.
+- **Pagos** de cada reserva: precio del tatuaje y cada cobro apuntado con su
+  día y su forma (efectivo, tarjeta, Bizum o transferencia). Lo entregado es la
+  suma de los pagos (lo calcula la base de datos) y el panel muestra lo que
+  falta. **+ Ha dado más** y **✓ Pagado** apuntan un pago; en **Ver pagos y
+  recibo** se ven, se quitan y se manda el recibo al cliente por WhatsApp.
+- **Editar** cualquier dato de una reserva: día, horas, cliente, contacto, nota
+  y precio.
+- **Facturación** por mes: estimado (precios de las citas del mes), cobrado
+  (pagos recibidos ese mes, separados por forma), lo que falta, **quién te
+  debe** (citas pasadas sin pagar enteras, con botón para recordar el pago por
+  WhatsApp), los pagos del mes con **descarga en hoja de cálculo** para la
+  gestoría y el **resumen del año** con gráfica de facturado frente a cobrado.
 - Calendario con las dos agendas para coordinarse. **Cada tatuador sólo ve lo
   suyo**: de su compañero ve las horas ocupadas, sin clientes, notas ni dinero
   (lo impide la base de datos, no sólo la pantalla).
@@ -59,6 +62,8 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
    - `supabase/migrations/0004_administracion.sql`
    - `supabase/migrations/0005_horarios.sql`
    - `supabase/migrations/0006_avisos_telegram.sql`
+   - `supabase/migrations/0007_fotos_y_privacidad.sql`
+   - `supabase/migrations/0008_pagos_con_fecha.sql`
    - `supabase/seed.sql` (da de alta a Sergio y Josan)
 3. En **Authentication → Sign In / Providers**, desactiva **Allow new users to
    sign up**. Las cuentas las creas tú: así nadie más puede registrarse.

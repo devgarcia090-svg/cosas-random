@@ -63,8 +63,8 @@ select count(*) from reservas;
 select user_id from tatuadores;
 select 'T8  público ve tatuadores: ' || count(*) || '   (esperado 2)' from (select id, nombre from tatuadores) t;
 
-insert into solicitudes (tatuador_id, nombre, contacto, idea, fecha_preferida, franja)
-values (:sergio, 'Marta', '611223344', 'Golondrina fine line en la muñeca', current_date + 5, 'tarde');
+insert into solicitudes (tatuador_id, nombre, contacto, idea, fecha_preferida, franja, acepta_privacidad)
+values (:sergio, 'Marta', '611223344', 'Golondrina fine line en la muñeca', current_date + 5, 'tarde', true);
 -- Intentar colarla ya aceptada: lo impide la columna (sin permiso) o la política.
 insert into solicitudes (tatuador_id, nombre, contacto, idea, estado) values (:sergio, 'Troll', '611223344', 'aaaaa', 'aceptada');
 -- Fecha pasada: rechazada.
@@ -82,16 +82,22 @@ select set_config('request.jwt.claim.sub', :u_sergio, false);
 select 'T10 Sergio ve sus solicitudes: ' || count(*) || '   (esperado 1)' from solicitudes;
 
 select 'T11 aceptar crea reserva: ' || (aceptar_solicitud(
-  (select id from solicitudes limit 1), current_date + 5, '17:00', '19:00', '', 15000, 5000) is not null) || '   (esperado true)';
+  (select id from solicitudes limit 1), current_date + 5, '17:00', '19:00', '', 15000, 5000, 'efectivo') is not null) || '   (esperado true)';
 select 'T12 estado: ' || estado || ', cliente: ' || r.cliente || ', pago: ' || r.entregado_cents || '/' || r.precio_cents
   || '   (esperado aceptada, Marta, pago: 5000/15000)'
   from solicitudes s join reservas r on r.id = s.reserva_id;
 
--- Registrar el resto del pago en su reserva.
-with u as (update reservas set entregado_cents = 15000 where cliente = 'Marta' returning entregado_cents)
-select 'T12b pago completado: ' || entregado_cents || '   (esperado 15000)' from u;
--- Importe negativo: rechazado.
-update reservas set entregado_cents = -1 where cliente = 'Marta';
+-- La señal queda como pago; el resto se apunta como otro pago, con su forma.
+select 'T12a señal apuntada: ' || count(*) || ' pago, ' || coalesce(max(forma), 'sin forma') || '   (esperado 1 pago, efectivo)' from pagos;
+insert into pagos (reserva_id, tatuador_id, importe_cents, forma)
+select id, tatuador_id, 10000, 'bizum' from reservas where cliente = 'Marta';
+select 'T12b pago completado: ' || entregado_cents || ', falta ' || falta_cents || '   (esperado 15000, falta 0)' from reservas where cliente = 'Marta';
+-- Escribir lo entregado a mano no vale: manda la suma de pagos.
+with u as (update reservas set entregado_cents = 1 where cliente = 'Marta' returning entregado_cents)
+select 'T12c entregado a mano: ' || entregado_cents || '   (esperado 15000)' from u;
+-- Importe negativo o forma inventada: rechazados.
+insert into pagos (reserva_id, tatuador_id, importe_cents) select id, tatuador_id, -1 from reservas where cliente = 'Marta';
+insert into pagos (reserva_id, tatuador_id, importe_cents, forma) select id, tatuador_id, 100, 'cheque' from reservas where cliente = 'Marta';
 -- Aceptarla otra vez: error.
 select aceptar_solicitud((select id from solicitudes limit 1), current_date + 6, '17:00', '19:00');
 
@@ -133,7 +139,25 @@ select 'T21 público ve el cierre: ' || count(*) || '   (esperado 1)' from (sele
 select motivo from cierres;
 select 'T22 abierto en vacaciones: ' || dia_abierto(:sergio, current_date + 11) || ' · Josan ese día: ' || dia_abierto(:josan, current_date + 11) || '   (esperado false · true)';
 -- Pedir cita en un día cerrado: rechazada. En uno abierto: entra.
-insert into solicitudes (tatuador_id, nombre, contacto, idea, fecha_preferida) values (:sergio, 'Vacas', '611223344', 'idea idea', current_date + 11);
-insert into solicitudes (tatuador_id, nombre, contacto, idea, fecha_preferida) values (:josan, 'Josan', '611223344', 'idea idea', current_date + 11);
+insert into solicitudes (tatuador_id, nombre, contacto, idea, fecha_preferida, acepta_privacidad) values (:sergio, 'Vacas', '611223344', 'idea idea', current_date + 11, true);
+insert into solicitudes (tatuador_id, nombre, contacto, idea, fecha_preferida, acepta_privacidad) values (:josan, 'Josan', '611223344', 'idea idea', current_date + 11, true);
 reset role;
 select 'T23 solicitudes en vacaciones: Sergio ' || count(*) filter (where nombre = 'Vacas') || ', Josan ' || count(*) filter (where nombre = 'Josan') || '   (esperado 0, 1)' from solicitudes;
+
+-- =================================================================== pagos ==
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_josan, false);
+select 'T24 Josan ve pagos de Sergio: ' || count(*) || '   (esperado 0)' from pagos;
+-- Josan intenta apuntar un pago en una reserva de Sergio (con su id o con el de Sergio): rechazado.
+insert into pagos (reserva_id, tatuador_id, importe_cents, forma) select (select id from reservas where cliente = 'Marta'), :josan, 100, 'efectivo';
+insert into pagos (reserva_id, tatuador_id, importe_cents, forma) select (select id from reservas where cliente = 'Marta'), :sergio, 100, 'efectivo';
+reset role;
+select 'T25 pagos de Marta: ' || count(*) || '   (esperado 2)' from pagos p join reservas r on r.id = p.reserva_id where r.cliente = 'Marta';
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_sergio, false);
+with b as (delete from pagos where forma = 'bizum' returning 1) select 'T26 borrar un pago: ' || count(*) || '   (esperado 1)' from b;
+select 'T27 vuelve a faltar: ' || falta_cents || '   (esperado 10000)' from reservas where cliente = 'Marta';
+reset role;
+set role anon;
+select count(*) from pagos;
+reset role;
