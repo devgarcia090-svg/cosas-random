@@ -9,7 +9,8 @@ import { ESTUDIO } from '@/lib/estudio';
 import { diaLargo, hoy } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 
-type Info = { tatuador: string; fecha: string | null; cliente: string; firmado: boolean };
+type Previo = { nombre?: string; dni?: string; nacimiento?: string; telefono?: string; tutor?: { nombre: string; dni: string; relacion: string } | null };
+type Info = { tatuador: string; fecha: string | null; cliente: string; firmado: boolean; previo?: Previo | null };
 
 export function FormularioConsentimiento() {
   const token = useSearchParams().get('t') ?? '';
@@ -22,7 +23,12 @@ export function FormularioConsentimiento() {
 
   useEffect(() => {
     if (!token) return;
-    supabase().rpc('consentimiento_ver', { p_token: token }).then(({ data }) => setInfo((data as Info) ?? 'no'));
+    supabase().rpc('consentimiento_ver', { p_token: token }).then(({ data }) => {
+      const i = (data as Info | null) ?? null;
+      setInfo(i ?? 'no');
+      // Si ya firmó antes con un tutor, la casilla de menor sale marcada (puede quitarla).
+      if (i?.previo?.tutor) setMenor(true);
+    });
   }, [token]);
 
   async function enviar(e: React.FormEvent<HTMLFormElement>) {
@@ -74,6 +80,7 @@ export function FormularioConsentimiento() {
     );
   }
 
+  const previo = info.previo;
   return (
     <form onSubmit={enviar} className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
@@ -83,22 +90,27 @@ export function FormularioConsentimiento() {
           Antes de tatuarte necesitamos tus datos, unas preguntas de salud y tu firma. Tardas un par de minutos.
           {info.fecha ? ` Es para tu cita del ${diaLargo(info.fecha).toLowerCase()} con ${info.tatuador}.` : ` Es para tu tatuaje con ${info.tatuador}.`}
         </p>
+        {previo ? (
+          <p className="rounded-xl border border-borde bg-superficie px-4 py-3 text-sm">
+            Hemos rellenado tus datos de la última vez: revísalos. Las preguntas de salud contéstalas de nuevo, porque pueden haber cambiado.
+          </p>
+        ) : null}
       </div>
 
       <Seccion titulo="Tus datos">
         <Campo etiqueta="Nombre y apellidos">
-          <input id="nombre" name="nombre" required minLength={3} maxLength={120} autoComplete="name" defaultValue={info.cliente} className="campo" />
+          <input id="nombre" name="nombre" required minLength={3} maxLength={120} autoComplete="name" defaultValue={previo?.nombre ?? info.cliente} className="campo" />
         </Campo>
         <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
           <Campo etiqueta="DNI o NIE">
-            <input id="dni" name="dni" required minLength={8} maxLength={12} autoCapitalize="characters" className="campo uppercase" />
+            <input id="dni" name="dni" required minLength={8} maxLength={12} autoCapitalize="characters" defaultValue={previo?.dni} className="campo uppercase" />
           </Campo>
           <Campo etiqueta="Fecha de nacimiento">
-            <input id="nacimiento" name="nacimiento" type="date" required max={hoy()} className="campo" />
+            <input id="nacimiento" name="nacimiento" type="date" required max={hoy()} defaultValue={previo?.nacimiento} className="campo" />
           </Campo>
         </div>
         <Campo etiqueta="Teléfono">
-          <input id="telefono" name="telefono" type="tel" required minLength={9} maxLength={20} autoComplete="tel" className="campo" />
+          <input id="telefono" name="telefono" type="tel" required minLength={9} maxLength={20} autoComplete="tel" defaultValue={previo?.telefono} className="campo" />
         </Campo>
         <label className="flex items-center gap-3 text-sm">
           <input id="menor" type="checkbox" checked={menor} onChange={(e) => setMenor(e.target.checked)} className="size-5 shrink-0 accent-[var(--color-rosa)]" />
@@ -110,14 +122,14 @@ export function FormularioConsentimiento() {
         <Seccion titulo="Madre, padre o tutor">
           <p className="text-sm text-tenue">Como eres menor de 18 años, tiene que autorizarlo y firmar tu madre, tu padre o tu tutor legal, que debe venir contigo a la cita.</p>
           <Campo etiqueta="Nombre y apellidos">
-            <input id="tutor_nombre" name="tutor_nombre" required minLength={3} maxLength={120} className="campo" />
+            <input id="tutor_nombre" name="tutor_nombre" required minLength={3} maxLength={120} defaultValue={previo?.tutor?.nombre} className="campo" />
           </Campo>
           <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
             <Campo etiqueta="DNI o NIE">
-              <input id="tutor_dni" name="tutor_dni" required minLength={8} maxLength={12} autoCapitalize="characters" className="campo uppercase" />
+              <input id="tutor_dni" name="tutor_dni" required minLength={8} maxLength={12} autoCapitalize="characters" defaultValue={previo?.tutor?.dni} className="campo uppercase" />
             </Campo>
             <Campo etiqueta="Es tu…">
-              <select id="tutor_relacion" name="tutor_relacion" className="campo">
+              <select id="tutor_relacion" name="tutor_relacion" defaultValue={previo?.tutor?.relacion} className="campo">
                 <option>Madre</option>
                 <option>Padre</option>
                 <option>Tutor legal</option>

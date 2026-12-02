@@ -43,6 +43,9 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
   se conserva aunque se borre la cita y se imprime o guarda en PDF desde el
   panel. Los textos están en `src/lib/consentimiento.ts`: revisadlos con el
   estudio y su normativa (Decreto 17/2003 de la Región de Murcia).
+  Un consentimiento por tatuaje: si el cliente ya firmó antes, el formulario
+  sale con sus datos rellenos (la salud la contesta de nuevo); en otra sesión
+  de la misma pieza, la cita se puede cubrir con el ya firmado («Misma pieza»).
 - **Cuidados y reseña**: en una cita de hoy o pasada, **Enviar cuidados por
   WhatsApp** abre el mensaje con los cuidados ya escrito (los textos están en
   `src/lib/cuidados.ts`). Entre 7 y 21 días después, la agenda muestra a quién
@@ -88,6 +91,7 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
    - `supabase/migrations/0009_clientes_y_consentimientos.sql`
    - `supabase/migrations/0010_cuidados_y_galeria.sql`
    - `supabase/migrations/0011_resumen_diario.sql` (usa `pg_cron`)
+   - `supabase/migrations/0012_consentimiento_reutilizable.sql`
    - `supabase/seed.sql` (da de alta a Sergio y Josan)
 3. En **Authentication → Sign In / Providers**, desactiva **Allow new users to
    sign up**. Las cuentas las creas tú: así nadie más puede registrarse.

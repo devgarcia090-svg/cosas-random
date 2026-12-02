@@ -17,17 +17,31 @@ export function ConsentimientoCita({ r, tatuador, soloLectura }: { r: Reserva; t
   const [copiado, setCopiado] = useState(false);
   const [error, setError] = useState('');
 
+  /** El último firmado de este cliente (en otra cita), para reutilizarlo en otra sesión de la misma pieza. */
+  const [anterior, setAnterior] = useState<Consentimiento | null>(null);
+
   const [version, setVersion] = useState(0);
   const cargar = () => setVersion((v) => v + 1);
   useEffect(() => {
-    supabase().from('consentimientos').select('*').eq('reserva_id', r.id).order('created_at', { ascending: false }).limit(1)
+    const sb = supabase();
+    sb.from('consentimientos').select('*').eq('reserva_id', r.id).order('created_at', { ascending: false }).limit(1)
       .then(({ data }) => setC(((data as Consentimiento[]) ?? [])[0] ?? null));
-  }, [r.id, version]);
+    if (r.cliente_id) {
+      sb.from('consentimientos').select('*').eq('cliente_id', r.cliente_id).not('firmado_at', 'is', null)
+        .order('firmado_at', { ascending: false }).limit(1)
+        .then(({ data }) => setAnterior(((data as Consentimiento[]) ?? []).find((x) => x.reserva_id !== r.id) ?? null));
+    }
+  }, [r.id, r.cliente_id, version]);
 
-  async function preparar() {
+  async function preparar(reutiliza?: string) {
     setError('');
-    const { error } = await supabase().from('consentimientos').insert({ tatuador_id: r.tatuador_id, reserva_id: r.id });
+    const { error } = await supabase().from('consentimientos').insert({ tatuador_id: r.tatuador_id, reserva_id: r.id, ...(reutiliza ? { reutiliza } : {}) });
     if (error) return setError('No se pudo preparar. Revisa la conexión e inténtalo de nuevo.');
+    cargar();
+  }
+
+  async function quitar(id: string) {
+    await supabase().from('consentimientos').delete().eq('id', id);
     cargar();
   }
 
@@ -42,11 +56,27 @@ export function ConsentimientoCita({ r, tatuador, soloLectura }: { r: Reserva; t
       </div>
     );
   }
+  if (c?.reutiliza) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-ok/40 px-3 py-2.5 text-sm">
+        <span className="text-ok">✓ Cubierto por el consentimiento de la sesión anterior</span>
+        <span className="flex gap-3">
+          <Link href={`/panel/consentimiento/?id=${c.reutiliza}`} className="font-semibold underline underline-offset-2">Ver</Link>
+          {soloLectura ? null : <button type="button" onClick={() => quitar(c.id)} className="text-tenue underline underline-offset-2">Quitar</button>}
+        </span>
+      </div>
+    );
+  }
   if (soloLectura) return c ? <p className="text-sm text-tenue">Consentimiento pendiente de firmar.</p> : null;
   if (!c) {
     return (
       <>
-        <button type="button" onClick={preparar} className={clase}>Consentimiento informado</button>
+        <button type="button" onClick={() => preparar()} className={clase}>Consentimiento informado</button>
+        {anterior?.firmado_at ? (
+          <button type="button" onClick={() => preparar(anterior.id)} className="self-start text-xs font-semibold text-tenue underline underline-offset-2">
+            Misma pieza: usar el firmado el {fechaFirma(anterior.firmado_at)}
+          </button>
+        ) : null}
         {error ? <p role="alert" className="text-xs text-aviso">{error}</p> : null}
       </>
     );

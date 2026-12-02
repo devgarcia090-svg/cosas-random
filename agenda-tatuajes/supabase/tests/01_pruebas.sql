@@ -228,3 +228,35 @@ reset role;
 update tatuadores set telegram_chat_id = 123 where id = :sergio;
 insert into reservas (tatuador_id, fecha, inicio, fin, cliente, precio_cents) values (:sergio, (now() at time zone 'Europe/Madrid')::date, '20:00', '21:00', 'Hoy', 10000);
 select 'T40 resumen forzado: ' || resumen_diario(true) || ' aviso(s)   (esperado 1)';
+
+-- ====================================================== consentimiento reutilizable ==
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_sergio, false);
+-- Segunda sesión de la pieza de Marta G. (mismo teléfono → misma ficha).
+insert into reservas (tatuador_id, fecha, inicio, fin, cliente, contacto, fotos_final) values (:sergio, current_date + 40, '10:00', '12:00', 'Marta G.', '611223344', array['00000000-0000-4000-8000-00000000000a/s2.jpg']);
+with i as (
+  insert into consentimientos (tatuador_id, reserva_id, reutiliza)
+  select :sergio, (select id from reservas where fecha = current_date + 40 and cliente = 'Marta G.'),
+         (select id from consentimientos where firmado_at is not null and datos ->> 'nombre' = 'Marta G.')
+  returning 1)
+select 'T41 reutiliza el firmado: ' || count(*) || '   (esperado 1)' from i;
+select 'T42 el permiso de fotos vale en la sesión 2: ' || puede_publicar((select id from reservas where fecha = current_date + 40 and cliente = 'Marta G.')) || '   (esperado true)';
+-- Reutilizar el de otra clienta (Marta, la primera) en esta cita: rechazado.
+insert into consentimientos (tatuador_id, reserva_id, reutiliza)
+select :sergio, (select id from reservas where cliente = 'Hoy'),
+       (select id from consentimientos where firmado_at is not null and datos ->> 'nombre' = 'Marta García');
+-- Un consentimiento nuevo de Marta G. sale con sus datos de la última vez.
+insert into consentimientos (tatuador_id, reserva_id) select :sergio, id from reservas where cliente = 'Marta G.' and fecha = current_date + 20;
+reset role;
+select token as tk3 from consentimientos where firmado_at is null and reutiliza is null order by created_at desc limit 1 \gset
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+select 'T43 datos rellenos: ' || (consentimiento_ver(:'tk3') -> 'previo' ->> 'nombre') || '   (esperado Marta G.)';
+reset role;
+select id as firmado_sergio from consentimientos where firmado_at is not null limit 1 \gset
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_josan, false);
+-- Josan intenta reutilizar el de Sergio en una cita suya: rechazado.
+insert into consentimientos (tatuador_id, reserva_id, reutiliza)
+select :josan, (select id from reservas where tatuador_id = :josan limit 1), :'firmado_sergio';
+reset role;

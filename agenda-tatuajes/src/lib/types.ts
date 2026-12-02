@@ -36,6 +36,8 @@ export type Consentimiento = {
   token: string;
   created_at: string;
   firmado_at: string | null;
+  /** Si cubre esta cita con el consentimiento firmado de otra sesión de la misma pieza. */
+  reutiliza?: string | null;
 };
 
 export type FormaPago = 'efectivo' | 'tarjeta' | 'bizum' | 'transferencia';
