@@ -161,3 +161,37 @@ reset role;
 set role anon;
 select count(*) from pagos;
 reset role;
+
+-- ======================================================= clientes y consentimientos ==
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_sergio, false);
+-- Marta vuelve con su teléfono escrito de otra forma: se reconoce como la misma clienta.
+insert into reservas (tatuador_id, fecha, inicio, fin, cliente, contacto) values (:sergio, current_date + 20, '10:00', '12:00', 'Marta G.', '+34 611 22 33 44');
+select 'T28 Marta, una sola ficha con 2 citas: ' || count(distinct cliente_id) || ' ficha, ' || count(*) || ' citas   (esperado 1 ficha, 2 citas)'
+  from reservas where contacto like '%611%22%33%44' or contacto = '611223344';
+with u as (update clientes set notas = 'Piel sensible' where nombre = 'Marta' returning 1) select 'T29 Sergio anota en la ficha: ' || count(*) || '   (esperado 1)' from u;
+insert into consentimientos (tatuador_id, reserva_id) select :sergio, id from reservas where cliente = 'Marta';
+-- No se puede colar uno ya firmado.
+insert into consentimientos (tatuador_id, reserva_id, firmado_at) select :sergio, id, now() from reservas where cliente = 'Marta';
+select set_config('request.jwt.claim.sub', :u_josan, false);
+select 'T30 Josan ve clientes y consentimientos de Sergio: ' || (select count(*) from clientes where nombre = 'Marta') || ', ' || (select count(*) from consentimientos) || '   (esperado 0, 0)';
+with u as (update clientes set notas = 'x' where nombre = 'Marta' returning 1) select 'T31 Josan edita fichas de Sergio: ' || count(*) || '   (esperado 0)' from u;
+-- Josan prepara un consentimiento para una cita de Sergio: rechazado.
+insert into consentimientos (tatuador_id, reserva_id) select :josan, (select id from reservas where tatuador_id = :sergio limit 1);
+reset role;
+select token as tk from consentimientos limit 1 \gset
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+select 'T32 el cliente abre el enlace: ' || (consentimiento_ver(:'tk') ->> 'tatuador') || ', firmado ' || (consentimiento_ver(:'tk') ->> 'firmado') || '   (esperado Sergio, firmado false)';
+select 'T33 enlace inventado: ' || coalesce(consentimiento_ver('nada')::text, 'nada') || '   (esperado nada)';
+select consentimiento_firmar(:'tk', '{"nombre": "Marta", "dni": ""}', 'data:image/png;base64,AAAA');
+select 'T34 firma: ' || consentimiento_firmar(:'tk', '{"nombre": "Marta García", "dni": "12345678Z"}', 'data:image/png;base64,AAAA')
+  || ', otra vez: ' || consentimiento_firmar(:'tk', '{"nombre": "Otra", "dni": "1"}', 'data:image/png;base64,AAAA') || '   (esperado true, otra vez: false)';
+select count(*) from consentimientos;
+select count(*) from clientes;
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_sergio, false);
+select 'T35 Sergio ve el firmado: ' || (datos ->> 'nombre') || ', ficha enlazada ' || (cliente_id is not null) || '   (esperado Marta García, ficha enlazada true)' from consentimientos;
+with b as (delete from consentimientos returning 1) select 'T36 borrar uno firmado: ' || count(*) || '   (esperado 0)' from b;
+reset role;

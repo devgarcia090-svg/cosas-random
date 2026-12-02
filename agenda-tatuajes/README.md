@@ -32,6 +32,17 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
   debe** (citas pasadas sin pagar enteras, con botón para recordar el pago por
   WhatsApp), los pagos del mes con **descarga en hoja de cálculo** para la
   gestoría y el **resumen del año** con gráfica de facturado frente a cobrado.
+- **Clientes**: cada cita se une sola a la ficha de su cliente (mismo teléfono,
+  Instagram o, si no dejó contacto, nombre). La ficha tiene notas, el historial
+  de citas con sus pagos, las fotos de referencia y del **trabajo terminado**, y
+  sus consentimientos. Cada tatuador ve sólo sus clientes.
+- **Consentimiento informado**: desde la cita se prepara un enlace secreto que
+  se manda por WhatsApp o se abre en el móvil del estudio. El cliente rellena
+  sus datos, las preguntas de salud y las declaraciones, y firma con el dedo (si
+  es menor, firma su madre, padre o tutor). Una vez firmado no se puede cambiar,
+  se conserva aunque se borre la cita y se imprime o guarda en PDF desde el
+  panel. Los textos están en `src/lib/consentimiento.ts`: revisadlos con el
+  estudio y su normativa (Decreto 17/2003 de la Región de Murcia).
 - Calendario con las dos agendas para coordinarse. **Cada tatuador sólo ve lo
   suyo**: de su compañero ve las horas ocupadas, sin clientes, notas ni dinero
   (lo impide la base de datos, no sólo la pantalla).
@@ -64,6 +75,7 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
    - `supabase/migrations/0006_avisos_telegram.sql`
    - `supabase/migrations/0007_fotos_y_privacidad.sql`
    - `supabase/migrations/0008_pagos_con_fecha.sql`
+   - `supabase/migrations/0009_clientes_y_consentimientos.sql`
    - `supabase/seed.sql` (da de alta a Sergio y Josan)
 3. En **Authentication → Sign In / Providers**, desactiva **Allow new users to
    sign up**. Las cuentas las creas tú: así nadie más puede registrarse.

@@ -9,6 +9,8 @@ import { colorDe } from '@/lib/estudio';
 import { aCents, euros, estadoPago } from '@/lib/dinero';
 import { AccionesPago, CampoForma, ERROR_IMPORTE, HistorialPagos } from './pagos';
 import { Facturacion } from './facturacion';
+import { Clientes } from './clientes';
+import { ConsentimientoCita } from './consentimiento';
 import { deIso, diaLargo, esTodoElDia, hoy, rango } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 import type { Reserva, Solicitud, Tatuador } from '@/lib/types';
@@ -86,7 +88,8 @@ function Salir() {
 function Escritorio({ yo, lectura }: { yo: Tatuador; lectura?: React.ReactNode }) {
   const soloLectura = Boolean(lectura);
   const ahora = new Date();
-  const [vista, setVista] = useState<'agenda' | 'facturacion' | 'horario'>('agenda');
+  const [vista, setVista] = useState<'agenda' | 'clientes' | 'facturacion' | 'horario'>('agenda');
+  const [ficha, setFicha] = useState<string | null>(null);
   const { horarios, cierres, recargar: recargarHorario } = useHorarios(true);
   const [anio, setAnio] = useState(ahora.getFullYear());
   const [mes, setMes] = useState(ahora.getMonth());
@@ -170,25 +173,27 @@ function Escritorio({ yo, lectura }: { yo: Tatuador; lectura?: React.ReactNode }
           </div>
         ) : null}
 
-        <div className="flex gap-1 self-start rounded-full border border-borde p-1" role="tablist" aria-label="Secciones del panel">
-          {([['agenda', 'Agenda'], ['facturacion', 'Facturación'], ['horario', 'Ajustes']] as const).map(([id, nombre]) => (
+        <div className="flex w-full gap-0.5 overflow-x-auto rounded-full border border-borde p-1 sm:w-auto sm:gap-1 sm:self-start" role="tablist" aria-label="Secciones del panel">
+          {([['agenda', 'Agenda'], ['clientes', 'Clientes'], ['facturacion', 'Facturación'], ['horario', 'Ajustes']] as const).map(([id, nombre]) => (
             <button
               key={id}
               type="button"
               role="tab"
               aria-selected={vista === id}
               onClick={() => setVista(id)}
-              className="rounded-full px-3 py-1.5 text-sm font-semibold text-tenue aria-selected:bg-elevada aria-selected:text-texto sm:px-4"
+              className="flex-1 shrink-0 rounded-full px-2.5 py-1.5 text-sm font-semibold whitespace-nowrap text-tenue aria-selected:bg-elevada aria-selected:text-texto sm:flex-none sm:px-4"
             >
               {nombre}
               {id === 'agenda' && solicitudes.length ? (
-                <span className="atardecer ml-2 rounded-full px-1.5 text-xs text-noche">{solicitudes.length}</span>
+                <span className="atardecer ml-1.5 rounded-full px-1.5 text-xs text-noche">{solicitudes.length}</span>
               ) : null}
             </button>
           ))}
         </div>
 
-        {vista === 'horario' ? (
+        {vista === 'clientes' ? (
+          <Clientes yo={yo} soloLectura={soloLectura} abierto={ficha} onAbrir={setFicha} version={version} onCambio={recargar} />
+        ) : vista === 'horario' ? (
           <div className="flex flex-col gap-8">
             {soloLectura ? null : <AvisosTelegram />}
             <EditorHorario yo={yo} horarios={horarios} cierres={cierres} soloLectura={soloLectura} onCambio={recargarHorario} />
@@ -260,6 +265,7 @@ function Escritorio({ yo, lectura }: { yo: Tatuador; lectura?: React.ReactNode }
                   reservas={todas.filter((r) => r.fecha === dia)}
                   onCambio={irA}
                   onMover={(r) => { setHoja(false); setMover(r); }}
+                  onFicha={(id) => { setHoja(false); setFicha(id); setVista('clientes'); window.scrollTo({ top: 0 }); }}
                 />
               </HojaDia>
             ) : null}
@@ -405,8 +411,9 @@ function TarjetaSolicitud({ s, onCambio, soloLectura }: { s: Solicitud; onCambio
 
 // ---------------------------------------------------------------- reservas --
 
-function ReservasDelDia({ tatuador, mia, soloLectura, reservas, onCambio, onMover }: {
-  tatuador: Tatuador; mia: boolean; soloLectura: boolean; reservas: Reserva[]; onCambio: (fecha?: string) => void; onMover?: (r: Reserva) => void;
+function ReservasDelDia({ tatuador, mia, soloLectura, reservas, onCambio, onMover, onFicha }: {
+  tatuador: Tatuador; mia: boolean; soloLectura: boolean; reservas: Reserva[]; onCambio: (fecha?: string) => void;
+  onMover?: (r: Reserva) => void; onFicha?: (clienteId: string) => void;
 }) {
   const [borrar, setBorrar] = useState<string | null>(null);
   const [editar, setEditar] = useState<string | null>(null);
@@ -449,13 +456,21 @@ function ReservasDelDia({ tatuador, mia, soloLectura, reservas, onCambio, onMove
                 ) : null}
               </div>
               {!mia ? <span className="text-tenue">Ocupado</span> : null}
-              {r.cliente ? <span>{r.cliente}</span> : null}
+              {r.cliente || r.cliente_id ? (
+                <span className="flex items-center justify-between gap-3">
+                  <span>{r.cliente}</span>
+                  {mia && r.cliente_id && onFicha ? (
+                    <button type="button" onClick={() => onFicha(r.cliente_id!)} className="shrink-0 text-xs font-semibold underline underline-offset-2">Ficha del cliente</button>
+                  ) : null}
+                </span>
+              ) : null}
               {mia && r.contacto ? <EnlacesContacto contacto={r.contacto} /> : null}
               {r.nota ? <span className="text-tenue whitespace-pre-line">{r.nota}</span> : null}
               {mia ? <FotosReferencia rutas={r.fotos} /> : null}
               {mia ? <EtiquetaPago r={r} /> : null}
               {mia && !soloLectura ? <Recordatorio r={r} tatuador={tatuador} /> : null}
               {mia && !soloLectura ? <AccionesPago r={r} onHecho={() => onCambio()} /> : null}
+              {mia ? <ConsentimientoCita r={r} tatuador={tatuador} soloLectura={soloLectura} /> : null}
               {mia ? <HistorialPagos key={`${r.id}-${r.entregado_cents}`} r={r} tatuador={tatuador} soloLectura={soloLectura} onCambio={() => onCambio()} /> : null}
             </li>
           ))}

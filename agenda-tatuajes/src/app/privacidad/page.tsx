@@ -29,6 +29,11 @@ export default function Privacidad() {
             adjuntas, fotos de referencia. Si se cierra la cita, también el día, la hora, el precio y lo que hayas
             pagado.
           </p>
+          <p className="mt-2">
+            Antes de tatuarte, el consentimiento informado: tu nombre, DNI, fecha de nacimiento, teléfono, la zona
+            del tatuaje, tus respuestas a las preguntas de salud y tu firma (y, si eres menor, los de tu madre, padre
+            o tutor). Si nos das permiso, también fotos del tatuaje terminado.
+          </p>
         </Bloque>
 
         <Bloque titulo="Para qué los usamos">
@@ -41,7 +46,9 @@ export default function Privacidad() {
         <Bloque titulo="Por qué podemos usarlos">
           <p>
             Porque nos das tu consentimiento al enviar la solicitud y porque son necesarios para preparar y
-            prestar el servicio que nos pides. Puedes retirar tu consentimiento cuando quieras.
+            prestar el servicio que nos pides. Puedes retirar tu consentimiento cuando quieras. Los datos de salud
+            del consentimiento informado los pedimos porque la normativa sanitaria de tatuaje nos obliga a
+            recogerlos y conservarlos, y nos sirven para tatuarte con seguridad.
           </p>
         </Bloque>
 
@@ -57,7 +64,8 @@ export default function Privacidad() {
         <Bloque titulo="Cuánto tiempo los guardamos">
           <p>
             Mientras gestionamos tu solicitud o tu cita y, después, el tiempo que obliguen las leyes (por ejemplo,
-            las fiscales). Si tu solicitud no termina en cita y nos lo pides, la borramos.
+            las fiscales y sanitarias: el consentimiento informado se conserva aunque se borre la cita). Si tu
+            solicitud no termina en cita y nos lo pides, la borramos.
           </p>
         </Bloque>
 

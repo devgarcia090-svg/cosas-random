@@ -13,6 +13,23 @@ export type Reserva = Ocupacion & {
   /** Precio menos lo entregado (lo calcula la base de datos); null si no tiene precio. */
   falta_cents?: number | null;
   fotos?: string[];
+  /** Fotos del tatuaje terminado. */
+  fotos_final?: string[];
+  cliente_id?: string | null;
+};
+
+/** Ficha de cliente (cada tatuador tiene los suyos; se crea sola al guardar una cita). */
+export type Cliente = { id: string; tatuador_id: string; nombre: string; contacto: string; notas: string; created_at: string };
+
+/** Consentimiento informado de una cita: se prepara en el panel y lo firma el cliente con un enlace. */
+export type Consentimiento = {
+  id: string;
+  tatuador_id: string;
+  reserva_id: string | null;
+  cliente_id: string | null;
+  token: string;
+  created_at: string;
+  firmado_at: string | null;
 };
 
 export type FormaPago = 'efectivo' | 'tarjeta' | 'bizum' | 'transferencia';

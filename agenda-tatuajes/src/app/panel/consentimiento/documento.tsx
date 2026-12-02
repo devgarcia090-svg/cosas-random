@@ -1,0 +1,139 @@
+'use client';
+
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { DECLARACIONES, PERMISO_FOTOS, SALUD, type DatosConsentimiento } from '@/lib/consentimiento';
+import { ESTUDIO } from '@/lib/estudio';
+import { diaLargo } from '@/lib/fechas';
+import { supabase } from '@/lib/supabase';
+
+type Firmado = {
+  id: string;
+  firmado_at: string;
+  datos: DatosConsentimiento;
+  firma: string;
+  tatuadores: { nombre: string } | null;
+  reservas: { fecha: string } | null;
+};
+
+const fecha = (f: string) => f.split('-').reverse().join('/');
+
+/** Copia del consentimiento firmado, en papel blanco, lista para imprimir o guardar en PDF. */
+export function Documento() {
+  const id = useSearchParams().get('id') ?? '';
+  const [doc, setDoc] = useState<Firmado | null | 'no'>(null);
+
+  useEffect(() => {
+    if (!id) return;
+    supabase().from('consentimientos').select('id, firmado_at, datos, firma, tatuadores(nombre), reservas(fecha)').eq('id', id).not('firmado_at', 'is', null).maybeSingle()
+      .then(({ data }) => setDoc((data as Firmado | null) ?? 'no'));
+  }, [id]);
+
+  const vista = id ? doc : 'no';
+  if (vista === null) return <p className="gutter py-10 text-tenue">Cargando…</p>;
+  if (vista === 'no') {
+    return (
+      <main className="gutter mx-auto flex max-w-lg flex-col gap-3 py-10">
+        <h1 className="font-display text-2xl">No se encuentra</h1>
+        <p className="text-tenue">Este consentimiento no existe, no está firmado o no es tuyo. Entra en el <Link href="/panel/" className="underline">panel</Link> con tu cuenta.</p>
+      </main>
+    );
+  }
+  const d = vista.datos;
+  const firmadoEl = new Date(vista.firmado_at);
+
+  return (
+    <main className="flex flex-col items-center gap-4 py-6 print:py-0">
+      <div className="no-imprimir gutter flex w-full max-w-[210mm] items-center justify-between gap-3">
+        <Link href="/panel/" className="text-sm text-tenue hover:text-texto">← Volver al panel</Link>
+        <button type="button" onClick={() => window.print()} className="atardecer rounded-xl px-4 py-2.5 text-sm font-semibold text-noche">Imprimir o guardar PDF</button>
+      </div>
+
+      <article className="w-full max-w-[210mm] bg-white p-6 text-[13px] leading-relaxed text-neutral-900 sm:p-12 print:p-0">
+        <header className="flex items-start justify-between gap-4 border-b border-neutral-300 pb-4">
+          <div>
+            <h1 className="font-display text-xl">Consentimiento informado para tatuaje</h1>
+            <p className="text-neutral-600">{ESTUDIO.nombre} · {ESTUDIO.direccion} · {ESTUDIO.telefono}</p>
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-negro.png" alt="" width={48} height={48} />
+        </header>
+
+        <Apartado titulo="Cliente">
+          <Dato k="Nombre y apellidos" v={d.nombre} />
+          <Dato k="DNI / NIE" v={d.dni} />
+          <Dato k="Fecha de nacimiento" v={fecha(d.nacimiento)} />
+          <Dato k="Teléfono" v={d.telefono} />
+        </Apartado>
+
+        {d.tutor ? (
+          <Apartado titulo="Madre, padre o tutor (cliente menor de edad)">
+            <Dato k="Nombre y apellidos" v={d.tutor.nombre} />
+            <Dato k="DNI / NIE" v={d.tutor.dni} />
+            <Dato k="Relación" v={d.tutor.relacion} />
+          </Apartado>
+        ) : null}
+
+        <Apartado titulo="Tatuaje">
+          <Dato k="Tatuador" v={vista.tatuadores?.nombre ?? ''} />
+          <Dato k="Cita" v={vista.reservas ? `${diaLargo(vista.reservas.fecha)} de ${vista.reservas.fecha.slice(0, 4)}` : '—'} />
+          <Dato k="Zona" v={d.zona} />
+          {d.descripcion ? <Dato k="Descripción" v={d.descripcion} /> : null}
+        </Apartado>
+
+        <Apartado titulo="Salud">
+          <ul className="col-span-2 grid gap-x-6 sm:grid-cols-2">
+            {SALUD.map((s) => (
+              <li key={s.id} className="flex gap-2">
+                <b className="w-6 shrink-0">{d.salud.includes(s.id) ? 'Sí' : 'No'}</b>
+                {s.texto}
+              </li>
+            ))}
+          </ul>
+          {d.salud_detalle ? <p className="col-span-2 mt-2"><b>Observaciones:</b> {d.salud_detalle}</p> : null}
+        </Apartado>
+
+        <Apartado titulo="Declara que">
+          <ul className="col-span-2 flex flex-col gap-1">
+            {DECLARACIONES.map((t) => <li key={t}>☑ {t}</li>)}
+            <li>{d.fotos ? '☑' : '☐'} {PERMISO_FOTOS}</li>
+          </ul>
+        </Apartado>
+
+        <section className="mt-6 flex items-end justify-between gap-6 border-t border-neutral-300 pt-4">
+          <div>
+            <p className="text-neutral-600">Firma {d.tutor ? `de ${d.tutor.nombre} (${d.tutor.relacion.toLowerCase()})` : `de ${d.nombre}`}</p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={vista.firma} alt="Firma" className="h-24 w-auto" />
+          </div>
+          <p className="text-right text-neutral-600">
+            Firmado electrónicamente el<br />
+            {firmadoEl.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })} a las {firmadoEl.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
+          </p>
+        </section>
+        <p className="mt-4 text-[11px] text-neutral-500">
+          Documento conservado por {ESTUDIO.nombre} conforme a la normativa higiénico-sanitaria de tatuaje de la Región de Murcia. Referencia {vista.id}.
+        </p>
+      </article>
+    </main>
+  );
+}
+
+function Apartado({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-5 break-inside-avoid">
+      <h2 className="mb-2 text-[11px] font-bold tracking-[0.2em] text-neutral-500 uppercase">{titulo}</h2>
+      <div className="grid grid-cols-2 gap-x-6 gap-y-1">{children}</div>
+    </section>
+  );
+}
+
+function Dato({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[11px] text-neutral-500">{k}</p>
+      <p className="font-semibold break-words">{v || '—'}</p>
+    </div>
+  );
+}
