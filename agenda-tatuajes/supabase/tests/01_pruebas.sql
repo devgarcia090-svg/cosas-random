@@ -260,3 +260,26 @@ select set_config('request.jwt.claim.sub', :u_josan, false);
 insert into consentimientos (tatuador_id, reserva_id, reutiliza)
 select :josan, (select id from reservas where tatuador_id = :josan limit 1), :'firmado_sergio';
 reset role;
+
+-- ================================================================== recepción ==
+\set u_recep '''00000000-0000-4000-8000-0000000000e7'''
+insert into auth.users (id, email) values (:u_recep, 'recepcion@test');
+insert into recepcion (user_id) values (:u_recep);
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_recep, false);
+select 'T44 recepción ve reservas de los dos: ' || count(distinct tatuador_id) || '   (esperado 2)' from reservas;
+with i as (insert into reservas (tatuador_id, fecha, inicio, fin, cliente, contacto, precio_cents) values (:josan, current_date + 30, '10:00', '12:00', 'Mostrador', '699888777', 9000) returning id)
+select 'T45 recepción da cita a Josan: ' || count(*) || '   (esperado 1)' from i;
+with i as (insert into pagos (reserva_id, tatuador_id, importe_cents, forma) select id, tatuador_id, 3000, 'bizum' from reservas where cliente = 'Mostrador' returning 1)
+select 'T46 recepción cobra la señal: ' || count(*) || '   (esperado 1)' from i;
+select 'T46b falta tras la señal: ' || falta_cents || '   (esperado 6000)' from reservas where cliente = 'Mostrador';
+-- Un pago con el tatuador cambiado: rechazado.
+insert into pagos (reserva_id, tatuador_id, importe_cents, forma) select id, :sergio, 100, 'efectivo' from reservas where cliente = 'Mostrador';
+with i as (insert into consentimientos (tatuador_id, reserva_id) select tatuador_id, id from reservas where cliente = 'Mostrador' returning 1)
+select 'T47 recepción prepara el consentimiento: ' || count(*) || '   (esperado 1)' from i;
+select 'T48 recepción lee consentimientos firmados: ' || (count(*) > 0) || '   (esperado true)' from consentimientos where firmado_at is not null;
+with u as (update horarios set abierto = false where tatuador_id = :josan and dia = 6 returning 1) select 'T49 recepción cierra el sábado de Josan: ' || count(*) || '   (esperado 1)' from u;
+-- No es tatuador ni admin: no publica en la galería ni configura Telegram.
+select 'T50 recepción no es tatuador: ' || coalesce(mi_tatuador()::text, 'nadie') || '   (esperado nadie)';
+insert into galeria (tatuador_id, reserva_id, origen, ruta) select tatuador_id, id, 'x', tatuador_id || '/z.jpg' from reservas where cliente = 'Mostrador';
+reset role;

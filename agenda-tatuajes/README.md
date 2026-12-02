@@ -56,6 +56,12 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
   firmar el consentimiento; lo comprueba la base de datos.
 - **Resumen diario por Telegram** a las 8:00 (Madrid): las citas de hoy, lo que
   falta cobrar, los consentimientos sin firmar y quién de mañana no ha firmado.
+- **Mostrador** (cuenta de recepción): elige la agenda de cada tatuador y
+  gestiona por él citas, solicitudes, clientes, consentimientos (también verlos e
+  imprimirlos), cobros de cada cita, horario y días cerrados. No ve la pestaña de
+  Facturación ni publica en la galería ni toca los avisos de Telegram. Para dar
+  de alta una cuenta de mostrador: crea el usuario en Supabase y
+  `insert into public.recepcion (user_id) values ('<id del usuario>');`.
 - Calendario con las dos agendas para coordinarse. **Cada tatuador sólo ve lo
   suyo**: de su compañero ve las horas ocupadas, sin clientes, notas ni dinero
   (lo impide la base de datos, no sólo la pantalla).
@@ -92,6 +98,7 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
    - `supabase/migrations/0010_cuidados_y_galeria.sql`
    - `supabase/migrations/0011_resumen_diario.sql` (usa `pg_cron`)
    - `supabase/migrations/0012_consentimiento_reutilizable.sql`
+   - `supabase/migrations/0013_recepcion.sql`
    - `supabase/seed.sql` (da de alta a Sergio y Josan)
 3. En **Authentication → Sign In / Providers**, desactiva **Allow new users to
    sign up**. Las cuentas las creas tú: así nadie más puede registrarse.

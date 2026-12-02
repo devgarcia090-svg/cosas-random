@@ -16,6 +16,8 @@ import { AccionesPago, HistorialPagos } from './pagos';
 type Props = {
   yo: Tatuador;
   soloLectura: boolean;
+  /** Publicar fotos en la galería: solo el propio tatuador (el mostrador no). */
+  publicar?: boolean;
   abierto: string | null;
   onAbrir: (id: string | null) => void;
   version: number;
@@ -24,7 +26,7 @@ type Props = {
 
 const diaYMes = (f: string) => deIso(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
 
-export function Clientes({ yo, soloLectura, abierto, onAbrir, version, onCambio }: Props) {
+export function Clientes({ yo, soloLectura, publicar = true, abierto, onAbrir, version, onCambio }: Props) {
   const [clientes, setClientes] = useState<Cliente[] | null>(null);
   const [reservas, setReservas] = useState<Reserva[]>([]);
   const [busca, setBusca] = useState('');
@@ -41,7 +43,7 @@ export function Clientes({ yo, soloLectura, abierto, onAbrir, version, onCambio 
   const citasDe = (id: string) => reservas.filter((r) => r.cliente_id === id);
   const cliente = clientes.find((c) => c.id === abierto);
   if (cliente) {
-    return <Ficha c={cliente} citas={citasDe(cliente.id)} yo={yo} soloLectura={soloLectura} onVolver={() => onAbrir(null)} onCambio={onCambio} />;
+    return <Ficha c={cliente} citas={citasDe(cliente.id)} yo={yo} soloLectura={soloLectura} publicar={publicar} onVolver={() => onAbrir(null)} onCambio={onCambio} />;
   }
 
   const q = busca.trim().toLowerCase();
@@ -99,8 +101,8 @@ export function Clientes({ yo, soloLectura, abierto, onAbrir, version, onCambio 
   );
 }
 
-function Ficha({ c, citas, yo, soloLectura, onVolver, onCambio }: {
-  c: Cliente; citas: Reserva[]; yo: Tatuador; soloLectura: boolean; onVolver: () => void; onCambio: () => void;
+function Ficha({ c, citas, yo, soloLectura, publicar, onVolver, onCambio }: {
+  c: Cliente; citas: Reserva[]; yo: Tatuador; soloLectura: boolean; publicar: boolean; onVolver: () => void; onCambio: () => void;
 }) {
   const [firmados, setFirmados] = useState<Consentimiento[]>([]);
   const [guardando, setGuardando] = useState(false);
@@ -194,7 +196,7 @@ function Ficha({ c, citas, yo, soloLectura, onVolver, onCambio }: {
                   <FotosReferencia rutas={r.fotos} />
                 </div>
               ) : null}
-              <FotosTrabajo r={r} soloLectura={soloLectura} onCambio={onCambio} />
+              <FotosTrabajo r={r} soloLectura={soloLectura} publicar={publicar} onCambio={onCambio} />
               {soloLectura ? null : <AccionesPago r={r} onHecho={onCambio} />}
               <HistorialPagos key={`${r.id}-${r.entregado_cents}`} r={r} tatuador={yo} soloLectura={soloLectura} onCambio={onCambio} />
               <ConsentimientoCita r={r} tatuador={yo} soloLectura={soloLectura} />
@@ -227,7 +229,7 @@ function Dato({ titulo, valor, tono = '' }: { titulo: string; valor: string; ton
 }
 
 /** Fotos del tatuaje terminado (hasta 6 por cita), privadas como las de referencia. */
-function FotosTrabajo({ r, soloLectura, onCambio }: { r: Reserva; soloLectura: boolean; onCambio: () => void }) {
+function FotosTrabajo({ r, soloLectura, publicar, onCambio }: { r: Reserva; soloLectura: boolean; publicar: boolean; onCambio: () => void }) {
   const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState('');
   const fotos = r.fotos_final ?? [];
@@ -251,7 +253,7 @@ function FotosTrabajo({ r, soloLectura, onCambio }: { r: Reserva; soloLectura: b
     <div className="flex flex-col gap-1.5">
       <span className="text-xs text-tenue">Trabajo terminado</span>
       <FotosReferencia rutas={fotos} nombre="Foto del tatuaje" />
-      <PublicarFotos r={r} soloLectura={soloLectura} />
+      {publicar ? <PublicarFotos r={r} soloLectura={soloLectura} /> : null}
       {!soloLectura && fotos.length < 6 ? (
         <label className="cursor-pointer self-start rounded-xl border border-dashed border-tenue px-3 py-2 text-xs text-tenue hover:border-texto">
           {subiendo ? 'Subiendo…' : '+ Añadir foto del tatuaje'}

@@ -33,6 +33,7 @@ export function Panel() {
 
   if (sesion.debeCambiarClave) return <CambiarClave email={sesion.sesion.user.email ?? ''} />;
   if (sesion.admin && !sesion.tatuadorId) return <Administracion tatuadores={tatuadores} />;
+  if (sesion.recepcion && !sesion.tatuadorId) return <Mostrador tatuadores={tatuadores} />;
 
   const yo = tatuadores.find((t) => t.id === sesion.tatuadorId);
   if (!sesion.tatuadorId) {
@@ -78,6 +79,30 @@ function Administracion({ tatuadores }: { tatuadores: Tatuador[] }) {
   return <Escritorio key={actual.id} yo={actual} lectura={selector} />;
 }
 
+/** Cuenta de mostrador: gestiona la agenda de cada tatuador (citas, clientes, consentimientos y cobros), sin su facturación. */
+function Mostrador({ tatuadores }: { tatuadores: Tatuador[] }) {
+  const [slug, setSlug] = useState<string | null>(null);
+  const actual = tatuadores.find((t) => t.slug === slug) ?? tatuadores[0];
+  if (!actual) return <p className="gutter py-10 text-tenue">Cargando…</p>;
+  const selector = (
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Agenda de">
+      {tatuadores.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          aria-pressed={t.id === actual.id}
+          onClick={() => setSlug(t.slug)}
+          className="flex items-center gap-2 rounded-full border border-borde px-4 py-2 text-sm font-semibold aria-pressed:border-texto aria-pressed:bg-elevada"
+        >
+          <span className="size-2.5 rounded-sm" style={{ background: colorDe(t.slug) }} />
+          {t.nombre}
+        </button>
+      ))}
+    </div>
+  );
+  return <Escritorio key={actual.id} yo={actual} mostrador={selector} />;
+}
+
 function Salir() {
   return (
     <button type="button" onClick={() => supabase().auth.signOut()} className="rounded-full border border-borde shrink-0 px-3 py-1.5 font-semibold hover:border-tenue">
@@ -86,8 +111,9 @@ function Salir() {
   );
 }
 
-function Escritorio({ yo, lectura }: { yo: Tatuador; lectura?: React.ReactNode }) {
+function Escritorio({ yo, lectura, mostrador }: { yo: Tatuador; lectura?: React.ReactNode; mostrador?: React.ReactNode }) {
   const soloLectura = Boolean(lectura);
+  const esMostrador = Boolean(mostrador);
   const ahora = new Date();
   const [vista, setVista] = useState<'agenda' | 'clientes' | 'facturacion' | 'horario'>('agenda');
   const [ficha, setFicha] = useState<string | null>(null);
@@ -157,15 +183,21 @@ function Escritorio({ yo, lectura }: { yo: Tatuador; lectura?: React.ReactNode }
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h1 className="flex items-center gap-3 font-display text-3xl">
             <span className="size-3.5 rounded" style={{ background: colorDe(yo.slug) }} />
-            {soloLectura ? `Panel de ${yo.nombre}` : `Hola, ${yo.nombre}`}
+            {soloLectura || esMostrador ? `Agenda de ${yo.nombre}` : `Hola, ${yo.nombre}`}
           </h1>
           <span className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-tenue">
             <Link href={`/${yo.slug}/`} className="hover:text-texto">
-              {soloLectura ? 'Ver su agenda pública →' : 'Ver mi agenda pública →'}
+              {soloLectura || esMostrador ? 'Ver su agenda pública →' : 'Ver mi agenda pública →'}
             </Link>
             <Link href="/panel/qr/" className="hover:text-texto">Cartel QR →</Link>
           </span>
         </div>
+        {esMostrador ? (
+          <div className="flex flex-col gap-2 rounded-2xl border border-borde bg-superficie p-4">
+            <p className="text-sm"><b>Mostrador.</b> <span className="text-tenue">Gestionas citas, clientes, consentimientos y cobros de cada tatuador. Su facturación es solo suya.</span></p>
+            {mostrador}
+          </div>
+        ) : null}
         {soloLectura ? (
           <div className="flex flex-col gap-3 rounded-2xl border border-borde bg-superficie p-4">
             <p className="text-sm"><b>Administración · solo lectura.</b> <span className="text-tenue">Ves todo lo de cada tatuador, pero solo él puede cambiarlo.</span></p>
@@ -175,7 +207,7 @@ function Escritorio({ yo, lectura }: { yo: Tatuador; lectura?: React.ReactNode }
         ) : null}
 
         <div className="flex w-full gap-0.5 overflow-x-auto rounded-full border border-borde p-1 sm:w-auto sm:gap-1 sm:self-start" role="tablist" aria-label="Secciones del panel">
-          {([['agenda', 'Agenda'], ['clientes', 'Clientes'], ['facturacion', 'Facturación'], ['horario', 'Ajustes']] as const).map(([id, nombre]) => (
+          {([['agenda', 'Agenda'], ['clientes', 'Clientes'], ['facturacion', 'Facturación'], ['horario', 'Ajustes']] as const).filter(([id]) => !(esMostrador && id === 'facturacion')).map(([id, nombre]) => (
             <button
               key={id}
               type="button"
@@ -193,10 +225,10 @@ function Escritorio({ yo, lectura }: { yo: Tatuador; lectura?: React.ReactNode }
         </div>
 
         {vista === 'clientes' ? (
-          <Clientes yo={yo} soloLectura={soloLectura} abierto={ficha} onAbrir={setFicha} version={version} onCambio={recargar} />
+          <Clientes yo={yo} soloLectura={soloLectura} publicar={!esMostrador} abierto={ficha} onAbrir={setFicha} version={version} onCambio={recargar} />
         ) : vista === 'horario' ? (
           <div className="flex flex-col gap-8">
-            {soloLectura ? null : <AvisosTelegram />}
+            {soloLectura || esMostrador ? null : <AvisosTelegram />}
             <EditorHorario yo={yo} horarios={horarios} cierres={cierres} soloLectura={soloLectura} onCambio={recargarHorario} />
           </div>
         ) : vista === 'facturacion' ? (
@@ -206,7 +238,7 @@ function Escritorio({ yo, lectura }: { yo: Tatuador; lectura?: React.ReactNode }
           />
         ) : (
           <>
-            {soloLectura ? null : <AvisosTelegram compacto />}
+            {soloLectura || esMostrador ? null : <AvisosTelegram compacto />}
             <Solicitudes solicitudes={solicitudes} onCambio={recargar} soloLectura={soloLectura} />
             {soloLectura ? null : <Seguimiento yo={yo} version={version} onCambio={recargar} />}
 
