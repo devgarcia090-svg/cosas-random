@@ -14,6 +14,8 @@ export function Trabajos({ slug, prioridad = false }: { slug: string; prioridad?
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={t.img}
+            srcSet={`${t.img.replace('.webp', '-600.webp')} 600w, ${t.img} 900w`}
+            sizes="(min-width: 640px) 33vw, 78vw"
             alt={t.alt}
             loading={prioridad ? 'eager' : 'lazy'}
             className="aspect-[4/5] w-full object-cover"
