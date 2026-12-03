@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+/* Tailwind 4 ya no pone la mano del cursor en los botones: en el ordenador
+   parecían texto. Todo lo que se pulsa la lleva, y responde al pasar el ratón. */
+@layer base {
+  button:not(:disabled), [role="button"], select, summary,
+  input[type="checkbox"], input[type="radio"], input[type="file"],
+  label:has(> input[type="checkbox"], > input[type="radio"], > input[type="file"]) { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}
+@media (hover: hover) {
+  a.atardecer:hover, button.atardecer:not(:disabled):hover { filter: brightness(1.1) saturate(1.05); }
+}
+
 /* Origin Tattoo Studio: noche y el atardecer del logo (lavanda → rosa → naranja).
    Un solo tema oscuro, a propósito: es la identidad del estudio. */
 @theme {

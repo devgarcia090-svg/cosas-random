@@ -214,7 +214,7 @@ function Escritorio({ yo, lectura, mostrador }: { yo: Tatuador; lectura?: React.
               role="tab"
               aria-selected={vista === id}
               onClick={() => setVista(id)}
-              className="flex-1 shrink-0 rounded-full px-2.5 py-1.5 text-sm font-semibold whitespace-nowrap text-tenue aria-selected:bg-elevada aria-selected:text-texto sm:flex-none sm:px-4"
+              className="flex-1 shrink-0 rounded-full px-2.5 py-1.5 text-sm font-semibold whitespace-nowrap text-tenue hover:text-texto aria-selected:bg-elevada aria-selected:text-texto sm:flex-none sm:px-4"
             >
               {nombre}
               {id === 'agenda' && solicitudes.length ? (
