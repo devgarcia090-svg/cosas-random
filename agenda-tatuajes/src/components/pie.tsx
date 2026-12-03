@@ -7,8 +7,9 @@ export function Pie() {
       <a href={ESTUDIO.mapa} target="_blank" rel="noreferrer" className="hover:text-texto">{ESTUDIO.direccion}</a>
       <a href={`tel:${ESTUDIO.telefono.replace(/\s/g, '')}`} className="tabular-nums hover:text-texto">{ESTUDIO.telefono}</a>
       <a href={`https://instagram.com/${ESTUDIO.instagram}`} target="_blank" rel="noreferrer" className="hover:text-texto">@{ESTUDIO.instagram}</a>
-      <Link href="/privacidad/" className="ml-auto text-xs opacity-60 hover:text-texto hover:opacity-100">Privacidad</Link>
-      <Link href="/panel/" className="text-xs opacity-60 hover:text-texto hover:opacity-100">Acceso estudio</Link>
+      <Link href="/privacidad/" className="ml-auto text-xs opacity-80 hover:text-texto hover:opacity-100">Privacidad</Link>
+      <Link href="/aviso-legal/" className="text-xs opacity-80 hover:text-texto hover:opacity-100">Aviso legal</Link>
+      <Link href="/panel/" className="text-xs opacity-80 hover:text-texto hover:opacity-100">Acceso estudio</Link>
     </footer>
   );
 }

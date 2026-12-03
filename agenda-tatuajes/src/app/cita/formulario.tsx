@@ -58,6 +58,9 @@ export function FormularioCita() {
       });
     if (error) {
       setEstado('editando');
+      if (error.code === '54000') {
+        return setError('Ya nos ha llegado una solicitud tuya hace un momento. Tu tatuador te escribirá; si quieres añadir algo, escríbenos por WhatsApp.');
+      }
       setError(
         error.code === '23514' || error.code === '42501'
           ? 'Revisa los datos: nombre de al menos 2 letras, un teléfono o Instagram, tu idea en unas palabras, un día de hoy en adelante en el que abra tu tatuador y acepta la política de privacidad.'

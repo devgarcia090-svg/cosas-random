@@ -79,6 +79,26 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
 - Datos del estudio (nombre, dirección, teléfono, tatuadores) en
   `src/lib/estudio.ts`; colores en `src/app/globals.css`.
 
+## Seguridad y cumplimiento
+
+- **Permisos en la base de datos** (RLS, permisos por columna y de funciones):
+  se prueban en `supabase/tests/01_pruebas.sql`. Ojo: Supabase da permiso de
+  ejecución a `anon` en cada función nueva de `public`; `0014_seguridad.sql` lo
+  retira de las existentes y de las futuras. Si añades una función que deba ser
+  pública, concédela a mano.
+- **Límite contra spam**: una solicitud por contacto cada 10 minutos y 30 por
+  tatuador a la hora.
+- **Enlaces de consentimiento**: caducan a los 30 días sin firmar.
+- **Cabeceras HTTP** (`public/_headers`): CSP, no se puede incrustar la web,
+  sin referrer en el panel y el consentimiento. Si cambias de proyecto de
+  Supabase, cambia su dirección en la CSP.
+- **Legal**: política de privacidad (`/privacidad/`) y aviso legal
+  (`/aviso-legal/`). Rellena `titular` y `nif` en `src/lib/estudio.ts` antes de
+  dar la web por terminada. El consentimiento pide consentimiento explícito para
+  los datos de salud (versión 2).
+- **SEO**: `robots.txt`, `sitemap.xml`, vista previa al compartir (`public/og.jpg`)
+  y ficha de negocio local (schema.org) en la portada.
+
 ## Puesta en marcha
 
 ### 1. Supabase
@@ -99,6 +119,7 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
    - `supabase/migrations/0011_resumen_diario.sql` (usa `pg_cron`)
    - `supabase/migrations/0012_consentimiento_reutilizable.sql`
    - `supabase/migrations/0013_recepcion.sql`
+   - `supabase/migrations/0014_seguridad.sql` (permisos de funciones, columnas y límites; ver «Seguridad»)
    - `supabase/seed.sql` (da de alta a Sergio y Josan)
 3. En **Authentication → Sign In / Providers**, desactiva **Allow new users to
    sign up**. Las cuentas las creas tú: así nadie más puede registrarse.

@@ -34,11 +34,12 @@ export function PublicarFotos({ r, soloLectura }: { r: Reserva; soloLectura: boo
       const { data: firmada } = await sb.storage.from('referencias').createSignedUrl(origen, 60);
       const blob = await (await fetch(firmada!.signedUrl)).blob();
       const ruta = `${r.tatuador_id}/${crypto.randomUUID()}.jpg`;
-      const subida = await sb.storage.from('galeria').upload(ruta, blob, { contentType: 'image/jpeg' });
-      if (subida.error) throw subida.error;
       const titulo = (r.nota.split('\n')[0] ?? '').slice(0, 60);
+      // Primero la fila (ahí la base de datos comprueba el permiso de fotos) y luego el archivo público.
       const { error } = await sb.from('galeria').insert({ tatuador_id: r.tatuador_id, reserva_id: r.id, origen, ruta, titulo });
-      if (error) { await sb.storage.from('galeria').remove([ruta]); throw error; }
+      if (error) throw error;
+      const subida = await sb.storage.from('galeria').upload(ruta, blob, { contentType: 'image/jpeg' });
+      if (subida.error) { await sb.from('galeria').delete().eq('ruta', ruta); throw subida.error; }
     } catch {
       setError('No se pudo publicar. Inténtalo de nuevo.');
     }

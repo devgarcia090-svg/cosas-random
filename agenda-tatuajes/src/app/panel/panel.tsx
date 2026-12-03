@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Calendario } from '@/components/calendario';
 import { Cabecera } from '@/components/cabecera';
 import { estadoDia, rangoVisible, useHorarios, useTatuadores } from '@/lib/datos';
@@ -318,6 +318,13 @@ function Escritorio({ yo, lectura, mostrador }: { yo: Tatuador; lectura?: React.
 
 /** Hoja que sube desde abajo en el móvil (ventana centrada en escritorio) con lo de un día. */
 function HojaDia({ titulo, onCerrar, children }: { titulo: string; onCerrar: () => void; children: React.ReactNode }) {
+  const caja = useRef<HTMLDivElement>(null);
+  // Al abrirse, el foco entra en la hoja (teclado y lector de pantalla); al cerrarse, vuelve a donde estaba.
+  useEffect(() => {
+    const previo = document.activeElement as HTMLElement | null;
+    caja.current?.focus();
+    return () => previo?.focus();
+  }, []);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') onCerrar(); };
     window.addEventListener('keydown', tecla);
@@ -328,7 +335,7 @@ function HojaDia({ titulo, onCerrar, children }: { titulo: string; onCerrar: () 
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={titulo}>
       <button type="button" aria-label="Cerrar" onClick={onCerrar} className="absolute inset-0 bg-noche/75 backdrop-blur-sm" />
-      <div className="hoja relative flex max-h-[88dvh] w-full flex-col gap-5 overflow-y-auto rounded-t-3xl border border-borde bg-superficie px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:max-w-lg sm:rounded-3xl sm:pt-5">
+      <div ref={caja} tabIndex={-1} className="hoja relative flex max-h-[88dvh] outline-none w-full flex-col gap-5 overflow-y-auto rounded-t-3xl border border-borde bg-superficie px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:max-w-lg sm:rounded-3xl sm:pt-5">
         <span className="mx-auto h-1.5 w-10 shrink-0 rounded-full bg-borde sm:hidden" aria-hidden />
         <div className="flex items-start justify-between gap-3">
           <h2 className="font-display text-xl">{titulo}</h2>

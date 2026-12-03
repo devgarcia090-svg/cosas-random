@@ -57,7 +57,9 @@ export default function Privacidad() {
             Solo el tatuador que elijas y la administración del estudio. Para que la agenda funcione usamos
             proveedores que guardan o transmiten los datos por nosotros: Supabase (base de datos y fotos, con
             servidores en la Unión Europea), Cloudflare (la web) y Telegram (el aviso al tatuador de que tiene una
-            solicitud nueva).
+            solicitud nueva). Cloudflare y Telegram pueden tratar datos fuera de la Unión Europea, con las garantías
+            que exige el RGPD (cláusulas contractuales tipo de la Comisión Europea). Los avisos de Telegram nunca
+            llevan datos de salud.
           </p>
         </Bloque>
 
@@ -66,6 +68,14 @@ export default function Privacidad() {
             Mientras gestionamos tu solicitud o tu cita y, después, el tiempo que obliguen las leyes (por ejemplo,
             las fiscales y sanitarias: el consentimiento informado se conserva aunque se borre la cita). Si tu
             solicitud no termina en cita y nos lo pides, la borramos.
+          </p>
+        </Bloque>
+
+        <Bloque titulo="Cookies y almacenamiento">
+          <p>
+            Esta web no usa cookies de publicidad ni de analítica, ni carga contenido de terceros. Solo el panel del
+            estudio guarda en el navegador la sesión del tatuador para no pedirle la contraseña cada vez: es
+            almacenamiento técnico, necesario para que funcione, y no necesita tu consentimiento.
           </p>
         </Bloque>
 

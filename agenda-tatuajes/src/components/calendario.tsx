@@ -93,15 +93,15 @@ export function Calendario({ anio, mes, onMes, tatuadores, ocupado, dia, onDia, 
                 'flex min-h-[4.5rem] flex-col gap-1 rounded-lg border p-1 text-left transition-colors sm:min-h-24 sm:p-1.5',
                 arrastre.estado?.sobre === c.fecha ? 'border-texto bg-elevada ring-2 ring-rosa' : sel ? 'border-rosa bg-elevada' : 'border-borde bg-superficie hover:border-tenue',
                 puedeMover ? 'select-none [-webkit-touch-callout:none]' : '',
-                !c.delMes ? 'opacity-35' : c.fecha < hoyStr ? 'opacity-55' : '',
               ].join(' ')}
             >
               <span className="flex items-center justify-between text-xs font-semibold tabular-nums sm:text-sm">
-                <span className={c.fecha === hoyStr ? 'atardecer rounded px-1 text-noche' : ''}>{c.dia}</span>
-                {todoCerrado ? <span className="hidden text-[0.6rem] tracking-wider text-tenue uppercase sm:inline">Cerrado</span>
+                {/* Días pasados o de otro mes: el número en gris (se sigue leyendo) y las franjas atenuadas. */}
+                <span className={c.fecha === hoyStr ? 'atardecer rounded px-1 text-noche' : !c.delMes || c.fecha < hoyStr ? 'text-tenue' : ''}>{c.dia}</span>
+                {!c.delMes ? null : todoCerrado ? <span className="hidden text-[0.6rem] tracking-wider text-tenue uppercase sm:inline">Cerrado</span>
                   : lleno ? <span className="hidden text-[0.6rem] tracking-wider text-tenue uppercase sm:inline">Completo</span> : null}
               </span>
-              <span className="flex flex-1 gap-0.5 sm:gap-1" aria-hidden>
+              <span className={'flex flex-1 gap-0.5 sm:gap-1' + (!c.delMes ? ' opacity-35' : c.fecha < hoyStr ? ' opacity-55' : '')} aria-hidden>
                 {tatuadores.map((t) => (
                   <span key={t.id} className={'relative flex-1 overflow-hidden rounded-sm ' + (cerradoT(t) ? 'carril-cerrado' : 'bg-libre')}>
                     {delDia(t).map((o, i) => {

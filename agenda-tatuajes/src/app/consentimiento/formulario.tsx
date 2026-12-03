@@ -4,12 +4,13 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Firma } from '@/components/firma';
-import { DECLARACIONES, edad, PERMISO_FOTOS, SALUD, VERSION_CONSENTIMIENTO, type DatosConsentimiento } from '@/lib/consentimiento';
+import { CONSIENTO_SALUD, DECLARACIONES, edad, PERMISO_FOTOS, SALUD, VERSION_CONSENTIMIENTO, type DatosConsentimiento } from '@/lib/consentimiento';
 import { ESTUDIO } from '@/lib/estudio';
 import { diaLargo, hoy } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 
-type Previo = { nombre?: string; dni?: string; nacimiento?: string; telefono?: string; tutor?: { nombre: string; dni: string; relacion: string } | null };
+/** Datos de la última vez. El DNI no viaja entero (solo sus 4 últimos caracteres, como pista): se vuelve a escribir. */
+type Previo = { nombre?: string; dni_final?: string; nacimiento?: string; telefono?: string; tutor?: { nombre: string; relacion: string } | null };
 type Info = { tatuador: string; fecha: string | null; cliente: string; firmado: boolean; previo?: Previo | null };
 
 export function FormularioConsentimiento() {
@@ -92,7 +93,7 @@ export function FormularioConsentimiento() {
         </p>
         {previo ? (
           <p className="rounded-xl border border-borde bg-superficie px-4 py-3 text-sm">
-            Hemos rellenado tus datos de la última vez: revísalos. Las preguntas de salud contéstalas de nuevo, porque pueden haber cambiado.
+            Hemos rellenado tus datos de la última vez: revísalos y escribe de nuevo el DNI. Las preguntas de salud contéstalas otra vez, porque pueden haber cambiado.
           </p>
         ) : null}
       </div>
@@ -103,7 +104,7 @@ export function FormularioConsentimiento() {
         </Campo>
         <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
           <Campo etiqueta="DNI o NIE">
-            <input id="dni" name="dni" required minLength={8} maxLength={12} autoCapitalize="characters" defaultValue={previo?.dni} className="campo uppercase" />
+            <input id="dni" name="dni" required minLength={8} maxLength={12} autoCapitalize="characters" placeholder={previo?.dni_final ? `Termina en ${previo.dni_final}` : undefined} className="campo uppercase" />
           </Campo>
           <Campo etiqueta="Fecha de nacimiento">
             <input id="nacimiento" name="nacimiento" type="date" required max={hoy()} defaultValue={previo?.nacimiento} className="campo" />
@@ -126,7 +127,7 @@ export function FormularioConsentimiento() {
           </Campo>
           <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
             <Campo etiqueta="DNI o NIE">
-              <input id="tutor_dni" name="tutor_dni" required minLength={8} maxLength={12} autoCapitalize="characters" defaultValue={previo?.tutor?.dni} className="campo uppercase" />
+              <input id="tutor_dni" name="tutor_dni" required minLength={8} maxLength={12} autoCapitalize="characters" className="campo uppercase" />
             </Campo>
             <Campo etiqueta="Es tu…">
               <select id="tutor_relacion" name="tutor_relacion" defaultValue={previo?.tutor?.relacion} className="campo">
@@ -171,6 +172,10 @@ export function FormularioConsentimiento() {
               {d}
             </label>
           ))}
+          <label className="flex items-start gap-3 text-sm">
+            <input id="consiento-salud" type="checkbox" required className="mt-0.5 size-5 shrink-0 accent-[var(--color-rosa)]" />
+            {CONSIENTO_SALUD}
+          </label>
           <label className="flex items-start gap-3 border-t border-borde pt-3 text-sm">
             <input id="fotos" name="fotos" type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--color-rosa)]" />
             <span>{PERMISO_FOTOS} <span className="text-tenue">(Opcional.)</span></span>

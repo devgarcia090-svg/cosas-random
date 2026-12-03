@@ -30,3 +30,7 @@ do $$ begin
   create publication supabase_realtime;
 exception when duplicate_object then null;
 end $$;
+
+-- Como Supabase: anon y authenticated reciben EXECUTE en cada función nueva de
+-- public (lo que obliga a retirarlo a mano; lo hace 0014_seguridad.sql).
+alter default privileges in schema public grant execute on functions to anon, authenticated;

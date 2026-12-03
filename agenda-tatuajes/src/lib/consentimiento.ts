@@ -3,7 +3,7 @@
 // Basado en lo habitual para el Decreto 17/2003 de la Región de Murcia
 // (tatuaje y piercing): revisarlo con el estudio antes de usarlo.
 
-export const VERSION_CONSENTIMIENTO = 1;
+export const VERSION_CONSENTIMIENTO = 2;
 
 /** Preguntas de salud: se marcan las que correspondan. */
 export const SALUD = [
@@ -27,7 +27,12 @@ export const DECLARACIONES = [
   'Doy mi consentimiento para que me hagan el tatuaje descrito.',
 ] as const;
 
-export const PERMISO_FOTOS = 'Autorizo al estudio a publicar fotos del tatuaje terminado en sus redes (sin que se me vea la cara).';
+/** Consentimiento explícito para tratar los datos de salud (art. 9.2.a RGPD). Desde la versión 2. */
+export const CONSIENTO_SALUD = 'Consiento que el estudio trate mis datos de salud de este formulario para tatuarme con seguridad y los conserve el tiempo que exige la normativa sanitaria.';
+
+export const PERMISO_FOTOS = 'Autorizo al estudio a publicar fotos del tatuaje terminado en su web y sus redes (sin que se me vea la cara).';
+/** Texto que firmaron los consentimientos de la versión 1 (se muestra tal cual en su copia). */
+export const PERMISO_FOTOS_V1 = 'Autorizo al estudio a publicar fotos del tatuaje terminado en sus redes (sin que se me vea la cara).';
 
 export type DatosConsentimiento = {
   version: number;

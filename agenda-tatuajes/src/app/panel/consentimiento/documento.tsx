@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { DECLARACIONES, PERMISO_FOTOS, SALUD, type DatosConsentimiento } from '@/lib/consentimiento';
+import { CONSIENTO_SALUD, DECLARACIONES, PERMISO_FOTOS, PERMISO_FOTOS_V1, SALUD, type DatosConsentimiento } from '@/lib/consentimiento';
 import { ESTUDIO } from '@/lib/estudio';
 import { diaLargo } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
@@ -97,7 +97,8 @@ export function Documento() {
         <Apartado titulo="Declara que">
           <ul className="col-span-2 flex flex-col gap-1 print:gap-0.5">
             {DECLARACIONES.map((t) => <li key={t}>☑ {t}</li>)}
-            <li>{d.fotos ? '☑' : '☐'} {PERMISO_FOTOS}</li>
+            {d.version >= 2 ? <li>☑ {CONSIENTO_SALUD}</li> : null}
+            <li>{d.fotos ? '☑' : '☐'} {d.version >= 2 ? PERMISO_FOTOS : PERMISO_FOTOS_V1}</li>
           </ul>
         </Apartado>
 

@@ -7,11 +7,27 @@ import { CambiarCita } from '@/components/cambiar-cita';
 import { hasSupabaseEnv } from '@/lib/env';
 import { ESTUDIO } from '@/lib/estudio';
 
+const SITIO = process.env.NEXT_PUBLIC_SITE_URL || 'https://origin-tattoo.pages.dev';
+
+/** Ficha de negocio local para Google (datos fijos del estudio, sin nada que venga del usuario). */
+const NEGOCIO = {
+  '@context': 'https://schema.org',
+  '@type': 'TattooParlor',
+  name: ESTUDIO.nombre,
+  url: `${SITIO}/`,
+  image: `${SITIO}/og.jpg`,
+  logo: `${SITIO}/logo-negro.png`,
+  telephone: ESTUDIO.telefono.replace(/\s/g, ''),
+  address: { '@type': 'PostalAddress', streetAddress: ESTUDIO.direccion.split(' · ')[0], addressLocality: 'Cartagena', addressRegion: 'Murcia', addressCountry: 'ES' },
+  sameAs: [`https://instagram.com/${ESTUDIO.instagram}`],
+};
+
 export default function Inicio() {
   if (!hasSupabaseEnv()) return <FaltaConfigurar />;
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(NEGOCIO).replace(/</g, '\\u003c') }} />
       <Cabecera />
       <main className="gutter mx-auto flex w-full max-w-6xl flex-col gap-10 pt-4 pb-12">
         <section className="flex flex-col gap-5">

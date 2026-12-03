@@ -93,8 +93,7 @@ insert into pagos (reserva_id, tatuador_id, importe_cents, forma)
 select id, tatuador_id, 10000, 'bizum' from reservas where cliente = 'Marta';
 select 'T12b pago completado: ' || entregado_cents || ', falta ' || falta_cents || '   (esperado 15000, falta 0)' from reservas where cliente = 'Marta';
 -- Escribir lo entregado a mano no vale: manda la suma de pagos.
-with u as (update reservas set entregado_cents = 1 where cliente = 'Marta' returning entregado_cents)
-select 'T12c entregado a mano: ' || entregado_cents || '   (esperado 15000)' from u;
+select 'T12c se puede escribir lo entregado a mano: ' || has_column_privilege('authenticated', 'public.reservas', 'entregado_cents', 'UPDATE') || '   (esperado false)';
 -- Importe negativo o forma inventada: rechazados.
 insert into pagos (reserva_id, tatuador_id, importe_cents) select id, tatuador_id, -1 from reservas where cliente = 'Marta';
 insert into pagos (reserva_id, tatuador_id, importe_cents, forma) select id, tatuador_id, 100, 'cheque' from reservas where cliente = 'Marta';
@@ -139,8 +138,8 @@ select 'T21 público ve el cierre: ' || count(*) || '   (esperado 1)' from (sele
 select motivo from cierres;
 select 'T22 abierto en vacaciones: ' || dia_abierto(:sergio, current_date + 11) || ' · Josan ese día: ' || dia_abierto(:josan, current_date + 11) || '   (esperado false · true)';
 -- Pedir cita en un día cerrado: rechazada. En uno abierto: entra.
-insert into solicitudes (tatuador_id, nombre, contacto, idea, fecha_preferida, acepta_privacidad) values (:sergio, 'Vacas', '611223344', 'idea idea', current_date + 11, true);
-insert into solicitudes (tatuador_id, nombre, contacto, idea, fecha_preferida, acepta_privacidad) values (:josan, 'Josan', '611223344', 'idea idea', current_date + 11, true);
+insert into solicitudes (tatuador_id, nombre, contacto, idea, fecha_preferida, acepta_privacidad) values (:sergio, 'Vacas', '622000001', 'idea idea', current_date + 11, true);
+insert into solicitudes (tatuador_id, nombre, contacto, idea, fecha_preferida, acepta_privacidad) values (:josan, 'Josan', '622000002', 'idea idea', current_date + 11, true);
 reset role;
 select 'T23 solicitudes en vacaciones: Sergio ' || count(*) filter (where nombre = 'Vacas') || ', Josan ' || count(*) filter (where nombre = 'Josan') || '   (esperado 0, 1)' from solicitudes;
 
@@ -283,3 +282,29 @@ with u as (update horarios set abierto = false where tatuador_id = :josan and di
 select 'T50 recepción no es tatuador: ' || coalesce(mi_tatuador()::text, 'nadie') || '   (esperado nadie)';
 insert into galeria (tatuador_id, reserva_id, origen, ruta) select tatuador_id, id, 'x', tatuador_id || '/z.jpg' from reservas where cliente = 'Mostrador';
 reset role;
+
+-- ================================================================= seguridad ==
+select 'T51 anon ejecuta enviar_telegram: ' || has_function_privilege('anon', 'public.enviar_telegram(bigint,text)', 'execute')
+  || ' · resumen_diario: ' || has_function_privilege('anon', 'public.resumen_diario(boolean)', 'execute')
+  || ' · configurar_telegram: ' || has_function_privilege('anon', 'public.configurar_telegram(text,text)', 'execute')
+  || '   (esperado false · false · false)';
+select 'T52 anon puede ver la ocupación y firmar: ' || has_function_privilege('anon', 'public.ocupacion(date,date)', 'execute')
+  || ' · ' || has_function_privilege('anon', 'public.consentimiento_firmar(text,jsonb,text)', 'execute') || '   (esperado true · true)';
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_sergio, false);
+-- Escribir cliente_id a mano o cambiar la cita de tatuador: sin permiso.
+update reservas set cliente_id = null where cliente = 'Marta G.';
+update reservas set tatuador_id = :josan where cliente = 'Marta G.';
+reset role;
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+-- Spam: la misma persona dos veces seguidas.
+insert into solicitudes (tatuador_id, nombre, contacto, idea, acepta_privacidad) values (:josan, 'Spam', '633000000', 'idea idea', true);
+insert into solicitudes (tatuador_id, nombre, contacto, idea, acepta_privacidad) values (:josan, 'Spam', '633000000', 'idea idea', true);
+-- Fotos con rutas raras: rechazadas.
+insert into solicitudes (tatuador_id, nombre, contacto, idea, acepta_privacidad, fotos) values (:josan, 'Ruta', '633000001', 'idea idea', true, array['00000000-0000-4000-8000-00000000000b/../x.jpg']);
+-- Firmar con datos con forma rara: rechazado.
+select consentimiento_firmar(:'tk3', '{"nombre": {"a": 1}, "dni": "1"}', 'data:image/png;base64,AAAA');
+select 'T53 datos rellenos sin DNI completo: ' || coalesce(consentimiento_ver(:'tk3') -> 'previo' ->> 'dni', 'oculto') || ' · termina en ' || (consentimiento_ver(:'tk3') -> 'previo' ->> 'dni_final') || '   (esperado oculto · termina en 1234)';
+reset role;
+select 'T54 solicitudes de spam: ' || count(*) || '   (esperado 1)' from solicitudes where nombre = 'Spam';

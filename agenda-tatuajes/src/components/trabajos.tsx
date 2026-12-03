@@ -7,7 +7,7 @@ export function Trabajos({ slug, prioridad = false }: { slug: string; prioridad?
   const a = ARTISTAS[slug];
   if (!a) return null;
   return (
-    <ul className="trabajos -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0">
+    <ul tabIndex={0} aria-label={`Trabajos de ${TATUADORES.find((t) => t.slug === slug)?.nombre ?? ''}`} className="trabajos -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0">
       <TrabajosPublicados slug={slug} nombre={TATUADORES.find((t) => t.slug === slug)?.nombre ?? ''} />
       {a.trabajos.map((t) => (
         <li key={t.img} className="trabajo relative w-[78%] shrink-0 snap-center overflow-hidden rounded-2xl border border-borde bg-superficie sm:w-auto">

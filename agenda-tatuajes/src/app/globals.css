@@ -7,6 +7,8 @@
   input[type="checkbox"], input[type="radio"], input[type="file"],
   label:has(> input[type="checkbox"], > input[type="radio"], > input[type="file"]) { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
+  /* Opciones con el control oculto (tatuador, forma de pago, añadir foto): el foco del teclado se ve en su caja. */
+  label:has(> input.sr-only:focus-visible) { outline: 2px solid var(--color-rosa); outline-offset: 2px; }
 }
 @media (hover: hover) {
   a.atardecer:hover, button.atardecer:not(:disabled):hover { filter: brightness(1.1) saturate(1.05); }
