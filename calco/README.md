@@ -1,6 +1,44 @@
 # Calco
 
-Versión multiestudio de la agenda de Origin Tattoo Studio (copia de `agenda-tatuajes/`, a la que se irá añadiendo multi-tenencia).
+Agenda de citas para estudios de tatuaje, para muchos estudios a la vez: cada uno
+tiene su web en `<subdominio>.calco.app` con sus tatuadores, su panel y sus datos,
+y la base de datos impide que un estudio vea o toque nada de otro. Sale de la
+agenda de Origin Tattoo Studio (`agenda-tatuajes/`), que se describe abajo.
+
+**Hecho (plan 1, núcleo multiestudio):** tabla `estudios` y `miembros` con roles
+(responsable, tatuador, recepción), reglas por estudio en todas las tablas
+(0016–0019), la web y el panel leen el estudio del subdominio, ajustes y módulos
+del estudio para su responsable, y el Worker de subdominios.
+
+**Falta:**
+
+- **Plan 2. Panel de Calco, cuota y soporte:** `calco.app/admin` para dar de alta
+  estudios y cuentas, activarlos o darlos de baja, la cuota (19 € el primer
+  tatuador + 10 € cada uno más), el permiso de soporte de 48 h, la exportación y
+  el borrado de un estudio.
+- **Plan 3. Marca y textos legales:** logo y colores del estudio, consentimiento
+  por comunidad autónoma, piezas con su marca (cartel QR, tarjeta regalo, avisos)
+  y pie «Hecho con Calco».
+- **Plan 4. Web de venta y puesta en marcha:** web de `calco.app` y la
+  infraestructura real (Supabase, Pages, Worker, dominio, correo, VAPID, Telegram
+  y estudio de demostración). Necesita cuentas y compras.
+
+### Probarlo en local
+
+Todo sin servicios reales, desde `calco/`:
+
+- **Web**: en `localhost` no hay subdominio; el estudio sale de `?estudio=demo` (o
+  de `NEXT_PUBLIC_ESTUDIO_LOCAL`).
+- **Base de datos**: `bash supabase/tests/correr.sh` aplica las migraciones en un
+  Postgres 16 local y pasa `supabase/tests/01_pruebas.sql` (permisos) y
+  `02_multiestudio.sql` (aislamiento entre estudios). Sale con 1 si hay algún FALLO.
+- **Recorrido e2e**: con la web construida contra el mock
+  (`NEXT_PUBLIC_SUPABASE_URL=http://localhost:4321 NEXT_PUBLIC_SUPABASE_ANON_KEY=dummy NEXT_PUBLIC_VAPID_KEY=BAbc npm run build`),
+  `node pruebas/mock.js out &` (Supabase de mentira con los estudios «demo» y
+  «otro», que sirve también `out/` en el 4321) y `node pruebas/e2e.js`.
+- **Worker**: `npm run test:worker` (reglas) y `wrangler dev` con el mock (ver
+  «Worker de subdominios»).
+- `npx tsc --noEmit` y `npx eslint src`.
 
 ## Agenda de Origin Tattoo Studio (origen)
 
