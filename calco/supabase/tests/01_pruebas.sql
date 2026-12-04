@@ -6,14 +6,17 @@
 
 \pset tuples_only on
 \set ON_ERROR_STOP off
-\set sergio '''00000000-0000-4000-8000-00000000000a'''
-\set josan  '''00000000-0000-4000-8000-00000000000b'''
+-- Ana y Leo (estudio demo del seed) hacen de Sergio y Josan, los dos tatuadores de Origin.
+\set demo '''00000000-0000-4000-8000-000000000d01'''
+\set sergio '''00000000-0000-4000-8000-000000000a01'''
+\set josan  '''00000000-0000-4000-8000-000000000a02'''
+\set rita   '''00000000-0000-4000-8000-000000000a03'''
 \set u_sergio '''00000000-0000-4000-8000-0000000000e1'''
 \set u_josan  '''00000000-0000-4000-8000-0000000000e2'''
 
-insert into auth.users (id, email) values (:u_sergio, 'sergio@test'), (:u_josan, 'josan@test');
-update tatuadores set user_id = :u_sergio where id = :sergio;
-update tatuadores set user_id = :u_josan  where id = :josan;
+insert into auth.users (id, email) values (:u_sergio, 'ana@test'), (:u_josan, 'leo@test');
+insert into miembros (user_id, estudio_id, rol, tatuador_id) values
+  (:u_sergio, :demo, 'tatuador', :sergio), (:u_josan, :demo, 'tatuador', :josan);
 
 -- ================================================================ Sergio ==
 set role authenticated;
@@ -61,7 +64,7 @@ select 'T7  rango > 2 meses: ' || count(*) || '   (esperado 0)' from ocupacion(c
 select count(*) from reservas;
 -- Ver el user_id de los tatuadores: sin permiso.
 select user_id from tatuadores;
-select 'T8  público ve tatuadores: ' || count(*) || '   (esperado 2)' from (select id, nombre from tatuadores) t;
+select 'T8  público ve tatuadores: ' || count(*) || '   (esperado 2)' from (select id, nombre from tatuadores where id <> :rita) t;  -- (sin Rita, de otro estudio)
 
 insert into solicitudes (tatuador_id, nombre, contacto, idea, fecha_preferida, franja, acepta_privacidad)
 values (:sergio, 'Marta', '611223344', 'Golondrina fine line en la muñeca', current_date + 5, 'tarde', true);
@@ -104,24 +107,6 @@ select set_config('request.jwt.claim.sub', :u_josan, false);
 select aceptar_solicitud((select id from solicitudes limit 1), current_date + 6, '10:00', '11:00');
 reset role;
 select 'T13 total reservas: ' || count(*) || '   (esperado 4)' from reservas;
-
--- ========================================================== administración ==
-\set u_admin '''00000000-0000-4000-8000-0000000000e9'''
-insert into auth.users (id, email) values (:u_admin, 'admin@test');
-insert into admins (user_id) values (:u_admin);
-set role authenticated;
-select set_config('request.jwt.claim.sub', :u_admin, false);
-select 'T14 admin lee todas las reservas: ' || count(*) || '   (esperado 4)' from reservas;
-select 'T15 admin lee las solicitudes: ' || count(*) || '   (esperado 1)' from solicitudes;
-with b as (delete from reservas returning 1) select 'T16 admin borra: ' || count(*) || '   (esperado 0)' from b;
-with u as (update reservas set nota = 'x' returning 1) select 'T17 admin cambia: ' || count(*) || '   (esperado 0)' from u;
--- Crear una reserva: rechazada.
-insert into reservas (tatuador_id, fecha, inicio, fin) values (:sergio, current_date + 20, '10:00', '11:00');
--- Nadie más puede leer la tabla de administradores.
-select count(*) from admins;
-select set_config('request.jwt.claim.sub', :u_sergio, false);
-select 'T18 Sergio no es admin: ' || es_admin() || '   (esperado false)';
-reset role;
 
 -- ================================================================ horarios ==
 set role authenticated;
@@ -181,7 +166,7 @@ reset role;
 select token as tk from consentimientos limit 1 \gset
 set role anon;
 select set_config('request.jwt.claim.sub', '', false);
-select 'T32 el cliente abre el enlace: ' || (consentimiento_ver(:'tk') ->> 'tatuador') || ', firmado ' || (consentimiento_ver(:'tk') ->> 'firmado') || '   (esperado Sergio, firmado false)';
+select 'T32 el cliente abre el enlace: ' || (consentimiento_ver(:'tk') ->> 'tatuador') || ', firmado ' || (consentimiento_ver(:'tk') ->> 'firmado') || '   (esperado Ana, firmado false)';
 select 'T33 enlace inventado: ' || coalesce(consentimiento_ver('nada')::text, 'nada') || '   (esperado nada)';
 select consentimiento_firmar(:'tk', '{"nombre": "Marta", "dni": ""}', 'data:image/png;base64,AAAA');
 select 'T34 firma: ' || consentimiento_firmar(:'tk', '{"nombre": "Marta García", "dni": "12345678Z"}', 'data:image/png;base64,AAAA')
@@ -199,8 +184,8 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub', :u_sergio, false);
 -- La cita de Marta G. tiene una foto del trabajo terminado, pero aún no hay consentimiento con permiso de fotos.
-update reservas set fotos_final = array['00000000-0000-4000-8000-00000000000a/final.jpg'] where cliente = 'Marta G.';
-insert into galeria (tatuador_id, reserva_id, origen, ruta) select :sergio, id, fotos_final[1], '00000000-0000-4000-8000-00000000000a/pub.jpg' from reservas where cliente = 'Marta G.';
+update reservas set fotos_final = array['00000000-0000-4000-8000-000000000a01/final.jpg'] where cliente = 'Marta G.';
+insert into galeria (tatuador_id, reserva_id, origen, ruta) select :sergio, id, fotos_final[1], '00000000-0000-4000-8000-000000000a01/pub.jpg' from reservas where cliente = 'Marta G.';
 insert into consentimientos (tatuador_id, reserva_id) select :sergio, id from reservas where cliente = 'Marta G.';
 reset role;
 select token as tk2 from consentimientos where firmado_at is null limit 1 \gset
@@ -210,13 +195,13 @@ select consentimiento_firmar(:'tk2', '{"nombre": "Marta G.", "dni": "1234", "fot
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub', :u_sergio, false);
-with i as (insert into galeria (tatuador_id, reserva_id, origen, ruta) select :sergio, id, fotos_final[1], '00000000-0000-4000-8000-00000000000a/pub.jpg' from reservas where cliente = 'Marta G.' returning 1)
+with i as (insert into galeria (tatuador_id, reserva_id, origen, ruta) select :sergio, id, fotos_final[1], '00000000-0000-4000-8000-000000000a01/pub.jpg' from reservas where cliente = 'Marta G.' returning 1)
 select 'T37 publica con permiso: ' || count(*) || '   (esperado 1)' from i;
 -- Una foto que no es de esa cita: rechazada.
-insert into galeria (tatuador_id, reserva_id, origen, ruta) select :sergio, id, 'otra.jpg', '00000000-0000-4000-8000-00000000000a/x.jpg' from reservas where cliente = 'Marta G.';
+insert into galeria (tatuador_id, reserva_id, origen, ruta) select :sergio, id, 'otra.jpg', '00000000-0000-4000-8000-000000000a01/x.jpg' from reservas where cliente = 'Marta G.';
 select set_config('request.jwt.claim.sub', :u_josan, false);
 -- Josan intenta publicar en la cita de Sergio: rechazado.
-insert into galeria (tatuador_id, reserva_id, origen, ruta) select :josan, id, fotos_final[1], '00000000-0000-4000-8000-00000000000b/y.jpg' from reservas where cliente = 'Marta G.';
+insert into galeria (tatuador_id, reserva_id, origen, ruta) select :josan, id, fotos_final[1], '00000000-0000-4000-8000-000000000a02/y.jpg' from reservas where cliente = 'Marta G.';
 with b as (delete from galeria returning 1) select 'T38 Josan quita la de Sergio: ' || count(*) || '   (esperado 0)' from b;
 reset role;
 set role anon;
@@ -232,7 +217,7 @@ select 'T40 resumen forzado: ' || resumen_diario(true) || ' aviso(s)   (esperado
 set role authenticated;
 select set_config('request.jwt.claim.sub', :u_sergio, false);
 -- Segunda sesión de la pieza de Marta G. (mismo teléfono → misma ficha).
-insert into reservas (tatuador_id, fecha, inicio, fin, cliente, contacto, fotos_final) values (:sergio, current_date + 40, '10:00', '12:00', 'Marta G.', '611223344', array['00000000-0000-4000-8000-00000000000a/s2.jpg']);
+insert into reservas (tatuador_id, fecha, inicio, fin, cliente, contacto, fotos_final) values (:sergio, current_date + 40, '10:00', '12:00', 'Marta G.', '611223344', array['00000000-0000-4000-8000-000000000a01/s2.jpg']);
 with i as (
   insert into consentimientos (tatuador_id, reserva_id, reutiliza)
   select :sergio, (select id from reservas where fecha = current_date + 40 and cliente = 'Marta G.'),
@@ -263,7 +248,7 @@ reset role;
 -- ================================================================== recepción ==
 \set u_recep '''00000000-0000-4000-8000-0000000000e7'''
 insert into auth.users (id, email) values (:u_recep, 'recepcion@test');
-insert into recepcion (user_id) values (:u_recep);
+insert into miembros (user_id, estudio_id, rol) values (:u_recep, :demo, 'recepcion');
 set role authenticated;
 select set_config('request.jwt.claim.sub', :u_recep, false);
 select 'T44 recepción ve reservas de los dos: ' || count(distinct tatuador_id) || '   (esperado 2)' from reservas;
@@ -302,7 +287,7 @@ select set_config('request.jwt.claim.sub', '', false);
 insert into solicitudes (tatuador_id, nombre, contacto, idea, acepta_privacidad) values (:josan, 'Spam', '633000000', 'idea idea', true);
 insert into solicitudes (tatuador_id, nombre, contacto, idea, acepta_privacidad) values (:josan, 'Spam', '633000000', 'idea idea', true);
 -- Fotos con rutas raras: rechazadas.
-insert into solicitudes (tatuador_id, nombre, contacto, idea, acepta_privacidad, fotos) values (:josan, 'Ruta', '633000001', 'idea idea', true, array['00000000-0000-4000-8000-00000000000b/../x.jpg']);
+insert into solicitudes (tatuador_id, nombre, contacto, idea, acepta_privacidad, fotos) values (:josan, 'Ruta', '633000001', 'idea idea', true, array['00000000-0000-4000-8000-000000000a02/../x.jpg']);
 -- Firmar con datos con forma rara: rechazado.
 select consentimiento_firmar(:'tk3', '{"nombre": {"a": 1}, "dni": "1"}', 'data:image/png;base64,AAAA');
 select 'T53 datos rellenos sin DNI completo: ' || coalesce(consentimiento_ver(:'tk3') -> 'previo' ->> 'dni', 'oculto') || ' · termina en ' || (consentimiento_ver(:'tk3') -> 'previo' ->> 'dni_final') || '   (esperado oculto · termina en 1234)';

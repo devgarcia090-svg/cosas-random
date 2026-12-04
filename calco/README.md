@@ -65,7 +65,7 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
   imprimirlos), cobros de cada cita, horario y días cerrados. No ve la pestaña de
   Facturación ni publica en la galería ni toca los avisos de Telegram. Para dar
   de alta una cuenta de mostrador: crea el usuario en Supabase y
-  `insert into public.recepcion (user_id) values ('<id del usuario>');`.
+  `insert into public.miembros (user_id, estudio_id, rol) values ('<id del usuario>', '<id del estudio>', 'recepcion');`.
 - **Señal por Bizum**: cada tatuador pone su número en Ajustes. Desde la cita,
   **Pedir señal por Bizum** prepara un enlace (`/senal/`) con el número, el
   importe y el concepto, que se manda por WhatsApp. El cliente pulsa **Ya he
@@ -191,13 +191,10 @@ logos y la tabla `estudio` de la base de datos. Paso a paso en
 5. Vincula cada cuenta con su agenda. En el SQL Editor:
 
    ```sql
-   update public.tatuadores
-   set user_id = (select id from auth.users where email = 'correo-de-sergio@...')
-   where slug = 'sergio';
-
-   update public.tatuadores
-   set user_id = (select id from auth.users where email = 'correo-de-josan@...')
-   where slug = 'josan';
+   insert into public.miembros (user_id, estudio_id, rol, tatuador_id)
+   select u.id, t.estudio_id, 'tatuador', t.id
+   from auth.users u, public.tatuadores t
+   where u.email = 'correo-de-sergio@...' and t.id = '<id del tatuador>';
    ```
 
    (Lo mismo está en `supabase/vincular_tatuador.sql` para usarlo con `psql`.)
