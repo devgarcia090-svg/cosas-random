@@ -223,8 +223,10 @@ Cada `<subdominio>.calco.app` pasa por un Worker (`worker/`) con la ruta
 `*.calco.app/*`: busca el estudio (`estudio_publico`, guardado 60 s), sirve la
 web de Pages, pone en el HTML el título, la descripción y la imagen del estudio
 o del tatuador (vistas previas de WhatsApp e Instagram), sirve
-`/<slug>/` con la página `/tatuador/` (un slug que no es del estudio da 404) y
-`/manifest.webmanifest` con el nombre del estudio. Un estudio que no existe o
+`/<slug>/` con la página `/tatuador/` (`/<slug>` sin barra redirige con 308 a
+`/<slug>/`; un slug que no es del estudio da 404) y `/manifest.webmanifest` con el
+nombre y el color del estudio (el mismo color va en `theme-color`, y el logo, si
+lo hay, en el icono de iPhone). A Pages no le pasa las cookies ni `Authorization`. Un estudio que no existe o
 está de baja da 404 «Este estudio no está disponible». `www.` y `calco.app`
 pasan sin tocar.
 

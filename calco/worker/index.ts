@@ -2,7 +2,7 @@
 // Cloudflare Pages (env.PAGES) y le pone el nombre, la descripción y la imagen del estudio para que
 // las vistas previas de WhatsApp o Instagram salgan bien. Despliegue: README («Worker de subdominios»).
 import { subdominioDe } from '../src/lib/subdominio.ts';
-import { manifiesto, metadatos, rutaReal, type EstudioPublico } from './reglas.ts';
+import { colorTema, manifiesto, metadatos, rutaReal, type EstudioPublico } from './reglas.ts';
 
 interface Env {
   /** Web estática en Pages, p. ej. https://calco.pages.dev */
@@ -28,8 +28,9 @@ async function buscarEstudio(sub: string, url: URL, env: Env, ctx: ExecutionCont
   });
   if (!r.ok) throw new Error(`estudio_publico: ${r.status}`);
   const texto = await r.text();
+  const e = JSON.parse(texto) as EstudioPublico | null; // si no es JSON, falla aquí y no se guarda
   ctx.waitUntil(caches.default.put(clave, new Response(texto, { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=60' } })));
-  return JSON.parse(texto);
+  return e;
 }
 
 const contenido = (v: string) => ({ element: (el: Element) => void el.setAttribute('content', v) });
@@ -59,7 +60,11 @@ export default {
     const tatuadores = new Set(e.tatuadores.map((t) => `/${t.slug}/index.html`));
     if (tatuadores.has(`${url.pathname}/index.html`)) return Response.redirect(new URL(`${url.pathname}/${url.search}`, url).href, 308);
     const real = rutaReal(url.pathname, (p) => !tatuadores.has(p));
-    const r = await fetch(new Request(new URL(real + url.search, env.PAGES), request));
+    const peticion = new Request(new URL(real + url.search, env.PAGES), request);
+    // Pages es estática: no necesita la sesión ni las credenciales del visitante.
+    peticion.headers.delete('cookie');
+    peticion.headers.delete('authorization');
+    const r = await fetch(peticion);
     if (!r.headers.get('content-type')?.includes('text/html')) return r;
 
     const m = metadatos(e, url.pathname);
@@ -68,9 +73,15 @@ export default {
       .on('meta[name="description"], meta[property="og:description"], meta[name="twitter:description"]', contenido(m.description))
       .on('meta[property="og:title"], meta[name="twitter:title"], meta[name="apple-mobile-web-app-title"]', contenido(m.title))
       .on('meta[property="og:image"], meta[name="twitter:image"]', contenido(m.image))
+      .on('meta[name="theme-color"]', contenido(colorTema(e)))
       .on('link[rel="icon"]', { element: (el) => void el.setAttribute('href', m.icon).removeAttribute('sizes').removeAttribute('type') });
     // El logo no mide 1200×630 como og.jpg.
-    if (e.logo) reescritor = reescritor.on('meta[property^="og:image:"], meta[name^="twitter:image:"]', { element: (el) => void el.remove() });
+    const logo = e.logo;
+    if (logo) {
+      reescritor = reescritor
+        .on('meta[property^="og:image:"], meta[name^="twitter:image:"]', { element: (el) => void el.remove() })
+        .on('link[rel="apple-touch-icon"]', { element: (el) => void el.setAttribute('href', logo).removeAttribute('sizes').removeAttribute('type') });
+    }
     // <link rel="manifest"> ya apunta a /manifest.webmanifest, que sale de arriba.
     return reescritor.transform(r);
   },

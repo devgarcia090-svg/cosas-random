@@ -1,7 +1,7 @@
 // npm run test:worker (node:test, sin dependencias).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { manifiesto, metadatos, rutaReal, type EstudioPublico } from './reglas.ts';
+import { colorTema, manifiesto, metadatos, rutaReal, type EstudioPublico } from './reglas.ts';
 import { subdominioDe } from '../src/lib/subdominio.ts';
 
 const demo: EstudioPublico = {
@@ -45,6 +45,11 @@ test('manifiesto: nombre corto y color del estudio', () => {
   assert.equal(m.name, demo.nombre);
   assert.equal(m.theme_color, '#ff0055');
   assert.ok(Array.isArray(m.icons) && m.icons.length > 0);
+});
+test('colorTema: el del estudio o el oscuro por defecto, igual que el manifiesto', () => {
+  assert.equal(colorTema(demo), '#0d0c11');
+  assert.equal(colorTema({ ...demo, color_principal: '#ff0055' }), '#ff0055');
+  assert.equal((manifiesto(demo) as Record<string, unknown>).theme_color, colorTema(demo));
 });
 test('manifiesto: sin nombre corto, el nombre', () =>
   assert.equal((manifiesto({ ...demo, nombre_corto: '' }) as Record<string, unknown>).short_name, 'Estudio Demo'));

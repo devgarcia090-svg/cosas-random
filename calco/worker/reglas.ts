@@ -23,6 +23,9 @@ function tatuadorDe(e: EstudioPublico, pathname: string) {
   return e.tatuadores.find((t) => pathname === `/${t.slug}/`);
 }
 
+/** Color de la barra del navegador y de la app instalada (meta theme-color y theme_color). */
+export const colorTema = (e: EstudioPublico) => e.color_principal || '#0d0c11';
+
 /** Título, descripción, imagen para compartir e icono de cada página del estudio. */
 export function metadatos(e: EstudioPublico, pathname: string) {
   const t = tatuadorDe(e, pathname);
@@ -50,7 +53,7 @@ export function manifiesto(e: EstudioPublico): object {
     display: 'standalone',
     orientation: 'any',
     background_color: '#0d0c11',
-    theme_color: e.color_principal || '#0d0c11',
+    theme_color: colorTema(e),
     icons: [
       ...(e.logo ? [{ src: e.logo, sizes: 'any', purpose: 'any' }] : []),
       { src: '/iconos/icono-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
