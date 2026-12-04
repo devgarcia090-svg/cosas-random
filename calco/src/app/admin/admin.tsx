@@ -8,6 +8,7 @@ import { CambiarClave } from '../panel/cambiar-clave';
 import { Login } from '../panel/login';
 import { Salir, SinComprobar } from '../panel/panel';
 import { useSesion } from '../panel/sesion';
+import { Estudios } from './estudios';
 
 /** Administración de Calco: solo en calco.app y solo para el superadmin. */
 export function Admin() {
@@ -46,9 +47,7 @@ function AdminCalco() {
     <>
       <Cabecera derecha={<Salir />} />
       <main className="gutter mx-auto flex w-full max-w-3xl flex-col gap-6 py-6">
-        <section aria-labelledby="t-estudios" className="flex flex-col gap-3">
-          <h2 id="t-estudios" className="font-display text-lg">Estudios</h2>
-        </section>
+        <Estudios />
         <BotTelegram />
       </main>
     </>
