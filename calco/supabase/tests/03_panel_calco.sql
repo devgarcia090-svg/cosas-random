@@ -1,0 +1,85 @@
+-- Pruebas de Calco: panel de Calco, cuota y soporte (plan 2).
+-- Requisito: base recién migrada, con seed.sql, y después de 02_multiestudio.sql
+-- (usa prueba(), cuenta(), intenta() y valor(), y las cuentas que crea).
+-- Cada caso escribe «OK  <nombre>» o «FALLO <nombre>: <obtenido> (esperado <esperado>)».
+--
+--   psql "$DATABASE_URL" -f supabase/tests/03_panel_calco.sql
+
+\pset tuples_only on
+\set ON_ERROR_STOP on
+\set demo '''00000000-0000-4000-8000-000000000d01'''
+\set otro '''00000000-0000-4000-8000-000000000d02'''
+\set ana  '''00000000-0000-4000-8000-000000000a01'''
+\set leo  '''00000000-0000-4000-8000-000000000a02'''
+\set rita '''00000000-0000-4000-8000-000000000a03'''
+\set u_ana '''00000000-0000-4000-8000-0000000000e1'''
+\set u_leo '''00000000-0000-4000-8000-0000000000e2'''
+
+-- ======================================== tatuador de baja (0021) ==
+-- Leo con una foto publicada, un cierre próximo y su horario (del trigger de 0005).
+select set_config('request.jwt.claim.sub', '', false) \g /dev/null
+insert into galeria (tatuador_id, origen, ruta)
+values (:leo, 'x', '00000000-0000-4000-8000-000000000d01/00000000-0000-4000-8000-000000000a02/m40.jpg');
+insert into cierres (tatuador_id, desde, hasta, motivo) values (:leo, current_date + 20, current_date + 21, 'M42');
+-- Un lunes sin cierres (Ana cierra los domingos desde 01).
+select current_date + 35 + (8 - extract(isodow from current_date + 35)::int) % 7 as lunes \gset
+
+-- Control: de alta, Leo sale en todo.
+set role anon;
+select prueba('M40 control: galeria_publica trae a Leo',
+  cuenta(format('select count(*) from galeria_publica(%L) where tatuador_id = %L', :demo, :leo)), '1');
+select prueba('M41 control: horarios_publicos trae a Leo',
+  cuenta(format('select count(*) from horarios_publicos(%L) where tatuador_id = %L', :demo, :leo)), '7');
+select prueba('M45 control: carpeta de Leo válida',
+  valor(format('select carpeta_valida(%L)', :demo || '/' || :leo || '/x.jpg')), 'true');
+reset role;
+
+update tatuadores set baja = current_date where id = :leo;
+set role anon;
+select prueba('M40 de baja: galeria_publica sin Leo',
+  cuenta(format('select count(*) from galeria_publica(%L) where tatuador_id = %L', :demo, :leo)), '0');
+select prueba('M41 de baja: horarios_publicos sin Leo',
+  cuenta(format('select count(*) from horarios_publicos(%L) where tatuador_id = %L', :demo, :leo)), '0');
+select prueba('M42 de baja: cierres_publicos sin Leo',
+  cuenta(format('select count(*) from cierres_publicos(%L) where tatuador_id = %L', :demo, :leo)), '0');
+select prueba('M43 de baja: dia_abierto de Leo un lunes', valor(format('select dia_abierto(%L, %L)', :leo, :'lunes')), 'false');
+select prueba('M43 control: dia_abierto de Ana un lunes', valor(format('select dia_abierto(%L, %L)', :ana, :'lunes')), 'true');
+select prueba('M44 de baja: anon pide cita a Leo sin fecha',
+  intenta(format($$insert into solicitudes (tatuador_id, nombre, contacto, idea, acepta_privacidad) values (%L, 'M44', '699000044', 'idea idea', true)$$, :leo)), 'error 42501');
+select prueba('M44 control: a Ana sí',
+  intenta(format($$insert into solicitudes (tatuador_id, nombre, contacto, idea, acepta_privacidad) values (%L, 'M44', '699000144', 'idea idea', true)$$, :ana)), '1');
+select prueba('M45 de baja: carpeta de Leo no válida',
+  valor(format('select carpeta_valida(%L)', :demo || '/' || :leo || '/x.jpg')), 'false');
+reset role;
+
+-- M47: con baja hoy, su cuenta deja de ser tatuador.
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_leo, false) \g /dev/null
+select prueba('M47 de baja: mi_tatuador() de Leo', mi_tatuador(), null::uuid);
+select set_config('request.jwt.claim.sub', :u_ana, false) \g /dev/null
+select prueba('M47 control: mi_tatuador() de Ana', mi_tatuador(), :ana::uuid);
+reset role;
+
+-- M46: baja dentro de 10 días: sigue en la web, pero no admite fechas desde la baja.
+update tatuadores set baja = current_date + 10 where id = :leo;
+select abierto::text as leo_abre_hoy3 from horarios where tatuador_id = :leo and dia = extract(isodow from current_date + 3) \gset
+set role anon;
+select prueba('M46 baja futura: dia_abierto(leo, hoy + 3) sigue el horario',
+  valor(format('select dia_abierto(%L, current_date + 3)', :leo)), :'leo_abre_hoy3');
+select prueba('M46 baja futura: dia_abierto(leo, hoy + 10)', valor(format('select dia_abierto(%L, current_date + 10)', :leo)), 'false');
+select prueba('M46 baja futura: solicitud a Leo para hoy + 12',
+  intenta(format($$insert into solicitudes (tatuador_id, nombre, contacto, idea, acepta_privacidad, fecha_preferida) values (%L, 'M46', '699000046', 'idea idea', true, current_date + 12)$$, :leo)), 'error 42501');
+select prueba('M46 baja futura: Leo sigue en galeria_publica',
+  cuenta(format('select count(*) from galeria_publica(%L) where tatuador_id = %L', :demo, :leo)), '1');
+reset role;
+select prueba('M46 baja futura: Leo sigue en estudio_publico',
+  valor($$select jsonb_array_length(estudio_publico('demo') -> 'tatuadores')$$), '2');
+
+-- M48: al quitar un miembro, sus avisos push se van con él.
+insert into suscripciones_push (endpoint, p256dh, auth, user_id, tatuador_id)
+values ('https://push.test/m48', 'k', 'a', :u_ana, :ana) on conflict do nothing;
+delete from miembros where user_id = :u_ana;
+select prueba('M48 sin miembro: 0 suscripciones de Ana', (select count(*) from suscripciones_push where user_id = :u_ana), 0::bigint);
+insert into miembros (user_id, estudio_id, rol, tatuador_id) values (:u_ana, :demo, 'tatuador', :ana);
+
+update tatuadores set baja = null where id = :leo;
