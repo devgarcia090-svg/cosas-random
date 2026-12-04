@@ -76,6 +76,22 @@ export async function cargarEstudio(subdominio: string): Promise<Estudio | null>
   };
 }
 
+/** Partes de la app que cada estudio enciende o apaga (Ajustes del responsable). */
+export const MODULOS = {
+  regalos: 'Tarjetas regalo',
+  bizum: 'Señal por Bizum',
+  galeria: 'Galería de trabajos en la web',
+  consentimientos: 'Consentimiento informado',
+  cuidados: 'Cuidados y seguimiento',
+  telegram: 'Avisos por Telegram',
+} as const;
+export type Modulo = keyof typeof MODULOS;
+
+/** Encendido salvo que el estudio lo haya apagado. */
+export function conModulo(e: Estudio, m: Modulo) {
+  return e.modulos[m] !== false;
+}
+
 /** «Ana y Leo», «Ana, Luis y Marta»… */
 export function nombresTatuadores(e: Estudio): string {
   return e.tatuadores.map((t) => t.nombre).join(', ').replace(/, ([^,]*)$/, ' y $1');

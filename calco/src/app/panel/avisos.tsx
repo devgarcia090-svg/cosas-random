@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useEstudio } from '@/components/estudio-contexto';
+import { conModulo } from '@/lib/estudio';
 import { supabase } from '@/lib/supabase';
 
 type Estado = { bot: string | null; conectado: boolean | null; enlace: string | null };
@@ -18,7 +19,11 @@ function useEstadoTelegram() {
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Tatuador: conectar su Telegram para recibir las solicitudes nuevas. */
-export function AvisosTelegram({ compacto = false }: { compacto?: boolean }) {
+export function AvisosTelegram(props: { compacto?: boolean }) {
+  return conModulo(useEstudio(), 'telegram') ? <Telegram {...props} /> : null;
+}
+
+function Telegram({ compacto = false }: { compacto?: boolean }) {
   const { estado, cargar } = useEstadoTelegram();
   const [buscando, setBuscando] = useState(false);
   const [error, setError] = useState('');
@@ -85,64 +90,5 @@ export function AvisosTelegram({ compacto = false }: { compacto?: boolean }) {
         </div>
       )}
     </section>
-  );
-}
-
-/** Administración: guardar la clave del bot del estudio (una vez). */
-export function ConfigurarTelegram() {
-  const estudio = useEstudio();
-  const { estado, cargar } = useEstadoTelegram();
-  const [abierto, setAbierto] = useState(false);
-  const [error, setError] = useState('');
-  const [enviando, setEnviando] = useState(false);
-
-  async function guardar(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const token = String(f.get('token')).trim();
-    const usuario = String(f.get('usuario')).trim();
-    if (!/^\d+:[\w-]{30,}$/.test(token)) return setError('La clave no tiene el formato de BotFather (números, dos puntos y letras).');
-    setEnviando(true);
-    setError('');
-    const { error } = await supabase().rpc('configurar_telegram', { p_token: token, p_usuario: usuario });
-    setEnviando(false);
-    if (error) return setError('No se pudo guardar. Revisa los datos y vuelve a intentarlo.');
-    setAbierto(false);
-    cargar();
-  }
-
-  if (!estado) return null;
-  return (
-    <div className="flex flex-col gap-2 border-t border-borde pt-3 text-sm">
-      <p>
-        <b>Avisos por Telegram:</b>{' '}
-        <span className="text-tenue">{estado.bot ? `activados con el bot @${estado.bot}. Cada tatuador lo conecta desde su panel, en «Ajustes».` : 'sin configurar.'}</span>{' '}
-        <button type="button" onClick={() => setAbierto((a) => !a)} className="font-semibold underline underline-offset-2">
-          {estado.bot ? 'Cambiar bot' : 'Configurar'}
-        </button>
-      </p>
-      {abierto ? (
-        <form onSubmit={guardar} className="flex flex-col gap-3 rounded-xl bg-noche p-3">
-          <ol className="list-decimal space-y-1 pl-5 text-tenue">
-            <li>En Telegram, abre <b className="text-texto">@BotFather</b> y escribe <code>/newbot</code>.</li>
-            <li>Ponle un nombre (p. ej. «{estudio.nombre_corto} Avisos») y un usuario que acabe en «bot» (p. ej. «{estudio.nombre_corto.replace(/\s/g, '')}AvisosBot»).</li>
-            <li>BotFather te da una clave larga. Cópiala y pégala aquí con el usuario del bot.</li>
-          </ol>
-          <label className="flex flex-col gap-1 font-semibold">
-            Usuario del bot
-            <input id="tg-usuario" name="usuario" required placeholder={`${estudio.nombre_corto.replace(/\s/g, '')}AvisosBot`} className="campo" />
-          </label>
-          <label className="flex flex-col gap-1 font-semibold">
-            Clave del bot
-            <input id="tg-token" name="token" type="password" required autoComplete="off" placeholder="123456789:AA…" className="campo" />
-          </label>
-          <p className="text-xs text-tenue">La clave se guarda en la base de datos y no se puede volver a ver desde la web.</p>
-          {error ? <p role="alert" className="text-aviso">{error}</p> : null}
-          <button type="submit" disabled={enviando} className="atardecer self-start rounded-xl px-5 py-2.5 font-semibold text-noche disabled:opacity-60">
-            {enviando ? 'Guardando…' : 'Guardar'}
-          </button>
-        </form>
-      ) : null}
-    </div>
   );
 }

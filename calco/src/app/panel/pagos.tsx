@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useEstudio } from '@/components/estudio-contexto';
-import type { Estudio } from '@/lib/estudio';
+import { conModulo, type Estudio } from '@/lib/estudio';
 import { aCents, euros, FORMAS, nombreForma } from '@/lib/dinero';
 import { diaLargo, hoy } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
@@ -21,7 +21,8 @@ const fechaCorta = (f: string) => f.split('-').reverse().join('/');
 
 /** Cómo ha pagado: efectivo, tarjeta, Bizum, transferencia y, al cobrar una cita, tarjeta regalo. */
 export function CampoForma({ prefijo, onForma }: { prefijo: string; onForma?: (forma: string) => void }) {
-  const formas = FORMAS.filter((f) => f.id !== 'regalo' || onForma);
+  const regalos = conModulo(useEstudio(), 'regalos');
+  const formas = FORMAS.filter((f) => f.id !== 'regalo' || (onForma && regalos));
   return (
     <fieldset className="flex flex-col gap-1.5" onChange={(e) => { if (e.target instanceof HTMLInputElement) onForma?.(e.target.value); }}>
       <legend className="mb-1.5 text-sm font-semibold">¿Cómo ha pagado?</legend>

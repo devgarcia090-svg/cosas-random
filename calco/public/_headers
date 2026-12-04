@@ -1,7 +1,8 @@
 # Cabeceras de seguridad para Cloudflare Pages.
-# Si cambia el proyecto de Supabase, actualiza su dirección en Content-Security-Policy.
+# {SUPABASE} y {SUPABASE_WS} los cambia scripts/cabeceras.mjs al hacer el build (npm run build) por la
+# dirección de NEXT_PUBLIC_SUPABASE_URL.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://zxnulyebmmbddyiynypt.supabase.co; font-src 'self'; connect-src 'self' https://zxnulyebmmbddyiynypt.supabase.co wss://zxnulyebmmbddyiynypt.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {SUPABASE}; font-src 'self'; connect-src 'self' {SUPABASE} {SUPABASE_WS}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

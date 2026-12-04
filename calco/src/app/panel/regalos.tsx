@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useEstudio } from '@/components/estudio-contexto';
-import type { Estudio } from '@/lib/estudio';
+import { conModulo, type Estudio } from '@/lib/estudio';
 import { aCents, euros } from '@/lib/dinero';
 import { diaLargo, hoy } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
@@ -26,6 +26,7 @@ export function textoRegalo(estudio: Estudio, t: TarjetaRegalo) {
 
 /** Tarjetas regalo del estudio: venderlas, buscarlas por código, imprimirlas y anularlas. Se canjean al cobrar una cita. */
 export function TarjetasRegalo({ soloLectura }: { soloLectura: boolean }) {
+  const estudio = useEstudio();
   const [tarjetas, setTarjetas] = useState<TarjetaRegalo[] | null>(null);
   const [abierto, setAbierto] = useState(false);
   const [vender, setVender] = useState(false);
@@ -44,6 +45,7 @@ export function TarjetasRegalo({ soloLectura }: { soloLectura: boolean }) {
   const activas = (tarjetas ?? []).filter(viva);
   const codigo = normalizarCodigo(buscar);
   const lista = (tarjetas ?? []).filter((t) => (buscar ? t.codigo.includes(codigo) || t.para.toLowerCase().includes(buscar.toLowerCase()) : todas || viva(t)));
+  if (!conModulo(estudio, 'regalos')) return null;
 
   return (
     <section aria-labelledby="t-regalos" className="flex flex-col gap-3 rounded-2xl border border-borde bg-superficie p-4 sm:p-5">

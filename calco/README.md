@@ -121,9 +121,10 @@ La clave pública va también en Cloudflare como `NEXT_PUBLIC_VAPID_KEY`.
 
 ## Otro estudio
 
-Todo lo propio del estudio está en `src/lib/estudio.ts`, los colores, los
-logos y la tabla `estudio` de la base de datos. Paso a paso en
-[`PLANTILLA.md`](PLANTILLA.md).
+Cada estudio es una fila de la tabla `estudios` con su subdominio
+(`<subdominio>.calco.app`) y sus tatuadores; la web lo carga de la base de
+datos. Su responsable cambia los datos, los textos legales y los módulos desde
+«Ajustes» en el panel.
 
 ## Cómo está montado
 
@@ -132,8 +133,8 @@ logos y la tabla `estudio` de la base de datos. Paso a paso en
 - **Supabase**: Postgres y Auth. Las reglas de quién ve qué viven en la base de
   datos (RLS), así que no dependen de la web: aunque alguien manipule el
   navegador, el público no puede leer reservas ni solicitudes.
-- Datos del estudio (nombre, dirección, teléfono, tatuadores) en
-  `src/lib/estudio.ts`; colores en `src/app/globals.css`.
+- Datos del estudio (nombre, dirección, teléfono, tatuadores) en la base de
+  datos (`estudios`, `estudio_publico`); colores en `src/app/globals.css`.
 - **Función de Supabase** `avisar` (Deno) solo para enviar los avisos en la app.
 
 ## Seguridad y cumplimiento
@@ -152,10 +153,10 @@ logos y la tabla `estudio` de la base de datos. Paso a paso en
 - **Enlaces de señal**: solo enseñan el Bizum del tatuador, el importe y el
   concepto, y el aviso «ya la he enviado» se manda una sola vez.
 - **Cabeceras HTTP** (`public/_headers`): CSP, no se puede incrustar la web,
-  sin referrer en el panel, el consentimiento y la señal. Si cambias de proyecto de
-  Supabase, cambia su dirección en la CSP.
+  sin referrer en el panel, el consentimiento y la señal. La dirección de Supabase
+  de la CSP la pone el build (`scripts/cabeceras.mjs`) con `NEXT_PUBLIC_SUPABASE_URL`.
 - **Legal**: política de privacidad (`/privacidad/`) y aviso legal
-  (`/aviso-legal/`). Rellena `titular` y `nif` en `src/lib/estudio.ts` antes de
+  (`/aviso-legal/`). La responsable rellena `titular` y `nif` en «Ajustes» antes de
   dar la web por terminada. El consentimiento pide consentimiento explícito para
   los datos de salud (versión 2).
 - **SEO**: `robots.txt`, `sitemap.xml`, vista previa al compartir (`public/og.jpg`)
@@ -210,7 +211,7 @@ logos y la tabla `estudio` de la base de datos. Paso a paso en
    - `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY`: en Supabase,
      *Project Settings → API*.
    - `NEXT_PUBLIC_SITE_URL`: la dirección final de la web (p. ej.
-     `https://origin-tattoo.pages.dev` o tu dominio). Es la que llevan los QR.
+     `https://demo.calco.app` o tu dominio). Es la que llevan los QR.
    - `NEXT_PUBLIC_VAPID_KEY`: la clave pública de los avisos en la app (ver «Avisos en la app»).
    - `NODE_VERSION`: `22`
 4. Despliega. Si después le pones un dominio propio, cambia

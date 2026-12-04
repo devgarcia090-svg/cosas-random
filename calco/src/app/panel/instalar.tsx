@@ -10,7 +10,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); peticion = e as PeticionInstalar; });
 }
 
-const OCULTO = 'origin-instalar-oculto';
+const OCULTO = 'calco-instalar-oculto';
 
 function entorno() {
   const nav = window.navigator as Navigator & { standalone?: boolean };

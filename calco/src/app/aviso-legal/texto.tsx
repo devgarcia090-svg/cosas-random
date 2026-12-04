@@ -18,8 +18,9 @@ export function AvisoLegal() {
             <li>Titular: {estudio.titular || estudio.nombre}</li>
             {estudio.nif ? <li>NIF: {estudio.nif}</li> : null}
             <li>Nombre comercial: {estudio.nombre}</li>
-            <li>Domicilio: {estudio.direccion}</li>
-            <li>Teléfono: <span className="tabular-nums">{estudio.telefono}</span> · Instagram: @{estudio.instagram}</li>
+            {estudio.direccion ? <li>Domicilio: {estudio.direccion}</li> : null}
+            {estudio.telefono ? <li>Teléfono: <span className="tabular-nums">{estudio.telefono}</span></li> : null}
+            {estudio.instagram ? <li>Instagram: @{estudio.instagram}</li> : null}
           </ul>
         </Bloque>
         <Bloque titulo="Para qué sirve">

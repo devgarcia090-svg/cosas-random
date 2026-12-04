@@ -2,11 +2,16 @@
 
 import { useEffect, useState } from 'react';
 import { useEstudio } from '@/components/estudio-contexto';
+import { conModulo } from '@/lib/estudio';
 import { supabase } from '@/lib/supabase';
 import type { FotoGaleria, Reserva } from '@/lib/types';
 
 /** Publicar en la web las fotos del trabajo terminado de una cita (solo con el permiso de fotos firmado). */
-export function PublicarFotos({ r, soloLectura }: { r: Reserva; soloLectura: boolean }) {
+export function PublicarFotos(props: { r: Reserva; soloLectura: boolean }) {
+  return conModulo(useEstudio(), 'galeria') ? <Publicar {...props} /> : null;
+}
+
+function Publicar({ r, soloLectura }: { r: Reserva; soloLectura: boolean }) {
   const fotos = r.fotos_final ?? [];
   const [permiso, setPermiso] = useState<boolean | null>(null);
   const [publicadas, setPublicadas] = useState<FotoGaleria[]>([]);

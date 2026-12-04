@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useEstudio } from '@/components/estudio-contexto';
-import { colorDe, type TatuadorPublico } from '@/lib/estudio';
+import { colorDe, conModulo, type TatuadorPublico } from '@/lib/estudio';
 import { publico } from '@/lib/supabase';
 
 type Publicada = { id: string; ruta: string; titulo: string; created_at: string };
@@ -11,7 +11,11 @@ type Publicada = { id: string; ruta: string; titulo: string; created_at: string 
 const url = (ruta: string) => `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/galeria/${ruta}`;
 
 /** Los últimos trabajos que el tatuador ha publicado desde su panel: cuadrícula en escritorio, carrusel deslizable en el móvil. */
-export function Trabajos({ tatuador, prioridad = false }: { tatuador: TatuadorPublico; prioridad?: boolean }) {
+export function Trabajos(props: { tatuador: TatuadorPublico; prioridad?: boolean }) {
+  return conModulo(useEstudio(), 'galeria') ? <Fotos {...props} /> : null;
+}
+
+function Fotos({ tatuador, prioridad = false }: { tatuador: TatuadorPublico; prioridad?: boolean }) {
   const estudio = useEstudio();
   const [fotos, setFotos] = useState<Publicada[]>([]);
   useEffect(() => {

@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { Firma } from '@/components/firma';
 import { CONSIENTO_SALUD, DECLARACIONES, edad, PERMISO_FOTOS, SALUD, VERSION_CONSENTIMIENTO, type DatosConsentimiento } from '@/lib/consentimiento';
 import { useEstudio } from '@/components/estudio-contexto';
+import { conModulo } from '@/lib/estudio';
 import { diaLargo, hoy } from '@/lib/fechas';
 import { publico } from '@/lib/supabase';
 
@@ -13,29 +14,31 @@ import { publico } from '@/lib/supabase';
 type Previo = { nombre?: string; dni_final?: string; nacimiento?: string; telefono?: string; tutor?: { nombre: string; relacion: string } | null };
 type Info = { tatuador: string; fecha: string | null; cliente: string; firmado: boolean; previo?: Previo | null };
 
-/** Respuesta de la base de datos cuando el estudio está dado de baja. */
-const noDisponible = (d: unknown) => typeof d === 'object' && d !== null && (d as { error?: string }).error === 'no_disponible';
+/** Respuesta de la base de datos cuando el estudio está dado de baja, o un enlace de otro estudio (no del de esta web). */
+const noDisponible = (d: unknown, subdominio: string) =>
+  typeof d === 'object' && d !== null && ((d as { error?: string }).error === 'no_disponible' || (d as { subdominio?: string }).subdominio !== subdominio);
 
 export function FormularioConsentimiento() {
   const estudio = useEstudio();
   const token = useSearchParams().get('t') ?? '';
   const [cargada, setInfo] = useState<Info | null | 'no' | 'no_disponible'>(null);
-  const info = token ? cargada : 'no';
+  const activo = conModulo(estudio, 'consentimientos');
+  const info = !activo ? 'no_disponible' : token ? cargada : 'no';
   const [menor, setMenor] = useState(false);
   const [firma, setFirma] = useState<string | null>(null);
   const [estado, setEstado] = useState<'editando' | 'enviando' | 'hecho'>('editando');
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || !activo) return;
     publico().rpc('consentimiento_ver', { p_token: token }).then(({ data }) => {
-      if (noDisponible(data)) return setInfo('no_disponible');
+      if (noDisponible(data, estudio.subdominio)) return setInfo('no_disponible');
       const i = (data as Info | null) ?? null;
       setInfo(i ?? 'no');
       // Si ya firmó antes con un tutor, la casilla de menor sale marcada (puede quitarla).
       if (i?.previo?.tutor) setMenor(true);
     });
-  }, [token]);
+  }, [token, activo, estudio.subdominio]);
 
   async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -62,7 +65,7 @@ export function FormularioConsentimiento() {
     setEstado('enviando');
     setError('');
     const { data, error } = await publico().rpc('consentimiento_firmar', { p_token: token, p_datos: datos, p_firma: firma });
-    if (!error && noDisponible(data)) return setInfo('no_disponible');
+    if (!error && noDisponible(data, estudio.subdominio)) return setInfo('no_disponible');
     if (error || data !== true) {
       setEstado('editando');
       return setError(data === false ? 'Este consentimiento ya estaba firmado.' : 'No se pudo enviar. Revisa la conexión y vuelve a intentarlo.');
@@ -75,7 +78,7 @@ export function FormularioConsentimiento() {
   if (info === 'no_disponible') {
     return (
       <Aviso titulo="Enlace no disponible">
-        Este estudio ya no está disponible en la web, así que no se puede firmar aquí. Habla directamente con el estudio.
+        Este enlace no se puede abrir en esta web, así que no se puede firmar aquí. Habla directamente con el estudio.
       </Aviso>
     );
   }

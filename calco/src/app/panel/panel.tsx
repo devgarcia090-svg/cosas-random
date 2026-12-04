@@ -22,7 +22,8 @@ import { EnlacesContacto, numeroWhatsapp } from './contacto';
 import { FotosReferencia } from './fotos';
 import { useEstudio } from '@/components/estudio-contexto';
 import { colorDe } from '@/lib/estudio';
-import { AvisosTelegram, ConfigurarTelegram } from './avisos';
+import { AvisosTelegram } from './avisos';
+import { AjustesEstudio } from './ajustes-estudio';
 import { EditorHorario } from './horario';
 import { CambiarClave } from './cambiar-clave';
 import { Login } from './login';
@@ -30,61 +31,43 @@ import { useSesion } from './sesion';
 
 export function Panel() {
   const sesion = useSesion();
-  const { tatuadores } = useTatuadores();
+  const estudio = useEstudio();
 
   if (sesion.cargando) return <p className="gutter py-10 text-tenue">Cargando…</p>;
   if (!sesion.sesion) return <Login />;
-
-  if (sesion.debeCambiarClave) return <CambiarClave email={sesion.sesion.user.email ?? ''} />;
-  if (sesion.admin && !sesion.tatuadorId) return <Administracion tatuadores={tatuadores} />;
-  if (sesion.recepcion && !sesion.tatuadorId) return <Mostrador tatuadores={tatuadores} />;
-
-  const yo = tatuadores.find((t) => t.id === sesion.tatuadorId);
-  if (!sesion.tatuadorId) {
+  // Una cuenta solo entra en el panel de su estudio: en otro no se carga nada.
+  if (sesion.estudioId !== estudio.id) {
     return (
       <>
         <Cabecera derecha={<Salir />} />
         <main className="gutter mx-auto flex max-w-lg flex-col gap-3 py-10">
-          <h1 className="font-display text-2xl">Tu cuenta no tiene agenda</h1>
+          <h1 className="font-display text-2xl">Esta cuenta es de otro estudio</h1>
           <p className="text-tenue">
-            Has entrado como {sesion.sesion.user.email}, pero esta cuenta no está vinculada a ningún tatuador.
-            Vincúlala con <code>supabase/vincular_tatuador.sql</code> (lo explica el README).
+            Has entrado como {sesion.sesion.user.email}, que no es una cuenta de {estudio.nombre}. Cierra la sesión y entra con la
+            cuenta de este estudio, o abre el panel desde la web de tu estudio.
           </p>
         </main>
       </>
     );
   }
+  if (sesion.debeCambiarClave) return <CambiarClave email={sesion.sesion.user.email ?? ''} />;
+  return <PanelEstudio tatuadorId={sesion.tatuadorId} responsable={sesion.responsable} recepcion={sesion.recepcion} />;
+}
+
+function PanelEstudio({ tatuadorId, responsable, recepcion }: { tatuadorId: string | null; responsable: boolean; recepcion: boolean }) {
+  const { id: estudioId } = useEstudio();
+  const { tatuadores } = useTatuadores(estudioId);
+  if (responsable || recepcion) return <Mostrador tatuadores={tatuadores} responsable={responsable} />;
+  const yo = tatuadores.find((t) => t.id === tatuadorId);
   if (!yo) return <p className="gutter py-10 text-tenue">Cargando…</p>;
   return <Escritorio yo={yo} />;
 }
 
-/** Cuenta de administración: ve la agenda, solicitudes y facturación de cada tatuador, sin poder cambiar nada. */
-function Administracion({ tatuadores }: { tatuadores: Tatuador[] }) {
-  const [slug, setSlug] = useState<string | null>(null);
-  const actual = tatuadores.find((t) => t.slug === slug) ?? tatuadores[0];
-  if (!actual) return <p className="gutter py-10 text-tenue">Cargando…</p>;
-  const selector = (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Ver el panel de">
-      <span className="text-sm text-tenue">Ver el panel de</span>
-      {tatuadores.map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          aria-pressed={t.id === actual.id}
-          onClick={() => setSlug(t.slug)}
-          className="flex items-center gap-2 rounded-full border border-borde px-4 py-1.5 text-sm font-semibold aria-pressed:border-texto aria-pressed:bg-elevada"
-        >
-          <span className="size-2.5 rounded-sm" style={{ background: colorDe(t) }} />
-          {t.nombre}
-        </button>
-      ))}
-    </div>
-  );
-  return <Escritorio key={actual.id} yo={actual} lectura={selector} />;
-}
-
-/** Cuenta de mostrador: gestiona la agenda de cada tatuador (citas, clientes, consentimientos y cobros), sin su facturación. */
-function Mostrador({ tatuadores }: { tatuadores: Tatuador[] }) {
+/**
+ * Mostrador y responsable: gestionan la agenda de cada tatuador (citas, clientes, consentimientos y cobros).
+ * El mostrador no ve su facturación; la responsable sí, y además los ajustes del estudio.
+ */
+function Mostrador({ tatuadores, responsable }: { tatuadores: Tatuador[]; responsable: boolean }) {
   const [slug, setSlug] = useState<string | null>(null);
   const actual = tatuadores.find((t) => t.slug === slug) ?? tatuadores[0];
   if (!actual) return <p className="gutter py-10 text-tenue">Cargando…</p>;
@@ -104,7 +87,7 @@ function Mostrador({ tatuadores }: { tatuadores: Tatuador[] }) {
       ))}
     </div>
   );
-  return <Escritorio key={actual.id} yo={actual} mostrador={selector} />;
+  return <Escritorio key={actual.id} yo={actual} mostrador={selector} responsable={responsable} />;
 }
 
 function Salir() {
@@ -115,8 +98,7 @@ function Salir() {
   );
 }
 
-function Escritorio({ yo, lectura, mostrador }: { yo: Tatuador; lectura?: React.ReactNode; mostrador?: React.ReactNode }) {
-  const soloLectura = Boolean(lectura);
+function Escritorio({ yo, mostrador, responsable = false }: { yo: Tatuador; mostrador?: React.ReactNode; responsable?: boolean }) {
   const esMostrador = Boolean(mostrador);
   const ahora = new Date();
   const [vista, setVista] = useState<'agenda' | 'clientes' | 'facturacion' | 'horario'>('agenda');
@@ -199,31 +181,28 @@ function Escritorio({ yo, lectura, mostrador }: { yo: Tatuador; lectura?: React.
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h1 className="flex items-center gap-3 font-display text-3xl">
             <span className="size-3.5 rounded" style={{ background: colorDe(yo) }} />
-            {soloLectura || esMostrador ? `Agenda de ${yo.nombre}` : `Hola, ${yo.nombre}`}
+            {esMostrador ? `Agenda de ${yo.nombre}` : `Hola, ${yo.nombre}`}
           </h1>
           <span className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-tenue">
             <Link href={`/${yo.slug}/`} className="hover:text-texto">
-              {soloLectura || esMostrador ? 'Ver su agenda pública →' : 'Ver mi agenda pública →'}
+              {esMostrador ? 'Ver su agenda pública →' : 'Ver mi agenda pública →'}
             </Link>
             <Link href="/panel/qr/" className="hover:text-texto">Cartel QR →</Link>
           </span>
         </div>
         {esMostrador ? (
           <div className="flex flex-col gap-2 rounded-2xl border border-borde bg-superficie p-4">
-            <p className="text-sm"><b>Mostrador.</b> <span className="text-tenue">Gestionas citas, clientes, consentimientos y cobros de cada tatuador. Su facturación es solo suya.</span></p>
+            {responsable ? (
+              <p className="text-sm"><b>Responsable.</b> <span className="text-tenue">Gestionas la agenda de cada tatuador y, en «Ajustes», los datos del estudio.</span></p>
+            ) : (
+              <p className="text-sm"><b>Mostrador.</b> <span className="text-tenue">Gestionas citas, clientes, consentimientos y cobros de cada tatuador. Su facturación es solo suya.</span></p>
+            )}
             {mostrador}
-          </div>
-        ) : null}
-        {soloLectura ? (
-          <div className="flex flex-col gap-3 rounded-2xl border border-borde bg-superficie p-4">
-            <p className="text-sm"><b>Administración · solo lectura.</b> <span className="text-tenue">Ves todo lo de cada tatuador, pero solo él puede cambiarlo.</span></p>
-            {lectura}
-            <ConfigurarTelegram />
           </div>
         ) : null}
 
         <div className="flex w-full gap-0.5 overflow-x-auto rounded-full border border-borde p-1 sm:w-auto sm:gap-1 sm:self-start" role="tablist" aria-label="Secciones del panel">
-          {([['agenda', 'Agenda'], ['clientes', 'Clientes'], ['facturacion', 'Facturación'], ['horario', 'Ajustes']] as const).filter(([id]) => !(esMostrador && id === 'facturacion')).map(([id, nombre]) => (
+          {([['agenda', 'Agenda'], ['clientes', 'Clientes'], ['facturacion', 'Facturación'], ['horario', 'Ajustes']] as const).filter(([id]) => !(esMostrador && !responsable && id === 'facturacion')).map(([id, nombre]) => (
             <button
               key={id}
               type="button"
@@ -242,29 +221,30 @@ function Escritorio({ yo, lectura, mostrador }: { yo: Tatuador; lectura?: React.
 
         {vista === 'clientes' ? (
           <div className="flex flex-col gap-8">
-            <TarjetasRegalo soloLectura={soloLectura} />
-            <Clientes yo={yo} soloLectura={soloLectura} publicar={!esMostrador} abierto={ficha} onAbrir={setFicha} version={version} onCambio={recargar} />
+            <TarjetasRegalo soloLectura={false} />
+            <Clientes yo={yo} soloLectura={false} publicar={!esMostrador} abierto={ficha} onAbrir={setFicha} version={version} onCambio={recargar} />
           </div>
         ) : vista === 'horario' ? (
           <div className="flex flex-col gap-8">
+            {responsable ? <AjustesEstudio /> : null}
             <InstalarApp />
-            {soloLectura ? null : <AvisosApp />}
-            {soloLectura || esMostrador ? null : <AjusteBizum yo={yo} />}
-            {soloLectura || esMostrador ? null : <AvisosTelegram />}
-            <EditorHorario yo={yo} horarios={horarios} cierres={cierres} soloLectura={soloLectura} onCambio={recargarHorario} />
+            <AvisosApp />
+            {esMostrador ? null : <AjusteBizum yo={yo} />}
+            {esMostrador ? null : <AvisosTelegram />}
+            <EditorHorario yo={yo} horarios={horarios} cierres={cierres} soloLectura={false} onCambio={recargarHorario} />
           </div>
         ) : vista === 'facturacion' ? (
           <Facturacion
-            yo={yo} anio={anio} mes={mes} onMes={cambiarMes} version={version} onCambio={irA} soloLectura={soloLectura}
+            yo={yo} anio={anio} mes={mes} onMes={cambiarMes} version={version} onCambio={irA} soloLectura={false}
             editar={(r, cerrar) => <EditarReserva r={r} onHecho={(fecha) => { cerrar(); if (fecha) irA(fecha); }} />}
           />
         ) : (
           <>
             <InstalarApp compacto />
-            {soloLectura ? null : <AvisosApp compacto />}
-            {soloLectura || esMostrador ? null : <AvisosTelegram compacto />}
-            <Solicitudes solicitudes={solicitudes} onCambio={recargar} soloLectura={soloLectura} />
-            {soloLectura ? null : <Seguimiento yo={yo} version={version} onCambio={recargar} />}
+            <AvisosApp compacto />
+            {esMostrador ? null : <AvisosTelegram compacto />}
+            <Solicitudes solicitudes={solicitudes} onCambio={recargar} soloLectura={false} />
+            <Seguimiento yo={yo} version={version} onCambio={recargar} />
 
             <section className="flex flex-col gap-4">
               {mover ? (
@@ -291,7 +271,7 @@ function Escritorio({ yo, lectura, mostrador }: { yo: Tatuador; lectura?: React.
                   setAnadir(false);
                   setHoja(true);
                 }}
-                puedeMover={soloLectura ? undefined : (o) => o.tatuador_id === yo.id}
+                puedeMover={(o) => o.tatuador_id === yo.id}
                 cerrado={(id, f) => estadoDia(horarios, cierres, id, f).cerrado}
                 onSoltar={(id, f) => {
                   const r = mias.find((x) => x.id === id);
@@ -307,7 +287,7 @@ function Escritorio({ yo, lectura, mostrador }: { yo: Tatuador; lectura?: React.
                     Este día lo tienes cerrado: los clientes no pueden pedir cita. Tú sí puedes apuntar una si quieres.
                   </p>
                 ) : null}
-                {soloLectura ? null : anadir ? (
+                {anadir ? (
                   <div className="rounded-2xl border border-borde bg-noche p-4">
                     <NuevaReserva key={`${dia}-${version}`} yo={yo} dia={dia} onCreada={(f) => { setHoja(false); setAviso('Cita añadida.'); irA(f); }} />
                   </div>
@@ -319,7 +299,7 @@ function Escritorio({ yo, lectura, mostrador }: { yo: Tatuador; lectura?: React.
                 <ReservasDelDia
                   tatuador={yo}
                   mia
-                  soloLectura={soloLectura}
+                  soloLectura={false}
                   reservas={todas.filter((r) => r.fecha === dia)}
                   onCambio={irA}
                   onMover={(r) => { setHoja(false); setMover(r); }}

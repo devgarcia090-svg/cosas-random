@@ -7,16 +7,17 @@ import { deIso, diasDelMes, hoy } from '@/lib/fechas';
 import type { Cierre, Horario, Ocupacion, Tatuador } from '@/lib/types';
 
 /** Tatuadores del estudio de la sesión (panel). La web pública usa useEstudio().tatuadores. */
-export function useTatuadores() {
+export function useTatuadores(estudioId: string) {
   const [tatuadores, setTatuadores] = useState<Tatuador[]>([]);
   const [error, setError] = useState(false);
   useEffect(() => {
     supabase()
       .from('tatuadores')
       .select('id, slug, nombre, orden, color')
+      .eq('estudio_id', estudioId)
       .order('orden')
       .then(({ data, error }) => (error ? setError(true) : setTatuadores(conColores(data ?? []))));
-  }, []);
+  }, [estudioId]);
   return { tatuadores, error };
 }
 
@@ -29,7 +30,7 @@ export function rangoVisible(anio: number, mes: number) {
 /** Horas ocupadas del mes visible en un estudio (sin datos de clientes). */
 export function useOcupacion(estudioId: string, anio: number, mes: number) {
   const [res, setRes] = useState<{ clave: string; datos: Ocupacion[]; error: boolean } | null>(null);
-  const clave = `${anio}-${mes}`;
+  const clave = `${estudioId}:${anio}-${mes}`;
   useEffect(() => {
     const { desde, hasta } = rangoVisible(anio, mes);
     let vivo = true;

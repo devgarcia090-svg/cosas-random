@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useEstudio } from '@/components/estudio-contexto';
+import { conModulo } from '@/lib/estudio';
 import { diaLargo } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 import type { Consentimiento, Reserva, Tatuador } from '@/lib/types';
@@ -12,7 +13,11 @@ const enlace = (token: string) => `${window.location.origin}/consentimiento/?t=$
 export const fechaFirma = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** Consentimiento informado de una cita: prepararlo, mandarlo o firmarlo aquí, y verlo una vez firmado. */
-export function ConsentimientoCita({ r, tatuador, soloLectura }: { r: Reserva; tatuador: Tatuador; soloLectura: boolean }) {
+export function ConsentimientoCita(props: { r: Reserva; tatuador: Tatuador; soloLectura: boolean }) {
+  return conModulo(useEstudio(), 'consentimientos') ? <ConsentimientoDeCita {...props} /> : null;
+}
+
+function ConsentimientoDeCita({ r, tatuador, soloLectura }: { r: Reserva; tatuador: Tatuador; soloLectura: boolean }) {
   const estudio = useEstudio();
   const [c, setC] = useState<Consentimiento | null | undefined>(undefined);
   const [copiado, setCopiado] = useState(false);

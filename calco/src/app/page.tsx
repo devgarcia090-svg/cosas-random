@@ -9,10 +9,10 @@ import { CambiarCita } from '@/components/cambiar-cita';
 import { useEstudio } from '@/components/estudio-contexto';
 import { hasSupabaseEnv } from '@/lib/env';
 import { nombresTatuadores, type Estudio } from '@/lib/estudio';
+import { useDireccion } from '@/lib/direccion';
 
 /** Ficha de negocio local para Google (datos del estudio, sin nada que venga del visitante). */
-function negocio(e: Estudio) {
-  const sitio = location.origin;
+function negocio(e: Estudio, sitio: string) {
   return {
     '@context': 'https://schema.org',
     '@type': 'TattooParlor',
@@ -28,11 +28,14 @@ function negocio(e: Estudio) {
 
 export default function Inicio() {
   const estudio = useEstudio();
+  const direccion = useDireccion();
   if (!hasSupabaseEnv()) return <FaltaConfigurar />;
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(negocio(estudio)).replace(/</g, '\\u003c') }} />
+      {direccion ? (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(negocio(estudio, direccion.origin)).replace(/</g, '\\u003c') }} />
+      ) : null}
       <Cabecera />
       <main className="gutter mx-auto flex w-full max-w-6xl flex-col gap-10 pt-4 pb-12">
         <section className="flex flex-col gap-5">

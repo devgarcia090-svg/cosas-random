@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useEstudio } from '@/components/estudio-contexto';
 import { supabase } from '@/lib/supabase';
 
-const OCULTO = 'origin-avisos-oculto';
+const OCULTO = 'calco-avisos-oculto';
 const CLAVE = process.env.NEXT_PUBLIC_VAPID_KEY ?? '';
 
 type Estado = 'cargando' | 'sin-soporte' | 'instalar' | 'bloqueados' | 'apagados' | 'activos';

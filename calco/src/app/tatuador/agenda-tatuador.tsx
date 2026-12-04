@@ -8,11 +8,15 @@ import { Estilo, Trabajos } from '@/components/galeria';
 import { CambiarCita } from '@/components/cambiar-cita';
 import { useEstudio } from '@/components/estudio-contexto';
 import { colorDe } from '@/lib/estudio';
+import { useDireccion } from '@/lib/direccion';
 
 export function AgendaTatuador() {
   const estudio = useEstudio();
-  const primero = location.pathname.split('/')[1];
-  const slug = primero && primero !== 'tatuador' ? primero : new URLSearchParams(location.search).get('t') ?? '';
+  const direccion = useDireccion();
+  if (!direccion) return null;
+  // /<slug>/ (el Worker sirve esta página) o, en local, /tatuador/?t=<slug>.
+  const primero = direccion.pathname.split('/')[1];
+  const slug = primero && primero !== 'tatuador' ? primero : direccion.searchParams.get('t') ?? '';
   const t = estudio.tatuadores.find((x) => x.slug === slug);
   if (!t) {
     return (
@@ -22,13 +26,17 @@ export function AgendaTatuador() {
       </main>
     );
   }
-  const otro = estudio.tatuadores.find((x) => x.slug !== slug);
+  const otros = estudio.tatuadores.filter((x) => x.slug !== slug);
 
   return (
     <>
       <Cabecera
-        derecha={otro ? (
-          <Link href={`/${otro.slug}/`} className="text-sm text-tenue hover:text-texto">Agenda de {otro.nombre} →</Link>
+        derecha={otros.length ? (
+          <nav aria-label="Otros tatuadores" className="flex flex-wrap justify-end gap-x-4 gap-y-1">
+            {otros.map((o) => (
+              <Link key={o.slug} href={`/${o.slug}/`} className="text-sm text-tenue hover:text-texto">Agenda de {o.nombre} →</Link>
+            ))}
+          </nav>
         ) : null}
       />
       <main className="gutter mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 pb-12">
@@ -42,7 +50,7 @@ export function AgendaTatuador() {
         </div>
         <Trabajos tatuador={t} prioridad />
         <div className="flex flex-col gap-1 pt-2">
-          <h2 className="font-display text-2xl">Su agenda</h2>
+          <h2 className="font-display text-2xl">Agenda de {t.nombre}</h2>
           <p className="text-tenue">Toca un día para ver sus horas libres y pedir cita.</p>
         </div>
         <AgendaPublica slug={slug} />

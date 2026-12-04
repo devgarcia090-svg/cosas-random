@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { mensajeCuidados, mensajeSeguimiento } from '@/lib/cuidados';
 import { useEstudio } from '@/components/estudio-contexto';
+import { conModulo } from '@/lib/estudio';
 import { deIso, hoy, iso } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 import type { Reserva, Tatuador } from '@/lib/types';
@@ -17,7 +18,7 @@ const marcar = (id: string, campo: 'cuidados_at' | 'seguimiento_at') =>
 export function EnviarCuidados({ r, tatuador, onHecho }: { r: Reserva; tatuador: Tatuador; onHecho: () => void }) {
   const estudio = useEstudio();
   const numero = numeroWhatsapp(r.contacto);
-  if (!numero || r.fecha > hoy()) return null;
+  if (!conModulo(estudio, 'cuidados') || !numero || r.fecha > hoy()) return null;
   const enlace = wa(numero, mensajeCuidados(estudio, r.cliente, tatuador.nombre));
   if (r.cuidados_at) {
     return (
@@ -41,7 +42,11 @@ export function EnviarCuidados({ r, tatuador, onHecho }: { r: Reserva; tatuador:
 }
 
 /** Clientes tatuados hace 1–3 semanas a los que aún no se ha preguntado por la curación. */
-export function Seguimiento({ yo, version, onCambio }: { yo: Tatuador; version: number; onCambio: () => void }) {
+export function Seguimiento(props: { yo: Tatuador; version: number; onCambio: () => void }) {
+  return conModulo(useEstudio(), 'cuidados') ? <Curacion {...props} /> : null;
+}
+
+function Curacion({ yo, version, onCambio }: { yo: Tatuador; version: number; onCambio: () => void }) {
   const estudio = useEstudio();
   const [lista, setLista] = useState<Reserva[]>([]);
 

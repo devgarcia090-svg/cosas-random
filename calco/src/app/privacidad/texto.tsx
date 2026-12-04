@@ -19,7 +19,8 @@ export function Privacidad() {
 
         <Bloque titulo="Quién es el responsable">
           <p>
-            {titular}. {estudio.direccion}. Teléfono {estudio.telefono}. Instagram @{estudio.instagram}.
+            {titular}.{estudio.direccion ? ` ${estudio.direccion}.` : null}{estudio.telefono ? ` Teléfono ${estudio.telefono}.` : null}
+            {estudio.instagram ? ` Instagram @${estudio.instagram}.` : null}
           </p>
         </Bloque>
 
@@ -86,7 +87,10 @@ export function Privacidad() {
         <Bloque titulo="Tus derechos">
           <p>
             Puedes pedirnos ver, corregir o borrar tus datos, limitar su uso u oponerte a él, y llevártelos.
-            Escríbenos por WhatsApp o Instagram, o llámanos al {estudio.telefono}. Si crees que no los tratamos
+            {estudio.telefono
+              ? `Escríbenos por WhatsApp${estudio.instagram ? ' o Instagram' : ''}, o llámanos al ${estudio.telefono}.`
+              : `Escríbenos${estudio.instagram ? ' por Instagram' : ''} o pásate por el estudio.`}{' '}
+            Si crees que no los tratamos
             bien, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).
           </p>
         </Bloque>

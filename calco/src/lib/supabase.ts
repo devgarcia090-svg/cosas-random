@@ -5,8 +5,8 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 let cliente: SupabaseClient | null = null;
 let anonimo: SupabaseClient | null = null;
 
-const RECORDAR = 'origin-recordar';
-export const CORREO = 'origin-correo';
+const RECORDAR = 'calco-recordar';
+export const CORREO = 'calco-correo';
 
 /** El navegador puede bloquear el almacenamiento (modo privado): entonces no se recuerda nada. */
 function seguro<T>(f: () => T, otro: T): T {
