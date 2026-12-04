@@ -1,7 +1,9 @@
 // Supabase de mentira para probar la web estática (out/) en local: `node pruebas/mock.js out`.
-// Dos estudios: «demo» (Ana y Leo) y «otro» (Rita). Usuarios: ana@test y resp@test (responsable) de demo, y rita@test (otro).
+// Dos estudios: «demo» (Ana y Leo) y «otro» (Rita). Usuarios: ana@test y resp@test (responsable) de demo, rita@test (otro),
+// baja@test (tatuador de demo dado de baja: mi_tatuador() da null) y super@test (superadmin, sin estudio).
 // Las tablas por estudio imitan la política restrictiva de 0017: con sesión solo se ve lo del propio estudio.
 // GET /__registro devuelve lo que se ha escrito (solicitudes, subidas, firmas…) para comprobarlo en e2e.js.
+// POST /__fallar {"rpc":"mi_estudio"} hace que esa RPC responda 503 hasta otro POST /__fallar {}.
 const http=require('http'),fs=require('fs'),path=require('path');
 const OUT=process.argv[2];
 const hoy=new Date();const f=n=>{const d=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate()+n);return d.toISOString().slice(0,10)};
@@ -49,7 +51,9 @@ const NO={error:'no_disponible'};
 const REG=[];const apunta=(...a)=>{REG.push(a.join(' '));console.log(...a)};
 const b64=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
 const exp=Math.floor(Date.now()/1000)+3600;
-const USUARIOS={'ana@test':{id:'u1',estudio:D1,tatuador:'a'},'rita@test':{id:'u3',estudio:D2,tatuador:'c'},'resp@test':{id:'u4',estudio:D1,tatuador:null,responsable:true}};
+const USUARIOS={'ana@test':{id:'u1',estudio:D1,tatuador:'a'},'rita@test':{id:'u3',estudio:D2,tatuador:'c'},'resp@test':{id:'u4',estudio:D1,tatuador:null,responsable:true},
+ 'baja@test':{id:'u6',estudio:D1,tatuador:null},'super@test':{id:'u5',estudio:null,tatuador:null,superadmin:true}};
+const TG={bot_usuario:null,configurado:false};let FALLA=null;
 const usuario=email=>({id:USUARIOS[email].id,email,aud:'authenticated',role:'authenticated'});
 const jwt=email=>b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:USUARIOS[email].id,email,exp,role:'authenticated',aud:'authenticated'})+'.x';
 // ¿Quién llama? null = anónimo (clave anónima).
@@ -61,6 +65,8 @@ http.createServer((q,r)=>{let body='';q.on('data',c=>body+=c);q.on('end',()=>{
  const u=new URL(q.url,'http://x');const j=(o,s=200)=>{r.writeHead(s,{...cors,'content-type':'application/json'});r.end(JSON.stringify(o))};
  if(q.method==='OPTIONS'){r.writeHead(204,cors);return r.end()}
  if(u.pathname==='/__registro')return j(REG);
+ if(u.pathname==='/__fallar'){FALLA=JSON.parse(body||'{}').rpc||null;return j({})}
+ if(FALLA&&u.pathname==='/rest/v1/rpc/'+FALLA)return j({message:'Service Unavailable'},503);
  const yo=quien(q);
  if(u.pathname.startsWith('/auth/v1/token')){const e=JSON.parse(body||'{}').email||'ana@test';if(!USUARIOS[e])return j({error:'invalid_grant',error_description:'Invalid login credentials'},400);return j({access_token:jwt(e),token_type:'bearer',expires_in:3600,expires_at:exp,refresh_token:'r',user:usuario(e)})}
  if(u.pathname==='/auth/v1/user')return yo?j(usuario(yo.email)):j({},401);
@@ -77,6 +83,9 @@ http.createServer((q,r)=>{let body='';q.on('data',c=>body+=c);q.on('end',()=>{
  if(u.pathname==='/rest/v1/rpc/mi_estudio')return j(yo?yo.estudio:null);
  if(u.pathname==='/rest/v1/rpc/es_recepcion')return j(false);
  if(u.pathname==='/rest/v1/rpc/es_responsable')return j(Boolean(yo&&yo.responsable));
+ if(u.pathname==='/rest/v1/rpc/es_superadmin')return j(Boolean(yo&&yo.superadmin));
+ if(u.pathname==='/rest/v1/rpc/admin_telegram'){if(!yo||!yo.superadmin)return j({code:'42501',message:'Solo la administración de Calco'},403);return j(TG)}
+ if(u.pathname==='/rest/v1/rpc/configurar_telegram'){if(!yo||!yo.superadmin)return j({code:'P0001',message:'Solo la administración de Calco puede configurar los avisos'},400);const b=JSON.parse(body);Object.assign(TG,{bot_usuario:String(b.p_usuario).trim().replace(/^@/,''),configurado:true});apunta('TELEGRAM',body);return j(null)}
  if(u.pathname==='/rest/v1/estudios'){if(q.method==='PATCH'){const e=Object.values(ESTUDIOS).find(e=>'eq.'+e.id===u.searchParams.get('id'));if(!yo||!yo.responsable||!e||e.id!==yo.estudio)return j([]);Object.assign(e,JSON.parse(body));apunta('ESTUDIO',q.method,body);return j(null,204)}const x=Object.values(ESTUDIOS).filter(e=>yo&&e.id===yo.estudio);return j((q.headers.accept||'').includes('vnd.pgrst.object')?x[0]||null:x)}
  if(u.pathname==='/rest/v1/reservas'){if(q.method==='GET'){const fl=u.searchParams.get('falta_cents');const rr=filtra(R,u,yo).filter(x=>(!yo||!yo.tatuador||x.tatuador_id===yo.tatuador)&&(!fl||(x.falta_cents>0&&x.fecha<=f(0))));return j(rr.map(x=>({precio_cents:null,entregado_cents:0,...x})))};apunta('RESERVA',q.method,u.search,body);return j({id:'nueva'},201)}
  if(u.pathname==='/rest/v1/galeria'){if(q.method==='GET')return j(filtra(GAL,u,yo).sort((a,b)=>b.created_at.localeCompare(a.created_at)));if(q.method==='POST'){const b=JSON.parse(body);GAL.unshift({id:'g'+GAL.length,estudio_id:yo&&yo.estudio,created_at:new Date().toISOString(),...b});apunta('GALERIA',body);return j(null,201)}apunta('GALERIA',q.method,u.search);return j(null,204)}

@@ -8,15 +8,18 @@ const Contexto = createContext<Estudio | null>(null);
 
 /** Carga el estudio del subdominio y no pinta la web hasta tenerlo. */
 export function EstudioProvider({ children }: { children: React.ReactNode }) {
-  const [estudio, setEstudio] = useState<Estudio | null | 'no' | 'error'>(null);
+  const [estudio, setEstudio] = useState<Estudio | null | 'no' | 'error' | 'admin'>(null);
 
   useEffect(() => {
+    // /admin/ es de la administración de Calco: no es de ningún estudio.
+    if (location.pathname.startsWith('/admin')) return void Promise.resolve().then(() => setEstudio('admin'));
     const sub = subdominioDe(location.hostname);
     if (!sub) return void Promise.resolve().then(() => setEstudio('no'));
     cargarEstudio(sub).then((e) => setEstudio(e ?? 'no'), () => setEstudio('error'));
   }, []);
 
   if (estudio === null) return <p className="gutter py-10 text-tenue">Cargando…</p>;
+  if (estudio === 'admin') return children;
   if (estudio === 'no' || estudio === 'error') {
     return (
       <main className="gutter mx-auto flex max-w-lg flex-1 flex-col justify-center gap-3 py-10">
@@ -30,6 +33,11 @@ export function EstudioProvider({ children }: { children: React.ReactNode }) {
     );
   }
   return <Contexto.Provider value={estudio}>{children}</Contexto.Provider>;
+}
+
+/** El estudio, o null fuera de él (en /admin/). */
+export function useEstudioSiHay(): Estudio | null {
+  return useContext(Contexto);
 }
 
 export function useEstudio(): Estudio {

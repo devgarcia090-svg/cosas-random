@@ -35,6 +35,7 @@ export function Panel() {
 
   if (sesion.cargando) return <p className="gutter py-10 text-tenue">Cargando…</p>;
   if (!sesion.sesion) return <Login />;
+  if (sesion.error) return <SinComprobar />;
   // Una cuenta solo entra en el panel de su estudio: en otro no se carga nada.
   if (sesion.estudioId !== estudio.id) {
     return (
@@ -58,6 +59,18 @@ function PanelEstudio({ tatuadorId, responsable, recepcion }: { tatuadorId: stri
   const { id: estudioId } = useEstudio();
   const { tatuadores } = useTatuadores(estudioId);
   if (responsable || recepcion) return <Mostrador tatuadores={tatuadores} responsable={responsable} />;
+  // Sin tatuador vinculado (p. ej. dado de baja): no hay agenda que enseñar.
+  if (!tatuadorId) {
+    return (
+      <>
+        <Cabecera derecha={<Salir />} />
+        <main className="gutter mx-auto flex max-w-lg flex-col gap-3 py-10">
+          <h1 className="font-display text-2xl">Tu cuenta ya no está activa en este estudio</h1>
+          <p className="text-tenue">Si crees que es un error, habla con la responsable del estudio.</p>
+        </main>
+      </>
+    );
+  }
   const yo = tatuadores.find((t) => t.id === tatuadorId);
   if (!yo) return <p className="gutter py-10 text-tenue">Cargando…</p>;
   return <Escritorio yo={yo} />;
@@ -90,7 +103,23 @@ function Mostrador({ tatuadores, responsable }: { tatuadores: Tatuador[]; respon
   return <Escritorio key={actual.id} yo={actual} mostrador={selector} responsable={responsable} />;
 }
 
-function Salir() {
+/** Alguna consulta de la sesión falló (red, servidor): no se sabe de quién es la cuenta. */
+export function SinComprobar() {
+  return (
+    <>
+      <Cabecera derecha={<Salir />} />
+      <main className="gutter mx-auto flex max-w-lg flex-col items-start gap-3 py-10">
+        <h1 className="font-display text-2xl">No se pudo comprobar tu cuenta</h1>
+        <p className="text-tenue">Revisa la conexión y vuelve a intentarlo.</p>
+        <button type="button" onClick={() => location.reload()} className="atardecer rounded-xl px-5 py-3 font-semibold text-noche">
+          Reintentar
+        </button>
+      </main>
+    </>
+  );
+}
+
+export function Salir() {
   return (
     <button type="button" onClick={() => supabase().auth.signOut()} className="rounded-full border border-borde shrink-0 px-3 py-1.5 font-semibold hover:border-tenue">
       Cerrar sesión

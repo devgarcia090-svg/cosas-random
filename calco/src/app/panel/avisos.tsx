@@ -73,7 +73,7 @@ function Telegram({ compacto = false }: { compacto?: boolean }) {
         </p>
       </div>
       {!estado.bot ? (
-        <p className="text-sm text-tenue">La administración del estudio todavía no ha activado los avisos.</p>
+        <p className="text-sm text-tenue">Calco todavía no ha activado los avisos por Telegram.</p>
       ) : estado.conectado ? (
         <button type="button" onClick={desconectar} className="self-start text-sm text-tenue underline underline-offset-2">
           Dejar de recibir avisos

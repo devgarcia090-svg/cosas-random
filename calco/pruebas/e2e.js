@@ -13,7 +13,7 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   const b = await chromium.launch();
   const ctx = await b.newContext({ ...devices['iPhone 13'] });
   const p = await ctx.newPage();
-  const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(`${m.text()} ${m.location().url}`); });
   p.on('response', (r) => { if (r.status() >= 400) errs.push(`${r.status()} ${r.url()}`); });
 
   // 1) Portada de demo.
@@ -147,8 +147,67 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   t = await texto(p);
   ok('con regalos apagado, no aparece «Tarjetas regalo» en Clientes', t.includes('Clientes') && !t.includes('Tarjetas regalo'));
 
-  ok('0 errores en la consola', errs.length === 0);
-  if (errs.length) console.log(errs);
+  // 10) Si una RPC de la sesión falla, el panel no decide nada: «No se pudo comprobar tu cuenta», no «otro estudio».
+  const fallar = (o) => fetch(W + '/__fallar', { method: 'POST', body: JSON.stringify(o) });
+  await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await fallar({ rpc: 'mi_estudio' });
+  await p.goto(W + '/panel/?estudio=demo');
+  await p.fill('#email', 'ana@test'); await p.fill('#password', 'x'); await p.click('button[type=submit]');
+  await p.getByText('No se pudo comprobar tu cuenta').waitFor({ timeout: 8000 }).catch(() => {});
+  t = await texto(p);
+  ok('con mi_estudio caída: «No se pudo comprobar tu cuenta»', t.includes('No se pudo comprobar tu cuenta'));
+  ok('y no «otro estudio»', !t.includes('otro estudio'));
+  await foto(p, 'panel-sin-comprobar');
+  await fallar({});
+  await p.getByRole('button', { name: 'Reintentar' }).click().catch(() => {});
+  await p.getByText('Agenda').first().waitFor({ timeout: 8000 }).catch(() => {});
+  t = await texto(p);
+  ok('«Reintentar» con la red de vuelta abre el panel de Ana', !t.includes('No se pudo comprobar') && t.includes('Ana'));
+
+  // 11) /admin/: solo la administración de Calco, y nunca en el subdominio de un estudio.
+  const admin = [];
+  const apuntaAdmin = (q) => { if (/\/rpc\/(admin_|configurar_)/.test(q.url())) admin.push(q.url()); };
+  p.on('request', apuntaAdmin);
+  await p.goto(W + '/admin/?estudio=demo');
+  await p.getByText('calco.app/admin').waitFor({ timeout: 8000 }).catch(() => {});
+  ok('/admin/ en el subdominio de demo: «calco.app/admin»', (await texto(p)).includes('calco.app/admin'));
+  await p.goto(W + '/admin/');
+  await p.getByText('Solo para la administración de Calco').waitFor({ timeout: 8000 }).catch(() => {});
+  ok('/admin/ como ana@test: «Solo para la administración de Calco»', (await texto(p)).includes('Solo para la administración de Calco'));
+  ok('y no se pide nada de la administración', admin.length === 0);
+  p.off('request', apuntaAdmin);
+  await foto(p, 'admin-no');
+  await p.getByRole('button', { name: 'Cerrar sesión' }).click().catch(() => {});
+  await p.locator('#email').waitFor({ timeout: 8000 }).catch(() => {});
+  ok('/admin/ sin sesión: el login', await p.locator('#email').isVisible());
+  await p.fill('#email', 'super@test'); await p.fill('#password', 'x'); await p.click('button[type=submit]');
+  await p.getByText('Avisos por Telegram').waitFor({ timeout: 8000 }).catch(() => {});
+  t = await texto(p);
+  ok('/admin/ como super@test: «Estudios» y «Avisos por Telegram»', t.includes('Estudios') && t.includes('Avisos por Telegram'));
+  await p.fill('#bot-clave', '123:abc').catch(() => {}); await p.fill('#bot-usuario', '@CalcoAvisosBot').catch(() => {});
+  await p.getByRole('button', { name: 'Guardar el bot' }).click().catch(() => {});
+  await p.getByText('@CalcoAvisosBot').first().waitFor({ timeout: 8000 }).catch(() => {});
+  reg = await registro();
+  ok('guardar el bot llama a configurar_telegram', reg.some((l) => l.startsWith('TELEGRAM') && l.includes('"p_usuario"')));
+  ok('y se ve el bot configurado', (await texto(p)).includes('@CalcoAvisosBot'));
+  await foto(p, 'admin');
+
+  // 12) Un tatuador dado de baja con la sesión abierta no se queda en «Cargando…».
+  await p.getByRole('button', { name: 'Cerrar sesión' }).click().catch(() => {});
+  await p.locator('#email').waitFor({ timeout: 8000 }).catch(() => {});
+  await p.goto(W + '/panel/?estudio=demo');
+  await p.fill('#email', 'baja@test'); await p.fill('#password', 'x'); await p.click('button[type=submit]');
+  await p.getByText('Tu cuenta ya no está activa en este estudio').waitFor({ timeout: 8000 }).catch(() => {});
+  ok('baja@test: «Tu cuenta ya no está activa en este estudio»', (await texto(p)).includes('Tu cuenta ya no está activa en este estudio'));
+  await p.getByRole('button', { name: 'Cerrar sesión' }).click().catch(() => {});
+  await p.locator('#email').waitFor({ timeout: 8000 }).catch(() => {});
+  ok('y «Cerrar sesión» vuelve al login', await p.locator('#email').isVisible());
+
+  // El 503 provocado en el paso 10 no cuenta.
+  const provocado = (e) => e.includes('503') && /\/rpc\/mi_estudio|\/panel\/\?estudio=demo/.test(e);
+  const otros = errs.filter((e) => !provocado(e));
+  ok('0 errores en la consola', otros.length === 0);
+  if (otros.length) console.log(otros);
   await b.close();
   console.log(fallos ? `${fallos} FALLOS` : 'TODO OK');
   process.exit(fallos ? 1 : 0);
