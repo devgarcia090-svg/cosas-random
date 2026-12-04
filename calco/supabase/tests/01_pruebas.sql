@@ -10,7 +10,6 @@
 \set demo '''00000000-0000-4000-8000-000000000d01'''
 \set sergio '''00000000-0000-4000-8000-000000000a01'''
 \set josan  '''00000000-0000-4000-8000-000000000a02'''
-\set rita   '''00000000-0000-4000-8000-000000000a03'''
 \set u_sergio '''00000000-0000-4000-8000-0000000000e1'''
 \set u_josan  '''00000000-0000-4000-8000-0000000000e2'''
 
@@ -43,7 +42,7 @@ select set_config('request.jwt.claim.sub', :u_josan, false);
 -- Misma hora que Sergio pero otro tatuador: entra.
 insert into reservas (tatuador_id, fecha, inicio, fin, cliente) values (:josan, current_date + 3, '11:00', '14:00', 'Pablo');
 select 'T3  Josan sólo lee las suyas: ' || count(*) || '   (esperado 1)' from reservas;
-select 'T3b Josan ve las horas de Sergio: ' || count(*) || '   (esperado 2)' from ocupacion(current_date, current_date + 30) where tatuador_id = :sergio;
+select 'T3b Josan ve las horas de Sergio: ' || count(*) || '   (esperado 2)' from ocupacion(:demo, current_date, current_date + 30) where tatuador_id = :sergio;
 
 -- No puede borrar ni cambiar las de Sergio.
 with b as (delete from reservas where tatuador_id = :sergio returning 1) select 'T4  borra de Sergio: ' || count(*) || '   (esperado 0)' from b;
@@ -54,17 +53,17 @@ reset role;
 set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 
-select 'T6  público ve ocupación: ' || count(*) || '   (esperado 3)' from ocupacion(current_date, current_date + 30);
+select 'T6  público ve ocupación: ' || count(*) || '   (esperado 3)' from ocupacion(:demo, current_date, current_date + 30);
 -- Lo único que devuelve al público son estas columnas: nada de cliente, contacto, nota ni dinero.
 select 'T6b columnas públicas: ' || string_agg(attname, ',' order by attnum) || '   (esperado tatuador_id,fecha,inicio,fin)'
   from (select unnest(proargnames) as attname, generate_subscripts(proargnames, 1) as attnum
-        from pg_proc where proname = 'ocupacion') a where attname not in ('desde', 'hasta');
-select 'T7  rango > 2 meses: ' || count(*) || '   (esperado 0)' from ocupacion(current_date, current_date + 100);
+        from pg_proc where proname = 'ocupacion') a where attname not in ('p_estudio', 'desde', 'hasta');
+select 'T7  rango > 2 meses: ' || count(*) || '   (esperado 0)' from ocupacion(:demo, current_date, current_date + 100);
 -- Leer reservas directamente: sin permiso.
 select count(*) from reservas;
 -- Ver el user_id de los tatuadores: sin permiso.
 select user_id from tatuadores;
-select 'T8  público ve tatuadores: ' || count(*) || '   (esperado 2)' from (select id, nombre from tatuadores where id <> :rita) t;  -- (sin Rita, de otro estudio)
+select 'T8  público ve tatuadores: ' || count(*) || '   (esperado 2)' from (select id, nombre from tatuadores where estudio_id = :demo) t;
 
 insert into solicitudes (tatuador_id, nombre, contacto, idea, fecha_preferida, franja, acepta_privacidad)
 values (:sergio, 'Marta', '611223344', 'Golondrina fine line en la muñeca', current_date + 5, 'tarde', true);
@@ -169,8 +168,8 @@ select set_config('request.jwt.claim.sub', '', false);
 select 'T32 el cliente abre el enlace: ' || (consentimiento_ver(:'tk') ->> 'tatuador') || ', firmado ' || (consentimiento_ver(:'tk') ->> 'firmado') || '   (esperado Ana, firmado false)';
 select 'T33 enlace inventado: ' || coalesce(consentimiento_ver('nada')::text, 'nada') || '   (esperado nada)';
 select consentimiento_firmar(:'tk', '{"nombre": "Marta", "dni": ""}', 'data:image/png;base64,AAAA');
-select 'T34 firma: ' || consentimiento_firmar(:'tk', '{"nombre": "Marta García", "dni": "12345678Z"}', 'data:image/png;base64,AAAA')
-  || ', otra vez: ' || consentimiento_firmar(:'tk', '{"nombre": "Otra", "dni": "1"}', 'data:image/png;base64,AAAA') || '   (esperado true, otra vez: false)';
+select 'T34 firma: ' || consentimiento_firmar(:'tk', '{"nombre": "Marta García", "dni": "12345678Z"}', 'data:image/png;base64,AAAA')::text
+  || ', otra vez: ' || consentimiento_firmar(:'tk', '{"nombre": "Otra", "dni": "1"}', 'data:image/png;base64,AAAA')::text || '   (esperado true, otra vez: false)';
 select count(*) from consentimientos;
 select count(*) from clientes;
 reset role;
@@ -273,7 +272,7 @@ select 'T51 anon ejecuta enviar_telegram: ' || has_function_privilege('anon', 'p
   || ' · resumen_diario: ' || has_function_privilege('anon', 'public.resumen_diario(boolean)', 'execute')
   || ' · configurar_telegram: ' || has_function_privilege('anon', 'public.configurar_telegram(text,text)', 'execute')
   || '   (esperado false · resumen_diario: false · configurar_telegram: false)';
-select 'T52 anon puede ver la ocupación y firmar: ' || has_function_privilege('anon', 'public.ocupacion(date,date)', 'execute')
+select 'T52 anon puede ver la ocupación y firmar: ' || has_function_privilege('anon', 'public.ocupacion(uuid,date,date)', 'execute')
   || ' · ' || has_function_privilege('anon', 'public.consentimiento_firmar(text,jsonb,text)', 'execute') || '   (esperado true · true)';
 set role authenticated;
 select set_config('request.jwt.claim.sub', :u_sergio, false);
@@ -319,7 +318,7 @@ set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 select 'T59 el cliente ve: ' || (senal_ver(:'tks') ->> 'bizum') || ' · ' || (senal_ver(:'tks') ->> 'importe_cents') || ' · ' || (senal_ver(:'tks') ->> 'concepto')
   || '   (esperado 600 123 456 · 5000 · Señal Marta <fecha>)';
-select 'T60 avisa del Bizum: ' || senal_avisar(:'tks') || ' · otra vez: ' || senal_avisar(:'tks') || '   (esperado true · otra vez: false)';
+select 'T60 avisa del Bizum: ' || senal_avisar(:'tks')::text || ' · otra vez: ' || senal_avisar(:'tks')::text || '   (esperado true · otra vez: false)';
 -- anon no lee el Bizum de los tatuadores ni las tarjetas, ni activa avisos.
 select bizum from tatuadores;
 select count(*) from tarjetas_regalo;

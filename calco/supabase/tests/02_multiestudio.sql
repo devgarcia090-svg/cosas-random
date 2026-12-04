@@ -279,3 +279,138 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', :u_rec, false) \g /dev/null
 select prueba('M19d recepción de demo la confirma', intenta(format('select senal_confirmar(%L)', :'senal')), '1');
 reset role;
+
+-- ================================================ público por estudio (0018) ==
+\set u_respo '''00000000-0000-4000-8000-0000000000e9'''
+-- valor(): el primer valor que devuelve una consulta, como texto; si falla, «error <sqlstate>».
+create or replace function public.valor(p_sql text) returns text language plpgsql as $$
+declare v text;
+begin
+  execute p_sql into v; return v;
+exception when others then return 'error ' || sqlstate;
+end $$;
+grant execute on function public.valor(text) to anon, authenticated;
+
+-- Una señal de demo sin avisar ni confirmar (la de M19d ya está confirmada).
+insert into reservas (tatuador_id, fecha, inicio, fin, cliente) values (:ana, current_date + 333, '10:00', '11:00', 'M24');
+insert into senales (reserva_id, tatuador_id, importe_cents) select id, :ana, 1500 from reservas where cliente = 'M24';
+select s.token as tk_senal from senales s join reservas r on r.id = s.reserva_id where r.cliente = 'M24' \gset
+select token as tk_cons from consentimientos where reserva_id = :'r_ana' and firmado_at is null limit 1 \gset
+select id as sol from solicitudes where nombre = 'M Sol' \gset
+-- Un lunes sin cierres (Ana cierra los domingos desde 01).
+select current_date + 35 + (8 - extract(isodow from current_date + 35)::int) % 7 as lunes \gset
+
+set role anon;
+select set_config('request.jwt.claim.sub', '', false) \g /dev/null
+-- M20–M21: datos públicos del estudio por subdominio.
+select prueba('M20 estudio_publico(''DEMO '') es demo', valor($$select estudio_publico('DEMO ') ->> 'nombre'$$), 'Estudio Demo');
+select prueba('M20 trae sus 2 tatuadores', valor($$select jsonb_array_length(estudio_publico('demo') -> 'tatuadores')$$), '2');
+select prueba('M20 no trae las notas internas', valor($$select estudio_publico('demo') ? 'notas'$$), 'false');
+select prueba('M21 estudio_publico(''nada'') es null', valor($$select estudio_publico('nada')$$), null);
+-- M23: la ocupación es la del estudio que se pide.
+select prueba('M23 control: ocupacion de demo trae la reserva de Ana',
+  valor(format($$select count(*) > 0 from ocupacion(%L, current_date + 280, current_date + 320) where tatuador_id = %L$$, :demo, :ana)), 'true');
+select prueba('M23 ocupacion de «otro» no trae reservas de Ana',
+  valor(format($$select count(*) from ocupacion(%L, current_date + 280, current_date + 320) where tatuador_id = %L$$, :otro, :ana)), '0');
+-- Lectura anónima por estudio (T8 de 01 lo hace igual).
+select prueba('M30 control: anon ve los tatuadores de demo', cuenta(format('select count(*) from tatuadores where estudio_id = %L', :demo)), '2');
+select prueba('M30 control: anon ve horarios de Ana', cuenta(format('select count(*) from horarios where tatuador_id = %L', :ana)) <> '0', true);
+select prueba('M30 control: anon ve cierres de Ana', cuenta(format('select count(*) from (select id from cierres where tatuador_id = %L) c', :ana)) <> '0', true);
+select prueba('M30 control: anon ve la galería de Ana', cuenta(format('select count(*) from (select id from galeria where tatuador_id = %L and estudio_id = %L) g', :ana, :demo)) <> '0', true);
+select prueba('M30 control: dia_abierto de Ana un lunes', valor(format('select dia_abierto(%L, %L)', :ana, :'lunes')), 'true');
+-- M28: el límite de solicitudes por contacto es de cada estudio.
+select prueba('M28 control: solicitud a Rita',
+  intenta(format($$insert into solicitudes (tatuador_id, nombre, contacto, idea, acepta_privacidad) values (%L, 'M28', '699000028', 'idea idea', true)$$, :rita)), '1');
+select prueba('M28 el mismo contacto pide cita en demo',
+  intenta(format($$insert into solicitudes (tatuador_id, nombre, contacto, idea, acepta_privacidad) values (%L, 'M28', '699000028', 'idea idea', true)$$, :ana)), '1');
+select prueba('M28 control: y otra vez en demo, no',
+  intenta(format($$insert into solicitudes (tatuador_id, nombre, contacto, idea, acepta_privacidad) values (%L, 'M28', '699000028', 'idea idea', true)$$, :leo)), 'error 54000');
+reset role;
+-- Solo los tatuadores dados de alta.
+update tatuadores set baja = current_date - 1 where id = :leo;
+set role anon;
+select prueba('M20 un tatuador de baja no sale', valor($$select jsonb_array_length(estudio_publico('demo') -> 'tatuadores')$$), '1');
+reset role;
+update tatuadores set baja = null where id = :leo;
+
+-- Con demo inactivo: nada público de demo.
+update estudios set activo = false where id = :demo;
+set role anon;
+select prueba('M22 demo inactivo: estudio_publico(''demo'') es null', valor($$select estudio_publico('demo')$$), null);
+select prueba('M22 demo inactivo: ocupacion de demo vacía',
+  valor(format($$select count(*) from ocupacion(%L, current_date + 280, current_date + 320)$$, :demo)), '0');
+select prueba('M24 demo inactivo: senal_ver', valor(format($$select senal_ver(%L) ->> 'error'$$, :'tk_senal')), 'no_disponible');
+select prueba('M24 demo inactivo: senal_avisar', valor(format($$select senal_avisar(%L) ->> 'error'$$, :'tk_senal')), 'no_disponible');
+select prueba('M24 demo inactivo: consentimiento_ver', valor(format($$select consentimiento_ver(%L) ->> 'error'$$, :'tk_cons')), 'no_disponible');
+select prueba('M25 demo inactivo: anon pide cita a Ana',
+  intenta(format($$insert into solicitudes (tatuador_id, nombre, contacto, idea, acepta_privacidad) values (%L, 'M25', '699000025', 'idea idea', true)$$, :ana)), 'error 42501');
+select prueba('M26 demo inactivo: consentimiento_firmar',
+  valor(format($$select consentimiento_firmar(%L, '{"nombre": "M26", "dni": "1"}', 'data:image/png;base64,AAAA') ->> 'error'$$, :'tk_cons')), 'no_disponible');
+select prueba('M30 demo inactivo: anon ve tatuadores de demo', cuenta(format('select count(*) from (select id from tatuadores where id in (%L, %L)) t', :ana, :leo)), '0');
+select prueba('M30 demo inactivo: anon ve horarios de Ana', cuenta(format('select count(*) from horarios where tatuador_id = %L', :ana)), '0');
+select prueba('M30 demo inactivo: anon ve cierres de Ana', cuenta(format('select count(*) from (select id from cierres where tatuador_id = %L) c', :ana)), '0');
+select prueba('M30 demo inactivo: anon ve la galería de Ana', cuenta(format('select count(*) from (select id from galeria where tatuador_id = %L) g', :ana)), '0');
+select prueba('M30 demo inactivo: dia_abierto de Ana', valor(format('select dia_abierto(%L, %L)', :ana, :'lunes')), 'false');
+reset role;
+select prueba('M26 el consentimiento sigue sin firmar', (select firmado_at from consentimientos where token = :'tk_cons'), null::timestamptz);
+select prueba('M24 la señal no queda avisada', (select avisada_at from senales where token = :'tk_senal'), null::timestamptz);
+update estudios set activo = true where id = :demo;
+
+-- ============================================================ avisos ==
+-- net.http_post apunta lo que se enviaría.
+create table net.enviados (url text, body jsonb);
+create or replace function net.http_post(url text, body jsonb, headers jsonb) returns bigint language sql as $$
+  insert into net.enviados values (url, body); select 1::bigint
+$$;
+insert into push_config (url, secreto) values ('https://avisos.test', 's') on conflict (id) do nothing;
+insert into avisos_config (bot_token, bot_usuario) values ('t', 'bot') on conflict (id) do nothing;
+insert into suscripciones_push (endpoint, p256dh, auth, user_id, mostrador, estudio_id) values
+  ('https://push.test/mostrador-demo', 'k', 'a', :u_rec, true, :demo),
+  ('https://push.test/mostrador-otro', 'k', 'a', :u_reco, true, :otro);
+
+-- M27: los avisos de un tatuador llegan al mostrador de su estudio, no al de otros.
+select enviar_push(:ana, 'M27', 'texto');
+select prueba('M27 control: el mostrador de demo recibe el aviso de Ana',
+  (select body -> 'subs' @> '[{"endpoint": "https://push.test/mostrador-demo"}]' from net.enviados where body ->> 'titulo' = 'M27'), true);
+select prueba('M27 el mostrador de «otro» no recibe avisos de Ana',
+  (select body -> 'subs' @> '[{"endpoint": "https://push.test/mostrador-otro"}]' from net.enviados where body ->> 'titulo' = 'M27'), false);
+
+-- M31: el Telegram lleva el nombre del estudio del tatuador.
+select avisar(:ana, 'M31', 'x', 'M31 hola');
+select prueba('M31 el Telegram de Ana lleva «Estudio Demo»',
+  (select bool_or(body ->> 'text' like '%Estudio Demo%') from net.enviados where body ->> 'text' like 'M31 hola%'), true);
+
+-- M32: el resumen diario es solo de los estudios activos.
+delete from net.enviados;
+select resumen_diario(true) \g /dev/null
+select prueba('M32 control: resumen a Ana con demo activo', (select count(*) from net.enviados where body ->> 'text' like 'Buenos días, Ana%'), 1::bigint);
+delete from net.enviados;
+update estudios set activo = false where id = :demo;
+select resumen_diario(true) \g /dev/null
+select prueba('M32 demo inactivo: sin resumen a Ana', (select count(*) from net.enviados where body ->> 'text' like 'Buenos días, Ana%'), 0::bigint);
+update estudios set activo = true where id = :demo;
+
+-- ================================================ responsable (0018) ==
+-- M29: la responsable puede lo mismo que recepción en las funciones.
+insert into reservas (tatuador_id, fecha, inicio, fin, cliente) values (:leo, current_date + 331, '10:00', '11:00', 'M29');
+insert into senales (reserva_id, tatuador_id, importe_cents) select id, :leo, 1500 from reservas where cliente = 'M29';
+select s.id as senal_leo from senales s join reservas r on r.id = s.reserva_id where r.cliente = 'M29' \gset
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
+select prueba('M29 la responsable acepta una solicitud',
+  valor(format($$select aceptar_solicitud(%L, current_date + 332, '10:00', '11:00') is not null$$, :'sol')), 'true');
+select prueba('M29 la responsable confirma una señal', intenta(format('select senal_confirmar(%L)', :'senal_leo')), '1');
+select prueba('M29 la responsable activa los avisos', intenta($$select push_guardar('https://push.test/m29', 'k', 'a')$$), '1');
+reset role;
+select prueba('M29 sus avisos son de mostrador en demo',
+  (select mostrador and estudio_id = :demo from suscripciones_push where endpoint = 'https://push.test/m29'), true);
+
+-- ============================================ M10 con recepción y responsable de «otro» ==
+insert into auth.users (id, email) values (:u_respo, 'respo@test') on conflict do nothing;
+insert into miembros (user_id, estudio_id, rol) values (:u_respo, :otro, 'responsable') on conflict do nothing;
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_reco, false) \g /dev/null
+select prueba('M10 recepción de «otro»: ' || tabla, pg_temp.ve(tabla, filtro), 'nada') from casos;
+select set_config('request.jwt.claim.sub', :u_respo, false) \g /dev/null
+select prueba('M10 responsable de «otro»: ' || tabla, pg_temp.ve(tabla, filtro), 'nada') from casos;
+reset role;
