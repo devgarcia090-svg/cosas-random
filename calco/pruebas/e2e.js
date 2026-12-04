@@ -227,7 +227,7 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   await p.fill('#alta-t1-nombre', 'Iker').catch(() => {}); await p.fill('#alta-t1-slug', 'iker').catch(() => {});
   await p.fill('#alta-responsable', 'jefa@nuevo.test').catch(() => {});
   await p.getByRole('button', { name: 'Crear estudio' }).click().catch(() => {});
-  await p.getByText('Contraseña provisional de').first().waitFor({ timeout: 8000 }).catch(() => {});
+  await p.getByText('Estudio creado y activado').waitFor({ timeout: 8000 }).catch(() => {});
   reg = await registro();
   const pasos = reg.slice(reg.findIndex((l) => l.startsWith('ADMIN admin_crear_estudio'))).filter((l) => /^(ADMIN|CUENTAS)/.test(l));
   ok('el alta va en orden: crear, 2 tatuadores, 2 cuentas y activar',
@@ -235,6 +235,15 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
     && pasos[5].includes('"p_activo":true'));
   ok('y se ven dos contraseñas provisionales', ((await texto(p)).match(/Contraseña provisional de/g) || []).length === 2);
   await foto(p, 'admin');
+  // La cuenta de un tatuador que ya está de alta se crea desde «Editar».
+  await demo.getByLabel('Correo', { exact: true }).fill('leo@test').catch(() => {});
+  await demo.getByLabel('Rol').selectOption('tatuador').catch(() => {});
+  await demo.locator('select[name=tatuador]').selectOption({ label: 'Leo' }).catch(() => {});
+  await demo.getByRole('button', { name: 'Añadir cuenta' }).click().catch(() => {});
+  await demo.getByText('Contraseña provisional de leo@test').waitFor({ timeout: 8000 }).catch(() => {});
+  reg = await registro();
+  ok('«Añadir cuenta» de Leo: CUENTAS con rol tatuador y su id', reg.some((l) => l.startsWith('CUENTAS') && l.includes('"rol":"tatuador"') && l.includes('"tatuador_id":"b"')));
+  ok('y se ve su contraseña provisional', (await texto(p)).includes('Contraseña provisional de leo@test'));
 
   // 12) Un tatuador dado de baja con la sesión abierta no se queda en «Cargando…».
   await p.getByRole('button', { name: 'Cerrar sesión' }).click().catch(() => {});
@@ -250,7 +259,7 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   // El 503 provocado en el paso 10 no cuenta.
   // Tampoco el 409 del subdominio repetido del paso 11b.
   const provocado = (e) => (e.includes('503') && /\/rpc\/mi_estudio|\/panel\/\?estudio=demo/.test(e))
-    || (e.includes('409') && /\/rpc\/admin_estudio_guardar|\/admin\//.test(e));
+    || (e.includes('409') && e.includes('/rpc/admin_estudio_guardar'));
   const otros = errs.filter((e) => !provocado(e));
   ok('0 errores en la consola', otros.length === 0);
   if (otros.length) console.log(otros);

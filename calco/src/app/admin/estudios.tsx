@@ -18,10 +18,13 @@ const cuota = (cents: number) => formatoCuota.format(cents / 100);
 const fecha = (f: string) => deIso(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
 const mesActual = () => hoy().slice(0, 7);
 
-/** El mensaje de un error de RPC: con código, lo rechazó la base de datos; sin él, no llegó. */
-export function errorRpc(error: { code?: string; message: string }) {
-  if (error.code === '23505') return 'Ese subdominio ya lo usa otro estudio';
-  if (error.code === '23514') return 'Subdominio no válido o reservado';
+/**
+ * El mensaje de un error de RPC: con código, lo rechazó la base de datos; sin él, no llegó.
+ * 23505 y 23514 son del subdominio al guardar o crear un estudio, y del slug al dar de alta un tatuador.
+ */
+export function errorRpc(error: { code?: string; message: string }, de: 'estudio' | 'tatuador' = 'estudio') {
+  if (error.code === '23505') return de === 'estudio' ? 'Ese subdominio ya lo usa otro estudio' : 'Ese slug ya lo usa otro tatuador del estudio';
+  if (error.code === '23514') return de === 'estudio' ? 'Subdominio no válido o reservado' : 'Slug no válido o reservado';
   return error.code ? error.message : 'No llegó al servidor. Revisa la conexión y vuelve a intentarlo.';
 }
 
@@ -45,16 +48,16 @@ export function Claves({ claves }: { claves: Clave[] }) {
 }
 
 function ClaveCopiable({ c }: { c: Clave }) {
-  const [copiado, setCopiado] = useState(false);
+  const [copiado, setCopiado] = useState('');
   const texto = `Contraseña provisional de ${c.email}: ${c.clave}. Cámbiala al entrar.`;
   return (
     <li role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ok/50 bg-elevada px-4 py-3 text-sm">
       <span className="min-w-0 break-all select-all">
         Contraseña provisional de {c.email}: <span className="font-semibold tabular-nums">{c.clave}</span>. Cámbiala al entrar.
       </span>
-      <button type="button" onClick={() => navigator.clipboard.writeText(texto).then(() => setCopiado(true))}
+      <button type="button" onClick={() => navigator.clipboard.writeText(texto).then(() => setCopiado('Copiado'), () => setCopiado('Cópiala a mano'))}
         className="shrink-0 rounded-full border border-borde px-3 py-1.5 text-xs font-semibold hover:border-tenue">
-        {copiado ? 'Copiado' : 'Copiar'}
+        {copiado || 'Copiar'}
       </button>
     </li>
   );
@@ -154,6 +157,7 @@ function TarjetaEstudio({ e, onCambio }: { e: EstudioAdmin; onCambio: () => void
 
 function DatosEstudio({ e, onCambio }: { e: EstudioAdmin; onCambio: () => void }) {
   const [error, setError] = useState('');
+  const [guardado, setGuardado] = useState(false);
   const [guardando, setGuardando] = useState(false);
 
   async function guardar(ev: React.FormEvent<HTMLFormElement>) {
@@ -161,11 +165,13 @@ function DatosEstudio({ e, onCambio }: { e: EstudioAdmin; onCambio: () => void }
     const f = new FormData(ev.currentTarget);
     setGuardando(true);
     setError('');
+    setGuardado(false);
     const { error } = await supabase().rpc('admin_estudio_guardar', {
       p_estudio: e.id, p_subdominio: String(f.get('subdominio')), p_activo: f.get('activo') === 'on', p_notas: String(f.get('notas')).trim() || null,
     });
     setGuardando(false);
     if (error) return setError(errorRpc(error));
+    setGuardado(true);
     onCambio();
   }
 
@@ -184,6 +190,7 @@ function DatosEstudio({ e, onCambio }: { e: EstudioAdmin; onCambio: () => void }
         <textarea name="notas" rows={2} defaultValue={e.notas ?? ''} className="campo" />
       </label>
       {error ? <p role="alert" className="text-sm text-aviso">{error}</p> : null}
+      {guardado ? <p role="status" className="text-sm text-ok">Guardado</p> : null}
       <button type="submit" disabled={guardando} className="atardecer self-start rounded-xl px-5 py-2.5 font-semibold text-noche disabled:opacity-60">
         {guardando ? 'Guardando…' : 'Guardar cambios'}
       </button>
@@ -217,7 +224,7 @@ function Tatuadores({ e, onCambio, onClave }: { e: EstudioAdmin; onCambio: () =>
     const { data, error } = await supabase().rpc('admin_tatuador_alta', { p_estudio: e.id, p_nombre: String(f.get('nombre')), p_slug: String(f.get('slug')) });
     if (error) {
       setOcupado(false);
-      return setError(errorRpc(error));
+      return setError(errorRpc(error, 'tatuador'));
     }
     form.reset();
     onCambio();
@@ -288,6 +295,8 @@ function Tatuadores({ e, onCambio, onClave }: { e: EstudioAdmin; onCambio: () =>
 function NuevaCuenta({ e, onClave }: { e: EstudioAdmin; onClave: (c: Clave) => void }) {
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [rol, setRol] = useState('responsable');
+  const activos = e.tatuadores.filter((t) => !t.baja || t.baja > hoy());
 
   async function crear(ev: React.FormEvent<HTMLFormElement>) {
     ev.preventDefault();
@@ -295,29 +304,41 @@ function NuevaCuenta({ e, onClave }: { e: EstudioAdmin; onClave: (c: Clave) => v
     const f = new FormData(form);
     setOcupado(true);
     setError('');
-    const r = await crearCuenta({ estudio_id: e.id, email: String(f.get('email')).trim(), rol: String(f.get('rol')) });
+    const tatuador = rol === 'tatuador' ? { tatuador_id: String(f.get('tatuador')) } : {};
+    const r = await crearCuenta({ estudio_id: e.id, email: String(f.get('email')).trim(), rol, ...tatuador });
     setOcupado(false);
     if (typeof r === 'string') return setError(r);
     form.reset();
+    setRol('responsable');
     onClave(r);
   }
 
   return (
     <form onSubmit={crear} className="flex flex-col gap-3">
       <h4 className="text-xs font-semibold tracking-[0.3em] text-tenue uppercase">Cuentas</h4>
-      <div className="grid gap-2 sm:grid-cols-2 [&>*]:min-w-0">
+      <div className={`grid gap-2 [&>*]:min-w-0 ${rol === 'tatuador' ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
         <label className="flex flex-col gap-1 text-sm font-semibold">
           Correo
           <input name="email" type="email" required autoComplete="off" className="campo" />
         </label>
         <label className="flex flex-col gap-1 text-sm font-semibold">
           Rol
-          <select name="rol" className="campo">
+          <select name="rol" value={rol} onChange={(ev) => setRol(ev.target.value)} className="campo">
             <option value="responsable">Responsable</option>
             <option value="recepcion">Recepción</option>
+            {activos.length ? <option value="tatuador">Tatuador</option> : null}
           </select>
         </label>
+        {rol === 'tatuador' ? (
+          <label className="flex flex-col gap-1 text-sm font-semibold">
+            Tatuador
+            <select name="tatuador" required className="campo">
+              {activos.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+            </select>
+          </label>
+        ) : null}
       </div>
+      {rol === 'tatuador' ? <p className="text-xs text-tenue">Si ese tatuador ya tiene cuenta, Calco no crea otra.</p> : null}
       {error ? <p role="alert" className="text-sm text-aviso">{error}</p> : null}
       <button type="submit" disabled={ocupado} className="self-start rounded-xl border border-borde px-4 py-2.5 text-sm font-semibold hover:border-tenue disabled:opacity-60">
         Añadir cuenta

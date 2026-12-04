@@ -32,7 +32,7 @@ export function Alta({ onCambio, onCerrar }: { onCambio: () => void; onCerrar: (
       ...tatuadores.map((t) => ({ que: `dar de alta a ${t.nombre}`, hacer: async () => {
         const { data, error } = await supabase().rpc('admin_tatuador_alta', { p_estudio: estudio, p_nombre: t.nombre, p_slug: t.slug });
         t.id = data as string;
-        return error ? errorRpc(error) : null;
+        return error ? errorRpc(error, 'tatuador') : null;
       } })),
       ...[
         ...tatuadores.filter((t) => t.email).map((t) => ({ email: t.email, rol: 'tatuador', t })),
@@ -109,7 +109,10 @@ export function Alta({ onCambio, onCerrar }: { onCambio: () => void; onCerrar: (
             <div role="alert" className="flex flex-col gap-1 text-sm text-aviso">
               <p>{error.motivo}</p>
               {error.falta.length ? (
-                <p>Falta {error.falta.join(', ')}. El estudio queda inactivo en la lista: complétalo desde «Editar».</p>
+                <p>
+                  Falta {error.falta.join(', ')}. El estudio queda inactivo en la lista: complétalo desde «Editar».
+                  {claves.length ? ' Copia antes las contraseñas de abajo: al cerrar no se vuelven a ver.' : ''}
+                </p>
               ) : null}
             </div>
           ) : null}
