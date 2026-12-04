@@ -34,14 +34,21 @@ Deno.serve(async (req) => {
         global: { headers: { Authorization: jwt } },
         auth: { persistSession: false, autoRefreshToken: false },
       });
-      const [s, e, r] = await Promise.all([yo.rpc('es_superadmin'), yo.rpc('mi_estudio'), yo.rpc('es_responsable')]);
-      if (s.error || e.error || r.error) return null; // sin sesión (anon no las puede llamar) o JWT caducado
-      return { superadmin: s.data === true, estudio: (e.data as string | null) ?? null, responsable: r.data === true };
+      const [u, s, e, r] = await Promise.all([yo.auth.getUser(jwt.replace(/^Bearer /i, '')),
+        yo.rpc('es_superadmin'), yo.rpc('mi_estudio'), yo.rpc('es_responsable')]);
+      // Sin sesión (anon no puede llamar a las RPC) o JWT caducado.
+      if (u.error || !u.data.user || s.error || e.error || r.error) return null;
+      return { id: u.data.user.id, superadmin: s.data === true, estudio: (e.data as string | null) ?? null, responsable: r.data === true };
     },
     async miembro(userId) {
       const { data, error } = await admin.from('miembros').select('estudio_id, rol').eq('user_id', userId).maybeSingle();
       if (error) throw error;
       return data as { estudio_id: string; rol: Rol } | null;
+    },
+    async esSuperadmin(userId) {
+      const { count, error } = await admin.from('superadmins').select('user_id', { count: 'exact', head: true }).eq('user_id', userId);
+      if (error) throw error;
+      return (count ?? 0) > 0;
     },
     async crearUsuario(email, clave) {
       const { data, error } = await admin.auth.admin.createUser({
@@ -67,6 +74,7 @@ Deno.serve(async (req) => {
     const r = await manejar(cuerpo, deps);
     return Response.json(r.cuerpo, { status: r.status, headers: cabeceras });
   } catch (e) {
-    return Response.json({ error: (e as Error).message ?? 'Error' }, { status: 500, headers: cabeceras });
+    console.error('cuentas', e);
+    return Response.json({ error: 'Algo ha fallado. Prueba otra vez en un momento.' }, { status: 500, headers: cabeceras });
   }
 });

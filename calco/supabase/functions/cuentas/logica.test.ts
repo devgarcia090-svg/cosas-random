@@ -3,9 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { claveTemporal, manejar, permiso, type Deps, type Quien, type Rol } from './logica.ts';
 
-const respA: Quien = { superadmin: false, estudio: 'A', responsable: true };
-const recepA: Quien = { superadmin: false, estudio: 'A', responsable: false };
-const superadmin: Quien = { superadmin: true, estudio: null, responsable: false };
+const respA: Quien = { id: 'u-resp', superadmin: false, estudio: 'A', responsable: true };
+const recepA: Quien = { id: 'u-rec', superadmin: false, estudio: 'A', responsable: false };
+const superadmin: Quien = { id: 'u-super', superadmin: true, estudio: null, responsable: false };
+// Responsable de un estudio inactivo: mi_estudio() da null.
+const respInactivo: Quien = { id: 'u-resp', superadmin: false, estudio: null, responsable: false };
 const crear = (estudio_id: string, rol: Rol, tatuador_id?: string) =>
   ({ accion: 'crear', estudio_id, email: 'x@test', rol, ...(tatuador_id ? { tatuador_id } : {}) }) as const;
 
@@ -14,14 +16,20 @@ type Opciones = {
   miembros?: Record<string, { estudio_id: string; rol: Rol }>;
   crear?: { id: string } | { error: string };
   vincular?: string | null;
+  superadmins?: string[];
+  borrarFalla?: boolean;
 };
 function falsas(o: Opciones = {}) {
   const llamadas: unknown[][] = [];
   const d: Deps = {
     quien: async () => (o.quien === undefined ? respA : o.quien),
     miembro: async (id) => o.miembros?.[id] ?? null,
+    esSuperadmin: async (id) => (o.superadmins ?? []).includes(id),
     crearUsuario: async (email, clave) => (llamadas.push(['crearUsuario', email, clave]), o.crear ?? { id: 'u-nuevo' }),
-    borrarUsuario: async (id) => void llamadas.push(['borrarUsuario', id]),
+    borrarUsuario: async (id) => {
+      llamadas.push(['borrarUsuario', id]);
+      if (o.borrarFalla) throw new Error('auth caído');
+    },
     vincular: async (f) => (llamadas.push(['vincular', f]), o.vincular ?? null),
   };
   return { d, llamadas };
@@ -51,6 +59,8 @@ test('manejar: sin sesión → 401', async () => {
 // ------------------------------------------------------------------- quitar --
 const miembros = {
   rec: { estudio_id: 'A', rol: 'recepcion' as const },
+  tatA: { estudio_id: 'A', rol: 'tatuador' as const },
+  'u-super': { estudio_id: 'A', rol: 'recepcion' as const }, // superadmin que además es recepción de A
   jefa: { estudio_id: 'A', rol: 'responsable' as const },
   recB: { estudio_id: 'B', rol: 'recepcion' as const },
 };
@@ -63,6 +73,47 @@ test('quitar: el responsable no quita una responsable de A ni una recepción de 
   const { d, llamadas } = falsas({ miembros });
   assert.equal((await manejar({ accion: 'quitar', user_id: 'jefa' }, d)).status, 403);
   assert.equal((await manejar({ accion: 'quitar', user_id: 'recB' }, d)).status, 403);
+  assert.deepEqual(llamadas, []);
+});
+
+test('quitar: el responsable no quita un tatuador de A', async () => {
+  const { d, llamadas } = falsas({ miembros });
+  assert.deepEqual(await manejar({ accion: 'quitar', user_id: 'tatA' }, d),
+    { status: 403, cuerpo: { error: 'Solo Calco quita cuentas de tatuadores y responsables' } });
+  assert.deepEqual(llamadas, []);
+});
+test('quitar: una cuenta que no es de ningún estudio: responsable → 403, superadmin → 400', async () => {
+  const resp = falsas({ miembros });
+  assert.equal((await manejar({ accion: 'quitar', user_id: 'nadie' }, resp.d)).status, 403);
+  const sup = falsas({ quien: superadmin, miembros });
+  assert.equal((await manejar({ accion: 'quitar', user_id: 'nadie' }, sup.d)).status, 400);
+  assert.deepEqual([...resp.llamadas, ...sup.llamadas], []);
+});
+test('quitar: recepción o tatuador no quitan cuentas', async () => {
+  const { d, llamadas } = falsas({ quien: recepA, miembros });
+  assert.equal((await manejar({ accion: 'quitar', user_id: 'rec' }, d)).status, 403);
+  assert.deepEqual(llamadas, []);
+});
+test('quitar: nadie quita la cuenta de un superadmin, aunque sea miembro de un estudio', async () => {
+  const resp = falsas({ miembros, superadmins: ['u-super'] });
+  assert.deepEqual(await manejar({ accion: 'quitar', user_id: 'u-super' }, resp.d),
+    { status: 403, cuerpo: { error: 'Esa cuenta es de la administración de Calco' } });
+  const otro = falsas({ quien: { ...superadmin, id: 'u-super2' }, miembros, superadmins: ['u-super', 'u-super2'] });
+  assert.equal((await manejar({ accion: 'quitar', user_id: 'u-super' }, otro.d)).status, 403);
+  assert.deepEqual([...resp.llamadas, ...otro.llamadas], []);
+});
+test('quitar: nadie quita su propia cuenta', async () => {
+  const sup = falsas({ quien: superadmin, miembros, superadmins: ['u-super'] });
+  assert.deepEqual(await manejar({ accion: 'quitar', user_id: 'u-super' }, sup.d),
+    { status: 403, cuerpo: { error: 'No puedes quitar tu propia cuenta' } });
+  const resp = falsas({ miembros: { ...miembros, 'u-resp': { estudio_id: 'A', rol: 'responsable' } } });
+  assert.equal((await manejar({ accion: 'quitar', user_id: 'u-resp' }, resp.d)).status, 403);
+  assert.deepEqual([...sup.llamadas, ...resp.llamadas], []);
+});
+test('responsable de un estudio inactivo (estudio null) → 403', async () => {
+  const { d, llamadas } = falsas({ quien: respInactivo, miembros });
+  assert.equal((await manejar(crear('A', 'recepcion'), d)).status, 403);
+  assert.equal((await manejar({ accion: 'quitar', user_id: 'rec' }, d)).status, 403);
   assert.deepEqual(llamadas, []);
 });
 
@@ -98,12 +149,30 @@ test('crear: correo que ya tiene cuenta → 409 y no vincula', async () => {
   assert.deepEqual(r, { status: 409, cuerpo: { error: 'Ese correo ya tiene cuenta en Calco' } });
   assert.deepEqual(llamadas.map((l) => l[0]), ['crearUsuario']);
 });
-test('crear: si falla el vínculo, borra el usuario nuevo → 400', async () => {
+test('crear: si falla el vínculo, borra el usuario nuevo → 400 sin el error interno', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
   const { d, llamadas } = falsas({ vincular: 'violates foreign key' });
   const r = await manejar({ accion: 'crear', estudio_id: 'A', email: 'b@test', rol: 'recepcion' }, d);
   assert.equal(r.status, 400);
+  assert.doesNotMatch(String(r.cuerpo.error), /foreign/);
   assert.deepEqual(llamadas.map((l) => l[0]), ['crearUsuario', 'vincular', 'borrarUsuario']);
   assert.deepEqual(llamadas[2], ['borrarUsuario', 'u-nuevo']);
+  assert.equal(log.mock.callCount(), 1);
+});
+test('crear: si además falla borrar el usuario, responde 400 igual y lo registra', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  const { d } = falsas({ vincular: 'violates foreign key', borrarFalla: true });
+  const r = await manejar({ accion: 'crear', estudio_id: 'A', email: 'b@test', rol: 'recepcion' }, d);
+  assert.equal(r.status, 400);
+  assert.equal(log.mock.callCount(), 2);
+});
+test('crear: otro error de Auth → 400 sin el texto interno', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { d, llamadas } = falsas({ crear: { error: 'Database error saving new user' } });
+  const r = await manejar({ accion: 'crear', estudio_id: 'A', email: 'b@test', rol: 'recepcion' }, d);
+  assert.equal(r.status, 400);
+  assert.doesNotMatch(String(r.cuerpo.error), /Database/);
+  assert.deepEqual(llamadas.map((l) => l[0]), ['crearUsuario']);
 });
 test('crear: tatuador sin tatuador_id → 400; recepción con tatuador_id → 400', async () => {
   const { d, llamadas } = falsas({ quien: superadmin });

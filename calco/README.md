@@ -169,6 +169,9 @@ npx supabase functions deploy cuentas
 ```
 
 Su lógica se prueba sin red con `npm run test:unidad`.
+Solo admite peticiones (CORS) desde `https://calco.app` y `https://*.calco.app`:
+para probarla en local con `supabase functions serve` desde otro origen hay que
+añadirlo en `cors()` de `index.ts`.
 
 ## Otro estudio
 

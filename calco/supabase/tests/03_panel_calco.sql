@@ -196,6 +196,12 @@ select admin_crear_estudio('{"subdominio":"nuevo","nombre":"Nuevo"}') as nuevo \
 select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
 select prueba('M60 crear estudio como responsable',
   valor($$select admin_crear_estudio('{"subdominio":"nuevo2","nombre":"Nuevo 2"}')$$), 'error 42501');
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select prueba('M60 crear estudio con el nombre en blanco',
+  valor($$select admin_crear_estudio('{"subdominio":"nuevo2","nombre":"   "}')$$), 'error 22023');
+select prueba('M60 crear estudio sin nombre',
+  valor($$select admin_crear_estudio('{"subdominio":"nuevo2"}')$$), 'error 22023');
+select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
 reset role;
 select prueba('M60 «nuevo» creado e inactivo',
   (select subdominio || ' ' || nombre || ' ' || activo from estudios where id = :'nuevo'), 'nuevo Nuevo false');
@@ -208,6 +214,11 @@ select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
 select admin_tatuador_alta(:'nuevo', 'Bea', 'bea') as bea \gset
 select prueba('M61 slug «panel»', valor(format($$select admin_tatuador_alta(%L, 'Panel', 'panel')$$, :'nuevo')), 'error 23514');
 select prueba('M61 slug «bea» repetido', valor(format($$select admin_tatuador_alta(%L, 'Bea', 'bea')$$, :'nuevo')), 'error 23505');
+select prueba('M61 alta en un estudio que no existe',
+  valor($$select admin_tatuador_alta('00000000-0000-4000-8000-00000000dead', 'Bea', 'bea')$$), 'error 22023');
+select prueba('M61 alta con el nombre en blanco',
+  valor(format($$select admin_tatuador_alta(%L, '  ', 'blanco')$$, :'nuevo')), 'error 22023');
+select prueba('M61 alta sin nombre', valor(format($$select admin_tatuador_alta(%L, null, 'blanco')$$, :'nuevo')), 'error 22023');
 reset role;
 select prueba('M61 Bea de alta hoy en «nuevo»',
   (select nombre || ' ' || slug || ' ' || (alta = current_date) || ' ' || coalesce(baja::text, '-')

@@ -32,6 +32,7 @@ language plpgsql security definer set search_path = public as $$
 declare v uuid;
 begin
   if not es_superadmin() then raise exception 'Solo la administración de Calco' using errcode = '42501'; end if;
+  if coalesce(trim(p_datos ->> 'nombre'), '') = '' then raise exception 'Falta el nombre' using errcode = '22023'; end if;
   insert into estudios (subdominio, nombre, nombre_corto, ciudad, region, telefono, activo)
   values (lower(trim(p_datos ->> 'subdominio')), trim(p_datos ->> 'nombre'), nullif(trim(p_datos ->> 'nombre_corto'), ''),
           nullif(trim(p_datos ->> 'ciudad'), ''), nullif(trim(p_datos ->> 'region'), ''),
@@ -47,6 +48,10 @@ language plpgsql security definer set search_path = public as $$
 declare v uuid;
 begin
   if not es_superadmin() then raise exception 'Solo la administración de Calco' using errcode = '42501'; end if;
+  if not exists (select 1 from estudios where id = p_estudio) then
+    raise exception 'Ese estudio no existe' using errcode = '22023';
+  end if;
+  if coalesce(trim(p_nombre), '') = '' then raise exception 'Falta el nombre' using errcode = '22023'; end if;
   insert into tatuadores (estudio_id, nombre, slug, alta)
   values (p_estudio, trim(p_nombre), lower(trim(p_slug)), current_date)
   returning id into v;

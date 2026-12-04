@@ -4,7 +4,7 @@
 // tatuadores, responsables y cuentas de otro estudio, solo el superadmin.
 
 export type Rol = 'tatuador' | 'recepcion' | 'responsable';
-export type Quien = { superadmin: boolean; estudio: string | null; responsable: boolean };
+export type Quien = { id: string; superadmin: boolean; estudio: string | null; responsable: boolean };
 export type Peticion =
   | { accion: 'crear'; estudio_id: string; email: string; rol: Rol; tatuador_id?: string }
   | { accion: 'quitar'; user_id: string };
@@ -12,6 +12,7 @@ export type Peticion =
 export interface Deps {
   quien(): Promise<Quien | null>; // con el JWT de quien llama
   miembro(userId: string): Promise<{ estudio_id: string; rol: Rol } | null>;
+  esSuperadmin(userId: string): Promise<boolean>;
   crearUsuario(email: string, clave: string): Promise<{ id: string } | { error: 'existe' | string }>;
   borrarUsuario(id: string): Promise<void>;
   vincular(f: { user_id: string; estudio_id: string; rol: Rol; tatuador_id: string | null }): Promise<string | null>; // error o null
@@ -71,6 +72,8 @@ function leer(c: unknown): Peticion | string {
   return { accion: 'crear', estudio_id, email, rol, ...(tatuador_id ? { tatuador_id } : {}) };
 }
 
+const NO_SE_CREA = 'No se ha podido crear la cuenta. Revisa el estudio y el tatuador.';
+
 export async function manejar(cuerpo: unknown, d: Deps): Promise<Respuesta> {
   const q = await d.quien();
   if (!q) return { status: 401, cuerpo: { error: 'Inicia sesión' } };
@@ -78,6 +81,8 @@ export async function manejar(cuerpo: unknown, d: Deps): Promise<Respuesta> {
   if (typeof p === 'string') return { status: 400, cuerpo: { error: p } };
 
   if (p.accion === 'quitar') {
+    if (p.user_id === q.id) return { status: 403, cuerpo: { error: 'No puedes quitar tu propia cuenta' } };
+    if (await d.esSuperadmin(p.user_id)) return { status: 403, cuerpo: { error: 'Esa cuenta es de la administración de Calco' } };
     const objetivo = await d.miembro(p.user_id);
     const no = permiso(q, p, objetivo);
     if (no) return { status: 403, cuerpo: { error: no } };
@@ -92,13 +97,20 @@ export async function manejar(cuerpo: unknown, d: Deps): Promise<Respuesta> {
   const clave = claveTemporal();
   const u = await d.crearUsuario(p.email, clave);
   if ('error' in u) {
-    return u.error === 'existe' ? { status: 409, cuerpo: { error: 'Ese correo ya tiene cuenta en Calco' } }
-                                : { status: 400, cuerpo: { error: u.error } };
+    if (u.error === 'existe') return { status: 409, cuerpo: { error: 'Ese correo ya tiene cuenta en Calco' } };
+    console.error('cuentas: crearUsuario', u.error);
+    return { status: 400, cuerpo: { error: NO_SE_CREA } };
   }
   const error = await d.vincular({ user_id: u.id, estudio_id: p.estudio_id, rol: p.rol, tatuador_id: p.tatuador_id ?? null });
   if (error) {
-    await d.borrarUsuario(u.id);
-    return { status: 400, cuerpo: { error } };
+    console.error('cuentas: vincular', error);
+    // Sin vínculo la cuenta no sirve: se borra (y si no se puede, queda en el registro).
+    try {
+      await d.borrarUsuario(u.id);
+    } catch (e) {
+      console.error('cuentas: borrarUsuario', u.id, e);
+    }
+    return { status: 400, cuerpo: { error: NO_SE_CREA } };
   }
   return { status: 200, cuerpo: { email: p.email, clave } };
 }
