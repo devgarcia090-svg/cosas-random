@@ -10,8 +10,8 @@ import { Salir, SinComprobar } from '../panel/panel';
 import { useSesion } from '../panel/sesion';
 import { Estudios } from './estudios';
 
-/** Administración de Calco: solo en calco.app y solo para el superadmin. */
-export function Admin() {
+/** Administración de Calco: solo en calco.app y solo para el superadmin. Sin `children`, la lista de estudios. */
+export function Admin({ children }: { children?: React.ReactNode }) {
   // EstudioProvider no pinta /admin/ hasta estar en el navegador: aquí ya hay location.
   if (subdominioDe(location.hostname)) {
     return (
@@ -21,10 +21,10 @@ export function Admin() {
       </main>
     );
   }
-  return <AdminCalco />;
+  return <AdminCalco>{children}</AdminCalco>;
 }
 
-function AdminCalco() {
+function AdminCalco({ children }: { children?: React.ReactNode }) {
   const sesion = useSesion();
   if (sesion.cargando) return <p className="gutter py-10 text-tenue">Cargando…</p>;
   if (!sesion.sesion) return <Login titulo="Administración de Calco" texto="Entra con tu cuenta de la administración." />;
@@ -45,11 +45,13 @@ function AdminCalco() {
   if (sesion.debeCambiarClave) return <CambiarClave email={sesion.sesion.user.email ?? ''} />;
   return (
     <>
-      <Cabecera derecha={<Salir />} />
-      <main className="gutter mx-auto flex w-full max-w-3xl flex-col gap-6 py-6">
-        <Estudios />
-        <BotTelegram />
-      </main>
+      <div className="no-imprimir"><Cabecera derecha={<Salir />} /></div>
+      {children ?? (
+        <main className="gutter mx-auto flex w-full max-w-3xl flex-col gap-6 py-6">
+          <Estudios />
+          <BotTelegram />
+        </main>
+      )}
     </>
   );
 }

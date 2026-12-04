@@ -24,3 +24,9 @@ export async function quitarCuenta(userId: string): Promise<string | null> {
   const r = await cuentas({ accion: 'quitar', user_id: userId });
   return typeof r === 'string' ? r : null;
 }
+
+/** Borra un estudio entero (desactivado; `confirmacion`: su subdominio tal cual): lo borrado y lo que quedó pendiente, o el motivo por el que no. */
+export async function borrarEstudio(estudioId: string, confirmacion: string): Promise<{ fotos: number; cuentas: number; pendiente: string[] } | string> {
+  const r = await cuentas<{ fotos: number; cuentas: number; pendiente: string[] }>({ accion: 'borrar_estudio', estudio_id: estudioId, confirmacion });
+  return typeof r === 'string' ? r : r.data;
+}
