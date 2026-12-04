@@ -244,7 +244,7 @@ test('borrar_estudio: si falla una cuenta, sigue con las demás y con Storage, y
     ['borrarEstudioBD', 'E'], ['borrarUsuario', 'u1'], ['borrarUsuario', 'u2'],
     ['borrarCarpeta', 'referencias'], ['borrarCarpeta', 'galeria'],
   ]);
-  assert.ok(log.mock.calls.some((c) => c.arguments.includes('E')));
+  assert.ok(log.mock.calls.some((c) => (c.arguments as unknown[]).includes('E')));
 });
 test('borrar_estudio: si falla una carpeta, sigue con la otra y la deja pendiente', async (t) => {
   t.mock.method(console, 'error', () => {});
