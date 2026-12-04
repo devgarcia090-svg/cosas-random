@@ -22,7 +22,6 @@ type Props = {
   onMes: (anio: number, mes: number) => void;
   version: number;
   onCambio: (fecha?: string) => void;
-  soloLectura: boolean;
   editar: (r: Reserva, cerrar: () => void) => React.ReactNode;
 };
 
@@ -45,7 +44,7 @@ function useDatosFacturacion(tatuadorId: string, anio: number, version: number) 
   return { reservas, pagos, deudas };
 }
 
-export function Facturacion({ yo, anio, mes, onMes, version, onCambio, soloLectura, editar }: Props) {
+export function Facturacion({ yo, anio, mes, onMes, version, onCambio, editar }: Props) {
   const { reservas, pagos, deudas } = useDatosFacturacion(yo.id, anio, version);
   const [editando, setEditando] = useState<string | null>(null);
   const prefijo = `${anio}-${String(mes + 1).padStart(2, '0')}-`;
@@ -85,7 +84,7 @@ export function Facturacion({ yo, anio, mes, onMes, version, onCambio, soloLectu
         <DesgloseFormas pagos={pagosMes} />
       </div>
 
-      <Deudas deudas={deudas} yo={yo} soloLectura={soloLectura} onCambio={() => onCambio()} />
+      <Deudas deudas={deudas} yo={yo} onCambio={() => onCambio()} />
 
       <div className="flex flex-col gap-3">
         <h3 className="text-xs font-semibold tracking-[0.3em] text-tenue uppercase">Citas del mes</h3>
@@ -97,7 +96,7 @@ export function Facturacion({ yo, anio, mes, onMes, version, onCambio, soloLectu
                   <>
                     <div className="flex items-center justify-between gap-3">
                       <span className="font-semibold">{diaCorto(r.fecha)} · {r.cliente || 'Sin nombre'}</span>
-                      {soloLectura ? null : <button type="button" onClick={() => setEditando(r.id)} className="text-xs font-semibold underline underline-offset-2">Editar</button>}
+                      <button type="button" onClick={() => setEditando(r.id)} className="text-xs font-semibold underline underline-offset-2">Editar</button>
                     </div>
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-tenue">{r.precio_cents === null ? 'Sin precio' : `${euros(r.precio_cents)} − ${euros(r.entregado_cents)}`}</span>
@@ -107,8 +106,8 @@ export function Facturacion({ yo, anio, mes, onMes, version, onCambio, soloLectu
                           : <span className="text-naranja">Falta {euros(r.falta_cents ?? 0)}</span>}
                       </span>
                     </div>
-                    {soloLectura ? null : <AccionesPago r={r} onHecho={() => onCambio()} />}
-                    <HistorialPagos key={`${r.id}-${r.entregado_cents}`} r={r} tatuador={yo} soloLectura={soloLectura} onCambio={() => onCambio()} />
+                    <AccionesPago r={r} onHecho={() => onCambio()} />
+                    <HistorialPagos key={`${r.id}-${r.entregado_cents}`} r={r} tatuador={yo} onCambio={() => onCambio()} />
                   </>
                 )}
               </li>
@@ -125,7 +124,7 @@ export function Facturacion({ yo, anio, mes, onMes, version, onCambio, soloLectu
 
       <p className="text-xs text-tenue">
         «Estimado» y «Falta» cuentan las citas de este mes; «Cobrado», los pagos recibidos este mes (aunque sean de citas de otro).{' '}
-        {soloLectura ? 'Son los números de este tatuador.' : 'Sólo ves tus números: los de tu compañero son suyos.'}
+        Sólo ves tus números: los de tu compañero son suyos.
       </p>
     </section>
   );
@@ -161,7 +160,7 @@ function DesgloseFormas({ pagos }: { pagos: Pago[] }) {
 }
 
 /** Citas ya pasadas que no están pagadas enteras, de cualquier mes. */
-function Deudas({ deudas, yo, soloLectura, onCambio }: { deudas: Reserva[]; yo: Tatuador; soloLectura: boolean; onCambio: () => void }) {
+function Deudas({ deudas, yo, onCambio }: { deudas: Reserva[]; yo: Tatuador; onCambio: () => void }) {
   const [abierta, setAbierta] = useState<string | null>(null);
   if (!deudas.length) return null;
   const total = deudas.reduce((t, r) => t + (r.falta_cents ?? 0), 0);
@@ -182,7 +181,7 @@ function Deudas({ deudas, yo, soloLectura, onCambio }: { deudas: Reserva[]; yo: 
               </span>
               <span className="shrink-0 font-semibold text-naranja">{euros(r.falta_cents ?? 0)}</span>
             </button>
-            {abierta === r.id && !soloLectura ? (
+            {abierta === r.id ? (
               <>
                 <div className="flex gap-2"><RecordarPago r={r} tatuador={yo} /></div>
                 <AccionesPago r={r} onHecho={onCambio} />

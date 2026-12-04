@@ -7,11 +7,11 @@ import { supabase } from '@/lib/supabase';
 import type { FotoGaleria, Reserva } from '@/lib/types';
 
 /** Publicar en la web las fotos del trabajo terminado de una cita (solo con el permiso de fotos firmado). */
-export function PublicarFotos(props: { r: Reserva; soloLectura: boolean }) {
+export function PublicarFotos(props: { r: Reserva }) {
   return conModulo(useEstudio(), 'galeria') ? <Publicar {...props} /> : null;
 }
 
-function Publicar({ r, soloLectura }: { r: Reserva; soloLectura: boolean }) {
+function Publicar({ r }: { r: Reserva }) {
   const fotos = r.fotos_final ?? [];
   const [permiso, setPermiso] = useState<boolean | null>(null);
   const [publicadas, setPublicadas] = useState<FotoGaleria[]>([]);
@@ -19,7 +19,7 @@ function Publicar({ r, soloLectura }: { r: Reserva; soloLectura: boolean }) {
   const [ocupada, setOcupada] = useState<string | null>(null);
   const [error, setError] = useState('');
   const { id: estudioId } = useEstudio();
-  const hayFotos = fotos.length > 0 && !soloLectura;
+  const hayFotos = fotos.length > 0;
 
   useEffect(() => {
     if (!hayFotos) return;

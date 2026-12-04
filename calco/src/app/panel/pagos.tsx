@@ -144,7 +144,7 @@ function textoRecibo(estudio: Estudio, r: Reserva, pagos: Pago[], tatuador: Tatu
 }
 
 /** Pagos de una reserva (se cargan al abrirlo), con opción de borrar uno y de mandar el recibo. */
-export function HistorialPagos({ r, tatuador, soloLectura, onCambio }: { r: Reserva; tatuador: Tatuador; soloLectura: boolean; onCambio: () => void }) {
+export function HistorialPagos({ r, tatuador, onCambio }: { r: Reserva; tatuador: Tatuador; onCambio: () => void }) {
   const estudio = useEstudio();
   const [pagos, setPagos] = useState<Pago[] | null>(null);
   const [borrar, setBorrar] = useState<string | null>(null);
@@ -186,7 +186,7 @@ export function HistorialPagos({ r, tatuador, soloLectura, onCambio }: { r: Rese
               <span>{fechaCorta(p.fecha)} · <span className="text-tenue">{nombreForma(p.forma)}</span></span>
               <span className="flex items-center gap-3">
                 <b>{euros(p.importe_cents)}</b>
-                {soloLectura ? null : borrar === p.id ? (
+                {borrar === p.id ? (
                   <span className="flex gap-2 text-xs">
                     <button type="button" onClick={() => confirmarBorrado(p.id)} className="font-semibold text-aviso">Borrar</button>
                     <button type="button" onClick={() => setBorrar(null)} className="text-tenue">No</button>
@@ -201,7 +201,7 @@ export function HistorialPagos({ r, tatuador, soloLectura, onCambio }: { r: Rese
       ) : (
         <p className="text-tenue">Sin pagos apuntados.</p>
       )}
-      {soloLectura || !pagos.length ? null : wa ? (
+      {!pagos.length ? null : wa ? (
         <a href={`https://wa.me/${wa}?text=${encodeURIComponent(recibo)}`} target="_blank" rel="noreferrer"
           className="rounded-xl border border-borde px-3 py-2.5 text-center font-semibold hover:border-tenue">
           Mandar recibo por WhatsApp

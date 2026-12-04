@@ -13,11 +13,11 @@ const enlace = (token: string) => `${window.location.origin}/consentimiento/?t=$
 export const fechaFirma = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** Consentimiento informado de una cita: prepararlo, mandarlo o firmarlo aquí, y verlo una vez firmado. */
-export function ConsentimientoCita(props: { r: Reserva; tatuador: Tatuador; soloLectura: boolean }) {
+export function ConsentimientoCita(props: { r: Reserva; tatuador: Tatuador }) {
   return conModulo(useEstudio(), 'consentimientos') ? <ConsentimientoDeCita {...props} /> : null;
 }
 
-function ConsentimientoDeCita({ r, tatuador, soloLectura }: { r: Reserva; tatuador: Tatuador; soloLectura: boolean }) {
+function ConsentimientoDeCita({ r, tatuador }: { r: Reserva; tatuador: Tatuador }) {
   const estudio = useEstudio();
   const [c, setC] = useState<Consentimiento | null | undefined>(undefined);
   const [copiado, setCopiado] = useState(false);
@@ -68,12 +68,11 @@ function ConsentimientoDeCita({ r, tatuador, soloLectura }: { r: Reserva; tatuad
         <span className="text-ok">✓ Cubierto por el consentimiento de la sesión anterior</span>
         <span className="flex gap-3">
           <Link href={`/panel/consentimiento/?id=${c.reutiliza}`} className="font-semibold underline underline-offset-2">Ver</Link>
-          {soloLectura ? null : <button type="button" onClick={() => quitar(c.id)} className="text-tenue underline underline-offset-2">Quitar</button>}
+          <button type="button" onClick={() => quitar(c.id)} className="text-tenue underline underline-offset-2">Quitar</button>
         </span>
       </div>
     );
   }
-  if (soloLectura) return c ? <p className="text-sm text-tenue">Consentimiento pendiente de firmar.</p> : null;
   if (!c) {
     return (
       <>

@@ -25,7 +25,7 @@ export function textoRegalo(estudio: Estudio, t: TarjetaRegalo) {
 }
 
 /** Tarjetas regalo del estudio: venderlas, buscarlas por código, imprimirlas y anularlas. Se canjean al cobrar una cita. */
-export function TarjetasRegalo({ soloLectura }: { soloLectura: boolean }) {
+export function TarjetasRegalo() {
   const estudio = useEstudio();
   const [tarjetas, setTarjetas] = useState<TarjetaRegalo[] | null>(null);
   const [abierto, setAbierto] = useState(false);
@@ -55,11 +55,9 @@ export function TarjetasRegalo({ soloLectura }: { soloLectura: boolean }) {
           <p className="text-sm text-tenue">Del estudio: valen con cualquier tatuador y se canjean al cobrar la cita.</p>
         </div>
         <span className="flex gap-2">
-          {soloLectura ? null : (
-            <button type="button" onClick={() => { setAbierto(true); setVender(true); setNueva(null); }} className="atardecer rounded-xl px-4 py-2.5 text-sm font-semibold text-noche">
-              + Vender tarjeta
-            </button>
-          )}
+          <button type="button" onClick={() => { setAbierto(true); setVender(true); setNueva(null); }} className="atardecer rounded-xl px-4 py-2.5 text-sm font-semibold text-noche">
+            + Vender tarjeta
+          </button>
           {abierto ? null : (
             <button type="button" onClick={() => setAbierto(true)} className="rounded-xl border border-borde px-4 py-2.5 text-sm font-semibold hover:border-tenue">Ver</button>
           )}
@@ -84,7 +82,7 @@ export function TarjetasRegalo({ soloLectura }: { soloLectura: boolean }) {
           </div>
           {lista.length ? (
             <ul className="flex flex-col divide-y divide-borde rounded-xl border border-borde">
-              {lista.map((t) => <Fila key={t.id} t={t} soloLectura={soloLectura} onCambio={cargar} />)}
+              {lista.map((t) => <Fila key={t.id} t={t} onCambio={cargar} />)}
             </ul>
           ) : (
             <p className="text-sm text-tenue">{buscar ? 'No hay ninguna tarjeta con ese código o nombre.' : 'No hay tarjetas activas.'}</p>
@@ -95,7 +93,7 @@ export function TarjetasRegalo({ soloLectura }: { soloLectura: boolean }) {
   );
 }
 
-function Fila({ t, soloLectura, onCambio }: { t: TarjetaRegalo; soloLectura: boolean; onCambio: () => void }) {
+function Fila({ t, onCambio }: { t: TarjetaRegalo; onCambio: () => void }) {
   const [anular, setAnular] = useState(false);
   const estado = t.anulada ? 'Anulada' : t.saldo_cents <= 0 ? 'Gastada' : t.caduca < hoy() ? 'Caducada' : null;
 
@@ -118,7 +116,7 @@ function Fila({ t, soloLectura, onCambio }: { t: TarjetaRegalo; soloLectura: boo
       </span>
       <span className="flex gap-4 text-xs">
         <Link href={`/panel/regalo/?id=${t.id}`} className="font-semibold underline underline-offset-2">Imprimir</Link>
-        {soloLectura || estado ? null : anular ? (
+        {estado ? null : anular ? (
           <>
             <button type="button" onClick={confirmarAnulacion} className="font-semibold text-aviso">Sí, anular</button>
             <button type="button" onClick={() => setAnular(false)} className="text-tenue">No</button>

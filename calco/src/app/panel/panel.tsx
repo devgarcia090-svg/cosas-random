@@ -221,8 +221,8 @@ function Escritorio({ yo, mostrador, responsable = false }: { yo: Tatuador; most
 
         {vista === 'clientes' ? (
           <div className="flex flex-col gap-8">
-            <TarjetasRegalo soloLectura={false} />
-            <Clientes yo={yo} soloLectura={false} publicar={!esMostrador} abierto={ficha} onAbrir={setFicha} version={version} onCambio={recargar} />
+            <TarjetasRegalo />
+            <Clientes yo={yo} publicar={!esMostrador} abierto={ficha} onAbrir={setFicha} version={version} onCambio={recargar} />
           </div>
         ) : vista === 'horario' ? (
           <div className="flex flex-col gap-8">
@@ -231,11 +231,11 @@ function Escritorio({ yo, mostrador, responsable = false }: { yo: Tatuador; most
             <AvisosApp />
             {esMostrador ? null : <AjusteBizum yo={yo} />}
             {esMostrador ? null : <AvisosTelegram />}
-            <EditorHorario yo={yo} horarios={horarios} cierres={cierres} soloLectura={false} onCambio={recargarHorario} />
+            <EditorHorario yo={yo} horarios={horarios} cierres={cierres} onCambio={recargarHorario} />
           </div>
         ) : vista === 'facturacion' ? (
           <Facturacion
-            yo={yo} anio={anio} mes={mes} onMes={cambiarMes} version={version} onCambio={irA} soloLectura={false}
+            yo={yo} anio={anio} mes={mes} onMes={cambiarMes} version={version} onCambio={irA}
             editar={(r, cerrar) => <EditarReserva r={r} onHecho={(fecha) => { cerrar(); if (fecha) irA(fecha); }} />}
           />
         ) : (
@@ -243,7 +243,7 @@ function Escritorio({ yo, mostrador, responsable = false }: { yo: Tatuador; most
             <InstalarApp compacto />
             <AvisosApp compacto />
             {esMostrador ? null : <AvisosTelegram compacto />}
-            <Solicitudes solicitudes={solicitudes} onCambio={recargar} soloLectura={false} />
+            <Solicitudes solicitudes={solicitudes} onCambio={recargar} />
             <Seguimiento yo={yo} version={version} onCambio={recargar} />
 
             <section className="flex flex-col gap-4">
@@ -299,7 +299,6 @@ function Escritorio({ yo, mostrador, responsable = false }: { yo: Tatuador; most
                 <ReservasDelDia
                   tatuador={yo}
                   mia
-                  soloLectura={false}
                   reservas={todas.filter((r) => r.fecha === dia)}
                   onCambio={irA}
                   onMover={(r) => { setHoja(false); setMover(r); }}
@@ -353,7 +352,7 @@ function HojaDia({ titulo, onCerrar, children }: { titulo: string; onCerrar: () 
 
 // ------------------------------------------------------------- solicitudes --
 
-function Solicitudes({ solicitudes, onCambio, soloLectura }: { solicitudes: Solicitud[]; onCambio: () => void; soloLectura: boolean }) {
+function Solicitudes({ solicitudes, onCambio }: { solicitudes: Solicitud[]; onCambio: () => void }) {
   return (
     <section className="flex flex-col gap-3" aria-labelledby="t-solicitudes">
       <h2 id="t-solicitudes" className="flex items-center gap-2 text-xs font-semibold tracking-[0.3em] text-tenue uppercase">
@@ -364,7 +363,7 @@ function Solicitudes({ solicitudes, onCambio, soloLectura }: { solicitudes: Soli
       </h2>
       {solicitudes.length ? (
         <div className="grid gap-3 md:grid-cols-2">
-          {solicitudes.map((s) => <TarjetaSolicitud key={s.id} s={s} onCambio={onCambio} soloLectura={soloLectura} />)}
+          {solicitudes.map((s) => <TarjetaSolicitud key={s.id} s={s} onCambio={onCambio} />)}
         </div>
       ) : (
         <p className="text-sm text-tenue">No tienes solicitudes pendientes. Cuando un cliente pida cita desde la web, aparecerá aquí.</p>
@@ -373,7 +372,7 @@ function Solicitudes({ solicitudes, onCambio, soloLectura }: { solicitudes: Soli
   );
 }
 
-function TarjetaSolicitud({ s, onCambio, soloLectura }: { s: Solicitud; onCambio: () => void; soloLectura: boolean }) {
+function TarjetaSolicitud({ s, onCambio }: { s: Solicitud; onCambio: () => void }) {
   const [modo, setModo] = useState<'ver' | 'dar' | 'rechazar'>('ver');
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -422,7 +421,7 @@ function TarjetaSolicitud({ s, onCambio, soloLectura }: { s: Solicitud; onCambio
       <FotosReferencia rutas={s.fotos} />
       <EnlacesContacto contacto={s.contacto} />
 
-      {soloLectura ? null : modo === 'dar' ? (
+      {modo === 'dar' ? (
         <form onSubmit={darCita} className="flex flex-col gap-3 rounded-xl bg-noche p-3">
           <CamposHorario fecha={s.fecha_preferida ?? hoy()} prefijo={`s-${s.id}`} />
           <CamposPago prefijo={`s-${s.id}`} conSenal />
@@ -456,8 +455,8 @@ function TarjetaSolicitud({ s, onCambio, soloLectura }: { s: Solicitud; onCambio
 
 // ---------------------------------------------------------------- reservas --
 
-function ReservasDelDia({ tatuador, mia, soloLectura, reservas, onCambio, onMover, onFicha }: {
-  tatuador: Tatuador; mia: boolean; soloLectura: boolean; reservas: Reserva[]; onCambio: (fecha?: string) => void;
+function ReservasDelDia({ tatuador, mia, reservas, onCambio, onMover, onFicha }: {
+  tatuador: Tatuador; mia: boolean; reservas: Reserva[]; onCambio: (fecha?: string) => void;
   onMover?: (r: Reserva) => void; onFicha?: (clienteId: string) => void;
 }) {
   const [borrar, setBorrar] = useState<string | null>(null);
@@ -485,7 +484,7 @@ function ReservasDelDia({ tatuador, mia, soloLectura, reservas, onCambio, onMove
             <li key={r.id} className="flex flex-col gap-1.5 rounded-lg bg-noche px-3 py-2.5 text-sm" style={{ borderLeft: `3px solid ${colorDe(tatuador)}` }}>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold tabular-nums">{rango(r)}</span>
-                {mia && !soloLectura ? (
+                {mia ? (
                   borrar === r.id ? (
                     <span className="flex gap-2 text-xs">
                       <button type="button" onClick={() => confirmarBorrado(r.id)} className="font-semibold text-aviso">Sí, borrar</button>
@@ -513,12 +512,12 @@ function ReservasDelDia({ tatuador, mia, soloLectura, reservas, onCambio, onMove
               {r.nota ? <span className="text-tenue whitespace-pre-line">{r.nota}</span> : null}
               {mia ? <FotosReferencia rutas={r.fotos} /> : null}
               {mia ? <EtiquetaPago r={r} /> : null}
-              {mia && !soloLectura ? <Recordatorio r={r} tatuador={tatuador} /> : null}
-              {mia && !soloLectura ? <EnviarCuidados r={r} tatuador={tatuador} onHecho={() => onCambio()} /> : null}
-              {mia && !soloLectura ? <SenalBizum r={r} tatuador={tatuador} onHecho={() => onCambio()} /> : null}
-              {mia && !soloLectura ? <AccionesPago r={r} onHecho={() => onCambio()} /> : null}
-              {mia ? <ConsentimientoCita r={r} tatuador={tatuador} soloLectura={soloLectura} /> : null}
-              {mia ? <HistorialPagos key={`${r.id}-${r.entregado_cents}`} r={r} tatuador={tatuador} soloLectura={soloLectura} onCambio={() => onCambio()} /> : null}
+              {mia ? <Recordatorio r={r} tatuador={tatuador} /> : null}
+              {mia ? <EnviarCuidados r={r} tatuador={tatuador} onHecho={() => onCambio()} /> : null}
+              {mia ? <SenalBizum r={r} tatuador={tatuador} onHecho={() => onCambio()} /> : null}
+              {mia ? <AccionesPago r={r} onHecho={() => onCambio()} /> : null}
+              {mia ? <ConsentimientoCita r={r} tatuador={tatuador} /> : null}
+              {mia ? <HistorialPagos key={`${r.id}-${r.entregado_cents}`} r={r} tatuador={tatuador} onCambio={() => onCambio()} /> : null}
             </li>
           ))}
         </ul>

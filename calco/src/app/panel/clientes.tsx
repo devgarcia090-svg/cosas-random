@@ -16,7 +16,6 @@ import { AccionesPago, HistorialPagos } from './pagos';
 
 type Props = {
   yo: Tatuador;
-  soloLectura: boolean;
   /** Publicar fotos en la galería: solo el propio tatuador (el mostrador no). */
   publicar?: boolean;
   abierto: string | null;
@@ -27,7 +26,7 @@ type Props = {
 
 const diaYMes = (f: string) => deIso(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
 
-export function Clientes({ yo, soloLectura, publicar = true, abierto, onAbrir, version, onCambio }: Props) {
+export function Clientes({ yo, publicar = true, abierto, onAbrir, version, onCambio }: Props) {
   const [clientes, setClientes] = useState<Cliente[] | null>(null);
   const [reservas, setReservas] = useState<Reserva[]>([]);
   const [busca, setBusca] = useState('');
@@ -44,7 +43,7 @@ export function Clientes({ yo, soloLectura, publicar = true, abierto, onAbrir, v
   const citasDe = (id: string) => reservas.filter((r) => r.cliente_id === id);
   const cliente = clientes.find((c) => c.id === abierto);
   if (cliente) {
-    return <Ficha c={cliente} citas={citasDe(cliente.id)} yo={yo} soloLectura={soloLectura} publicar={publicar} onVolver={() => onAbrir(null)} onCambio={onCambio} />;
+    return <Ficha c={cliente} citas={citasDe(cliente.id)} yo={yo} publicar={publicar} onVolver={() => onAbrir(null)} onCambio={onCambio} />;
   }
 
   const q = busca.trim().toLowerCase();
@@ -102,8 +101,8 @@ export function Clientes({ yo, soloLectura, publicar = true, abierto, onAbrir, v
   );
 }
 
-function Ficha({ c, citas, yo, soloLectura, publicar, onVolver, onCambio }: {
-  c: Cliente; citas: Reserva[]; yo: Tatuador; soloLectura: boolean; publicar: boolean; onVolver: () => void; onCambio: () => void;
+function Ficha({ c, citas, yo, publicar, onVolver, onCambio }: {
+  c: Cliente; citas: Reserva[]; yo: Tatuador; publicar: boolean; onVolver: () => void; onCambio: () => void;
 }) {
   const [firmados, setFirmados] = useState<Consentimiento[]>([]);
   const [guardando, setGuardando] = useState(false);
@@ -145,33 +144,29 @@ function Ficha({ c, citas, yo, soloLectura, publicar, onVolver, onCambio }: {
         <Dato titulo="Debe" valor={euros(debe)} tono={debe ? 'text-naranja' : ''} />
       </div>
 
-      {soloLectura ? (
-        c.notas ? <p className="rounded-2xl border border-borde bg-superficie p-4 text-sm whitespace-pre-line">{c.notas}</p> : null
-      ) : (
-        <form key={c.id + c.notas} onSubmit={guardar} className="flex flex-col gap-3 rounded-2xl border border-borde bg-superficie p-4">
+      <form key={c.id + c.notas} onSubmit={guardar} className="flex flex-col gap-3 rounded-2xl border border-borde bg-superficie p-4">
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          Notas
+          <textarea id="ficha-notas" name="notas" rows={3} maxLength={2000} defaultValue={c.notas}
+            placeholder="Alergias, piel, cómo cicatriza, ideas para la próxima pieza…" className="campo" />
+        </label>
+        <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
           <label className="flex flex-col gap-1 text-sm font-semibold">
-            Notas
-            <textarea id="ficha-notas" name="notas" rows={3} maxLength={2000} defaultValue={c.notas}
-              placeholder="Alergias, piel, cómo cicatriza, ideas para la próxima pieza…" className="campo" />
+            Nombre
+            <input id="ficha-nombre" name="nombre" maxLength={80} defaultValue={c.nombre} className="campo" />
           </label>
-          <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
-            <label className="flex flex-col gap-1 text-sm font-semibold">
-              Nombre
-              <input id="ficha-nombre" name="nombre" maxLength={80} defaultValue={c.nombre} className="campo" />
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-semibold">
-              Teléfono o Instagram
-              <input id="ficha-contacto" name="contacto" maxLength={80} defaultValue={c.contacto} className="campo" />
-            </label>
-          </div>
-          <div className="flex items-center gap-3">
-            <button type="submit" disabled={guardando} className="atardecer rounded-xl px-4 py-2.5 text-sm font-semibold text-noche disabled:opacity-60">
-              {guardando ? 'Guardando…' : 'Guardar ficha'}
-            </button>
-            {aviso ? <span role="status" className="text-sm text-tenue">{aviso}</span> : null}
-          </div>
-        </form>
-      )}
+          <label className="flex flex-col gap-1 text-sm font-semibold">
+            Teléfono o Instagram
+            <input id="ficha-contacto" name="contacto" maxLength={80} defaultValue={c.contacto} className="campo" />
+          </label>
+        </div>
+        <div className="flex items-center gap-3">
+          <button type="submit" disabled={guardando} className="atardecer rounded-xl px-4 py-2.5 text-sm font-semibold text-noche disabled:opacity-60">
+            {guardando ? 'Guardando…' : 'Guardar ficha'}
+          </button>
+          {aviso ? <span role="status" className="text-sm text-tenue">{aviso}</span> : null}
+        </div>
+      </form>
 
       <div className="flex flex-col gap-3">
         <h3 className="text-xs font-semibold tracking-[0.3em] text-tenue uppercase">Historial de citas</h3>
@@ -197,10 +192,10 @@ function Ficha({ c, citas, yo, soloLectura, publicar, onVolver, onCambio }: {
                   <FotosReferencia rutas={r.fotos} />
                 </div>
               ) : null}
-              <FotosTrabajo r={r} soloLectura={soloLectura} publicar={publicar} onCambio={onCambio} />
-              {soloLectura ? null : <AccionesPago r={r} onHecho={onCambio} />}
-              <HistorialPagos key={`${r.id}-${r.entregado_cents}`} r={r} tatuador={yo} soloLectura={soloLectura} onCambio={onCambio} />
-              <ConsentimientoCita r={r} tatuador={yo} soloLectura={soloLectura} />
+              <FotosTrabajo r={r} publicar={publicar} onCambio={onCambio} />
+              <AccionesPago r={r} onHecho={onCambio} />
+              <HistorialPagos key={`${r.id}-${r.entregado_cents}`} r={r} tatuador={yo} onCambio={onCambio} />
+              <ConsentimientoCita r={r} tatuador={yo} />
             </li>
           ))}
         </ul>
@@ -230,12 +225,11 @@ function Dato({ titulo, valor, tono = '' }: { titulo: string; valor: string; ton
 }
 
 /** Fotos del tatuaje terminado (hasta 6 por cita), privadas como las de referencia. */
-function FotosTrabajo({ r, soloLectura, publicar, onCambio }: { r: Reserva; soloLectura: boolean; publicar: boolean; onCambio: () => void }) {
+function FotosTrabajo({ r, publicar, onCambio }: { r: Reserva; publicar: boolean; onCambio: () => void }) {
   const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState('');
   const { id: estudioId } = useEstudio();
   const fotos = r.fotos_final ?? [];
-  if (soloLectura && !fotos.length) return null;
 
   async function subir(archivos: File[]) {
     setSubiendo(true);
@@ -255,8 +249,8 @@ function FotosTrabajo({ r, soloLectura, publicar, onCambio }: { r: Reserva; solo
     <div className="flex flex-col gap-1.5">
       <span className="text-xs text-tenue">Trabajo terminado</span>
       <FotosReferencia rutas={fotos} nombre="Foto del tatuaje" />
-      {publicar ? <PublicarFotos r={r} soloLectura={soloLectura} /> : null}
-      {!soloLectura && fotos.length < 6 ? (
+      {publicar ? <PublicarFotos r={r} /> : null}
+      {fotos.length < 6 ? (
         <label className="cursor-pointer self-start rounded-xl border border-dashed border-tenue px-3 py-2 text-xs text-tenue hover:border-texto">
           {subiendo ? 'Subiendo…' : '+ Añadir foto del tatuaje'}
           <input

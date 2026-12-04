@@ -58,7 +58,7 @@ export function AjustesEstudio() {
   const campo = ([c, nombre, ejemplo]: readonly [Campo, string, string]) => (
     <label key={c} className="flex flex-col gap-1 text-sm font-semibold">
       {nombre}
-      <input id={`estudio-${c}`} name={c} required={c === 'nombre'} maxLength={c === 'normativa' ? 300 : 200} defaultValue={fila[c] ?? ''} placeholder={ejemplo} className="campo" />
+      <input id={`estudio-${c}`} name={c} required={c === 'nombre'} maxLength={c === 'normativa' ? 300 : c === 'nombre' ? 80 : 200} defaultValue={fila[c] ?? ''} placeholder={ejemplo} className="campo" />
     </label>
   );
 

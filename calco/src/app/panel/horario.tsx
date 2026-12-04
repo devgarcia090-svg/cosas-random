@@ -8,19 +8,19 @@ import type { Cierre, Horario, Tatuador } from '@/lib/types';
 const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 
 /** Pestaña «Horario»: la semana tipo y los días cerrados (vacaciones, convenciones…). */
-export function EditorHorario({ yo, horarios, cierres, soloLectura, onCambio }: {
-  yo: Tatuador; horarios: Horario[]; cierres: Cierre[]; soloLectura: boolean; onCambio: () => void;
+export function EditorHorario({ yo, horarios, cierres, onCambio }: {
+  yo: Tatuador; horarios: Horario[]; cierres: Cierre[]; onCambio: () => void;
 }) {
   const mios = cierres.filter((c) => c.tatuador_id === yo.id);
   return (
     <div className="flex flex-col gap-8">
-      <Semana key={horarios.map((h) => `${h.dia}${h.abierto}${h.abre}${h.cierra}`).join()} yo={yo} horarios={horarios.filter((h) => h.tatuador_id === yo.id)} soloLectura={soloLectura} onCambio={onCambio} />
-      <Cierres yo={yo} cierres={mios} soloLectura={soloLectura} onCambio={onCambio} />
+      <Semana key={horarios.map((h) => `${h.dia}${h.abierto}${h.abre}${h.cierra}`).join()} yo={yo} horarios={horarios.filter((h) => h.tatuador_id === yo.id)} onCambio={onCambio} />
+      <Cierres yo={yo} cierres={mios} onCambio={onCambio} />
     </div>
   );
 }
 
-function Semana({ yo, horarios, soloLectura, onCambio }: { yo: Tatuador; horarios: Horario[]; soloLectura: boolean; onCambio: () => void }) {
+function Semana({ yo, horarios, onCambio }: { yo: Tatuador; horarios: Horario[]; onCambio: () => void }) {
   const inicial = DIAS.map((_, i) => {
     const h = horarios.find((x) => x.dia === i + 1);
     return { dia: i + 1, abierto: h?.abierto ?? true, abre: h?.abre.slice(0, 5) ?? '10:00', cierra: h?.cierra.slice(0, 5) ?? '21:00' };
@@ -64,7 +64,6 @@ function Semana({ yo, horarios, soloLectura, onCambio }: { yo: Tatuador; horario
                 id={`abierto-${d.dia}`}
                 type="checkbox"
                 checked={d.abierto}
-                disabled={soloLectura}
                 onChange={(e) => cambiar(i, { abierto: e.target.checked })}
                 className="size-5 accent-[var(--color-rosa)]"
               />
@@ -72,9 +71,9 @@ function Semana({ yo, horarios, soloLectura, onCambio }: { yo: Tatuador; horario
             </label>
             {d.abierto ? (
               <span className="flex flex-1 items-center gap-2 text-sm">
-                <input id={`abre-${d.dia}`} type="time" step={900} value={d.abre} disabled={soloLectura} onChange={(e) => cambiar(i, { abre: e.target.value })} aria-label={`${DIAS[i]}, abre a las`} className="campo min-w-0 flex-1 !py-2" />
+                <input id={`abre-${d.dia}`} type="time" step={900} value={d.abre} onChange={(e) => cambiar(i, { abre: e.target.value })} aria-label={`${DIAS[i]}, abre a las`} className="campo min-w-0 flex-1 !py-2" />
                 <span className="text-tenue">a</span>
-                <input id={`cierra-${d.dia}`} type="time" step={900} value={d.cierra} disabled={soloLectura} onChange={(e) => cambiar(i, { cierra: e.target.value })} aria-label={`${DIAS[i]}, cierra a las`} className="campo min-w-0 flex-1 !py-2" />
+                <input id={`cierra-${d.dia}`} type="time" step={900} value={d.cierra} onChange={(e) => cambiar(i, { cierra: e.target.value })} aria-label={`${DIAS[i]}, cierra a las`} className="campo min-w-0 flex-1 !py-2" />
               </span>
             ) : (
               <span className="text-sm text-tenue">Cerrado</span>
@@ -83,16 +82,14 @@ function Semana({ yo, horarios, soloLectura, onCambio }: { yo: Tatuador; horario
         ))}
       </ul>
       {error ? <p role="alert" className="text-sm text-aviso">{error}</p> : null}
-      {soloLectura ? null : (
-        <button type="button" onClick={guardar} disabled={estado === 'guardando'} className="atardecer self-start rounded-xl px-5 py-3 font-semibold text-noche disabled:opacity-60">
-          {estado === 'guardando' ? 'Guardando…' : estado === 'guardado' ? '✓ Horario guardado' : 'Guardar horario'}
-        </button>
-      )}
+      <button type="button" onClick={guardar} disabled={estado === 'guardando'} className="atardecer self-start rounded-xl px-5 py-3 font-semibold text-noche disabled:opacity-60">
+        {estado === 'guardando' ? 'Guardando…' : estado === 'guardado' ? '✓ Horario guardado' : 'Guardar horario'}
+      </button>
     </section>
   );
 }
 
-function Cierres({ yo, cierres, soloLectura, onCambio }: { yo: Tatuador; cierres: Cierre[]; soloLectura: boolean; onCambio: () => void }) {
+function Cierres({ yo, cierres, onCambio }: { yo: Tatuador; cierres: Cierre[]; onCambio: () => void }) {
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [borrar, setBorrar] = useState<string | null>(null);
@@ -135,7 +132,7 @@ function Cierres({ yo, cierres, soloLectura, onCambio }: { yo: Tatuador; cierres
                 <b>{rango(c)}</b>
                 {c.motivo ? <span className="text-tenue">{c.motivo}</span> : null}
               </span>
-              {soloLectura ? null : borrar === c.id ? (
+              {borrar === c.id ? (
                 <span className="flex shrink-0 gap-3 text-xs">
                   <button type="button" onClick={() => quitar(c.id)} className="font-semibold text-aviso">Sí, quitar</button>
                   <button type="button" onClick={() => setBorrar(null)} className="text-tenue">No</button>
@@ -149,30 +146,28 @@ function Cierres({ yo, cierres, soloLectura, onCambio }: { yo: Tatuador; cierres
       ) : (
         <p className="text-sm text-tenue">No tienes días cerrados próximamente.</p>
       )}
-      {soloLectura ? null : (
-        <form onSubmit={crear} className="flex flex-col gap-3 rounded-2xl border border-borde bg-superficie p-4">
-          <h3 className="text-xs font-semibold tracking-[0.3em] text-tenue uppercase">Cerrar días</h3>
-          <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
-            <label className="flex flex-col gap-1 text-sm font-semibold">
-              Desde
-              <input id="cierre-desde" name="desde" type="date" required min={hoy()} className="campo" />
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-semibold">
-              Hasta (incluido)
-              <input id="cierre-hasta" name="hasta" type="date" min={hoy()} className="campo" />
-            </label>
-          </div>
+      <form onSubmit={crear} className="flex flex-col gap-3 rounded-2xl border border-borde bg-superficie p-4">
+        <h3 className="text-xs font-semibold tracking-[0.3em] text-tenue uppercase">Cerrar días</h3>
+        <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
           <label className="flex flex-col gap-1 text-sm font-semibold">
-            Motivo (solo lo ves tú)
-            <input id="cierre-motivo" name="motivo" maxLength={80} placeholder="Ej.: vacaciones, convención de Ibiza" className="campo" />
+            Desde
+            <input id="cierre-desde" name="desde" type="date" required min={hoy()} className="campo" />
           </label>
-          <p className="text-xs text-tenue">Para un solo día, deja «Hasta» vacío.</p>
-          {error ? <p role="alert" className="text-sm text-aviso">{error}</p> : null}
-          <button type="submit" disabled={enviando} className="atardecer self-start rounded-xl px-5 py-3 font-semibold text-noche disabled:opacity-60">
-            {enviando ? 'Guardando…' : 'Cerrar estos días'}
-          </button>
-        </form>
-      )}
+          <label className="flex flex-col gap-1 text-sm font-semibold">
+            Hasta (incluido)
+            <input id="cierre-hasta" name="hasta" type="date" min={hoy()} className="campo" />
+          </label>
+        </div>
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          Motivo (solo lo ves tú)
+          <input id="cierre-motivo" name="motivo" maxLength={80} placeholder="Ej.: vacaciones, convención de Ibiza" className="campo" />
+        </label>
+        <p className="text-xs text-tenue">Para un solo día, deja «Hasta» vacío.</p>
+        {error ? <p role="alert" className="text-sm text-aviso">{error}</p> : null}
+        <button type="submit" disabled={enviando} className="atardecer self-start rounded-xl px-5 py-3 font-semibold text-noche disabled:opacity-60">
+          {enviando ? 'Guardando…' : 'Cerrar estos días'}
+        </button>
+      </form>
     </section>
   );
 }
