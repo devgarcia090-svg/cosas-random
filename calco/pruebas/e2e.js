@@ -14,6 +14,7 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   const ctx = await b.newContext({ ...devices['iPhone 13'] });
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  p.on('response', (r) => { if (r.status() >= 400) errs.push(`${r.status()} ${r.url()}`); });
 
   // 1) Portada de demo.
   await p.goto(W + '/?estudio=demo');
@@ -64,6 +65,7 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   await p.locator('#dni').waitFor({ timeout: 8000 });
   await p.fill('#dni', '12345678Z'); await p.fill('#zona', 'Antebrazo');
   for (const c of await p.locator('input[id^="declaro-"], #consiento-salud').all()) await c.check();
+  await p.locator('canvas').scrollIntoViewIfNeeded();
   const lienzo = await p.locator('canvas').boundingBox();
   await p.mouse.move(lienzo.x + 30, lienzo.y + 40); await p.mouse.down();
   await p.mouse.move(lienzo.x + 120, lienzo.y + 80, { steps: 5 }); await p.mouse.move(lienzo.x + 200, lienzo.y + 50, { steps: 5 }); await p.mouse.up();

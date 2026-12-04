@@ -97,7 +97,9 @@ http.createServer((q,r)=>{let body='';q.on('data',c=>body+=c);q.on('end',()=>{
  if(u.pathname==='/rest/v1/rpc/push_activo')return j(false);
  if(u.pathname.startsWith('/rest/'))return j({}, 200);
  // estáticos
- let p=path.join(OUT,decodeURIComponent(u.pathname));if(fs.existsSync(p)&&fs.statSync(p).isDirectory())p=path.join(p,'index.html');
+ // Como el Worker (Task 7): /<slug>/… de un tatuador se sirve desde /tatuador/….
+ const seg=decodeURIComponent(u.pathname).split('/');if(seg.length>2&&seg[1]&&!fs.existsSync(path.join(OUT,seg[1]))&&!seg[1].includes('.'))seg[1]='tatuador';
+ let p=path.join(OUT,seg.join('/'));if(fs.existsSync(p)&&fs.statSync(p).isDirectory())p=path.join(p,'index.html');
  if(!fs.existsSync(p)){r.writeHead(404);return r.end('404')}
  const ext=path.extname(p);r.writeHead(200,{'content-type':{'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.jpg':'image/jpeg','.woff2':'font/woff2'}[ext]||'application/octet-stream'});fs.createReadStream(p).pipe(r);
 })}).listen(4321,()=>console.log('ok'));
