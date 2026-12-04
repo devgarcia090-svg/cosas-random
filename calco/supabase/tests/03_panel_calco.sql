@@ -242,3 +242,150 @@ select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
 select prueba('M62 cuentas_estudio(demo) como superadmin',
   cuenta(format('select count(*) from cuentas_estudio(%L)', :demo)), :'n_cuentas_demo');
 reset role;
+
+-- ============================================= permiso de soporte (0024) ==
+\set u_respo '''00000000-0000-4000-8000-0000000000e9'''
+-- Las 10 tablas de un estudio que puede leer el soporte (suscripciones_push no),
+-- con lo que se intenta cambiar en M73. Copiadas de 02 (las dos son temporales).
+create temp table casos (tabla text, filtro text, cambia text);
+grant select on casos to authenticated, anon;
+insert into casos values
+  ('reservas', 'estudio_id', 'update reservas set nota = ''M73'''),
+  ('solicitudes', 'estudio_id', 'update solicitudes set estado = estado'),
+  ('pagos', 'estudio_id', 'update pagos set forma = forma'),
+  ('horarios', 'estudio_id', 'update horarios set abierto = abierto'),
+  ('cierres', 'estudio_id', 'update cierres set motivo = motivo'),
+  ('clientes', 'estudio_id', 'update clientes set notas = ''M73'''),
+  ('consentimientos', 'estudio_id', 'update consentimientos set firma = firma'),
+  ('galeria', 'estudio_id', 'update galeria set titulo = ''M73'''),
+  ('senales', 'estudio_id', 'update senales set importe_cents = importe_cents'),
+  ('tarjetas_regalo', 'estudio_id', 'update tarjetas_regalo set para = ''M73''');
+-- Lo que ve una cuenta de las filas de demo: «nada» si 0 filas o sin permiso.
+create or replace function pg_temp.ve(p_tabla text, p_filtro text) returns text language sql as $$
+  select case when x in ('0', 'error 42501') then 'nada' else x end
+  from public.cuenta(format('select count(*) from public.%I where %I = %L', p_tabla, p_filtro, '00000000-0000-4000-8000-000000000d01')) x
+$$;
+\set galeria_demo '$$select count(*) from storage.objects where bucket_id = ''galeria'' and name like ''00000000-0000-4000-8000-000000000d01/%''$$'
+
+-- M70: sin permiso, el superadmin no ve nada de demo ni puede entrar.
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
+select prueba('M70 control: la responsable ve ' || tabla, pg_temp.ve(tabla, filtro) <> 'nada', true) from casos;
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select prueba('M70 sin permiso: ' || tabla, pg_temp.ve(tabla, filtro), 'nada') from casos;
+select prueba('M70 sin permiso: soporte_entrar(demo)', valor(format('select soporte_entrar(%L)', :demo)), null::text);
+reset role;
+select prueba('M70 sin permiso: ninguna entrada', (select count(*) from soporte_entradas), 0::bigint);
+set role anon;
+select set_config('request.jwt.claim.sub', '', false) \g /dev/null
+select prueba('M70 anon: soporte_entrar(demo)', valor(format('select soporte_entrar(%L)', :demo)), 'error 42501');
+select prueba('M70 anon: soporte_vigente(demo)', valor(format('select soporte_vigente(%L)', :demo)), 'error 42501');
+select prueba('M70 anon: soporte_permitir(true)', valor('select soporte_permitir(true)'), 'error 42501');
+select prueba('M70 anon: soporte_entradas', cuenta('select count(*) from soporte_entradas'), 'error 42501');
+reset role;
+
+-- M71: solo la responsable da el permiso, de 48 h.
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_ana, false) \g /dev/null
+select prueba('M71 soporte_permitir(true) como Ana', valor('select soporte_permitir(true)'), 'error 42501');
+select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
+select soporte_permitir(true) as hasta \gset
+select prueba('M71 soporte_hasta dentro de 48 h',
+  :'hasta'::timestamptz between now() + interval '47 hours 59 minutes' and now() + interval '48 hours', true);
+select prueba('M71 la responsable lee soporte_hasta', valor(format('select soporte_hasta from estudios where id = %L', :demo)), :'hasta');
+select prueba('M71 la responsable no cambia soporte_hasta',
+  intenta(format($$update estudios set soporte_hasta = now() + interval '1 year' where id = %L$$, :demo)), 'error 42501');
+
+-- M72: con permiso pero sin entrar, nada.
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select prueba('M72 con permiso, sin entrar: reservas', pg_temp.ve('reservas', 'estudio_id'), 'nada');
+select prueba('M72 el superadmin no cambia soporte_hasta',
+  intenta(format($$update estudios set soporte_hasta = now() + interval '1 year' where id = %L$$, :otro)), 'error 42501');
+select prueba('M72 el superadmin no apunta entradas a mano',
+  intenta(format($$insert into soporte_entradas (estudio_id, user_id, email) values (%L, %L, 'x')$$, :demo, :u_super)), 'error 42501');
+
+-- M73: con permiso y entrada, solo lectura y solo de demo.
+select prueba('M73 soporte_entrar(demo) no es null', valor(format('select soporte_entrar(%L)', :demo)) is not null, true);
+select prueba('M73 con permiso y entrada: reservas', pg_temp.ve('reservas', 'estudio_id') <> 'nada', true);
+select prueba('M73 con permiso y entrada: clientes', pg_temp.ve('clientes', 'estudio_id') <> 'nada', true);
+select prueba('M73 con permiso y entrada: consentimientos', pg_temp.ve('consentimientos', 'estudio_id') <> 'nada', true);
+select prueba('M73 update reservas', intenta('update reservas set nota = ''x'''), '0');
+select prueba('M73 update ' || tabla, intenta(cambia), '0') from casos;
+select prueba('M73 delete ' || tabla, intenta(format('delete from %I', tabla)), '0') from casos;
+select prueba('M73 insert de una reserva para Ana',
+  intenta(format($$insert into reservas (tatuador_id, fecha, inicio, fin, cliente) values (%L, current_date + 330, '10:00', '11:00', 'M73')$$, :ana)), 'error 42501');
+select prueba('M73 reservas de «otro»', cuenta(format('select count(*) from reservas where estudio_id = %L', :otro)), '0');
+-- Otras cuentas siguen sin ver demo.
+select set_config('request.jwt.claim.sub', :u_rita, false) \g /dev/null
+select prueba('M73 Rita con el permiso de demo: ' || tabla, pg_temp.ve(tabla, filtro), 'nada') from casos;
+select prueba('M73 soporte_entrar(demo) como Rita', valor(format('select soporte_entrar(%L)', :demo)), null::text);
+select prueba('M73 soporte_vigente(demo) como Rita', valor(format('select soporte_vigente(%L)', :demo)), 'false');
+reset role;
+select prueba('M73 una sola entrada', (select count(*) from soporte_entradas), 1::bigint);
+
+-- M74: el permiso caduca con el panel abierto (Review Focus 1).
+update estudios set soporte_hasta = now() - interval '1 second' where id = :demo;
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select prueba('M74 permiso caducado: ' || tabla, pg_temp.ve(tabla, filtro), 'nada') from casos;
+select prueba('M74 permiso caducado: soporte_entrar(demo)', valor(format('select soporte_entrar(%L)', :demo)), null::text);
+
+-- M75: el permiso se retira con el panel abierto (Review Focus 1).
+select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
+select soporte_permitir(true) \g /dev/null
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select soporte_entrar(:demo) \g /dev/null
+select prueba('M75 control: de nuevo con permiso y entrada', pg_temp.ve('reservas', 'estudio_id') <> 'nada', true);
+select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
+select prueba('M75 soporte_permitir(false)', valor('select soporte_permitir(false)'), null::text);
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select prueba('M75 permiso retirado: ' || tabla, pg_temp.ve(tabla, filtro), 'nada') from casos;
+-- Un permiso nuevo pide una entrada nueva.
+select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
+select soporte_permitir(true) \g /dev/null
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select prueba('M75 permiso nuevo, sin entrada nueva: reservas', pg_temp.ve('reservas', 'estudio_id'), 'nada');
+select prueba('M76 sin entrada: galería de demo', cuenta(:galeria_demo), '0');
+select soporte_entrar(:demo) \g /dev/null
+select prueba('M75 permiso nuevo, con entrada: reservas', pg_temp.ve('reservas', 'estudio_id') <> 'nada', true);
+
+-- M76: Storage, solo con permiso y entrada.
+select prueba('M76 con permiso y entrada: galería de demo', cuenta(:galeria_demo) <> '0', true);
+select prueba('M76 con permiso y entrada: galería de «otro»',
+  cuenta($$select count(*) from storage.objects where name not like '00000000-0000-4000-8000-000000000d01/%'$$), '0');
+select prueba('M76 no sube a la galería de demo',
+  intenta($$insert into storage.objects (name, bucket_id) values ('00000000-0000-4000-8000-000000000d01/00000000-0000-4000-8000-000000000a01/m76.jpg', 'galeria')$$), 'error 42501');
+select set_config('request.jwt.claim.sub', :u_rita, false) \g /dev/null
+select prueba('M76 Rita con el permiso de demo: galería de demo', cuenta(:galeria_demo), '0');
+reset role;
+update estudios set soporte_hasta = now() - interval '1 second' where id = :demo;
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select prueba('M76 sin permiso: galería de demo', cuenta(:galeria_demo), '0');
+reset role;
+update estudios set soporte_hasta = now() + interval '48 hours' where id = :demo;
+
+-- M77: el registro lo ve la responsable de demo, y nadie más.
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
+select prueba('M77 entradas de super@test en demo, como responsable',
+  cuenta(format($$select count(*) from soporte_entradas where estudio_id = %L and email = 'super@test' and user_id = %L$$, :demo, :u_super)), '3');
+select prueba('M77 todas las entradas, como responsable', cuenta('select count(*) from soporte_entradas'), '3');
+select set_config('request.jwt.claim.sub', :u_rita, false) \g /dev/null
+select prueba('M77 entradas como Rita', cuenta('select count(*) from soporte_entradas'), '0');
+select set_config('request.jwt.claim.sub', :u_ana, false) \g /dev/null
+select prueba('M77 entradas como Ana', cuenta('select count(*) from soporte_entradas'), '0');
+select set_config('request.jwt.claim.sub', :u_respo, false) \g /dev/null
+select prueba('M77 entradas como responsable de «otro»', cuenta('select count(*) from soporte_entradas'), '0');
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select prueba('M77 entradas como superadmin', cuenta('select count(*) from soporte_entradas'), '0');
+
+-- M78: el panel de Calco ve hasta cuándo dura el permiso.
+select prueba('M78 admin_estudios: soporte_hasta de demo',
+  valor($$select soporte_hasta is not null from admin_estudios(current_date) where subdominio = 'demo'$$), 'true');
+select prueba('M78 admin_estudios: soporte_hasta de «otro»',
+  valor($$select soporte_hasta is null from admin_estudios(current_date) where subdominio = 'otro'$$), 'true');
+
+select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
+select soporte_permitir(false) \g /dev/null
+reset role;
