@@ -312,11 +312,21 @@ select prueba('M23 control: ocupacion de demo trae la reserva de Ana',
   valor(format($$select count(*) > 0 from ocupacion(%L, current_date + 280, current_date + 320) where tatuador_id = %L$$, :demo, :ana)), 'true');
 select prueba('M23 ocupacion de «otro» no trae reservas de Ana',
   valor(format($$select count(*) from ocupacion(%L, current_date + 280, current_date + 320) where tatuador_id = %L$$, :otro, :ana)), '0');
+-- M34 (0020): anon no lee las tablas; pide lo de un estudio con funciones.
+select prueba('M34 anon no lee tatuadores', cuenta('select count(*) from tatuadores'), 'error 42501');
+select prueba('M34 anon no lee galeria', cuenta('select count(*) from (select id from galeria) g'), 'error 42501');
+select prueba('M34 anon no lee horarios', cuenta('select count(*) from horarios'), 'error 42501');
+select prueba('M34 anon no lee cierres', cuenta('select count(*) from (select id from cierres) c'), 'error 42501');
+select prueba('M34 anon no lee estudio_id de tatuadores', cuenta('select count(estudio_id) from tatuadores'), 'error 42501');
 -- Lectura anónima por estudio (T8 de 01 lo hace igual).
-select prueba('M30 control: anon ve los tatuadores de demo', cuenta(format('select count(*) from tatuadores where estudio_id = %L', :demo)), '2');
-select prueba('M30 control: anon ve horarios de Ana', cuenta(format('select count(*) from horarios where tatuador_id = %L', :ana)) <> '0', true);
-select prueba('M30 control: anon ve cierres de Ana', cuenta(format('select count(*) from (select id from cierres where tatuador_id = %L) c', :ana)) <> '0', true);
-select prueba('M30 control: anon ve la galería de Ana', cuenta(format('select count(*) from (select id from galeria where tatuador_id = %L and estudio_id = %L) g', :ana, :demo)) <> '0', true);
+select prueba('M30 control: anon ve horarios de Ana', cuenta(format('select count(*) from horarios_publicos(%L) where tatuador_id = %L', :demo, :ana)), '7');
+select prueba('M30 control: anon ve cierres de Ana', cuenta(format('select count(*) from cierres_publicos(%L) where tatuador_id = %L', :demo, :ana)) <> '0', true);
+select prueba('M30 control: anon ve la galería de Ana', cuenta(format('select count(*) from galeria_publica(%L) where tatuador_id = %L', :demo, :ana)) <> '0', true);
+select prueba('M34 horarios_publicos(demo) no trae los de Rita', cuenta(format('select count(*) from horarios_publicos(%L) where tatuador_id = %L', :demo, :rita)), '0');
+select prueba('M34 horarios_publicos(otro) solo trae a Rita', cuenta(format('select count(*) from horarios_publicos(%L) where tatuador_id <> %L', :otro, :rita)), '0');
+select prueba('M34 cierres_publicos(otro) no trae los de demo', cuenta(format('select count(*) from cierres_publicos(%L) where tatuador_id in (%L, %L)', :otro, :ana, :leo)), '0');
+select prueba('M34 galeria_publica(otro) no trae fotos de demo', cuenta(format('select count(*) from galeria_publica(%L) where tatuador_id in (%L, %L)', :otro, :ana, :leo)), '0');
+select prueba('M34 cierres_publicos no trae el motivo', valor($$select count(*) from pg_proc p, unnest(p.proargnames) a where p.proname = 'cierres_publicos' and a = 'motivo'$$), '0');
 select prueba('M30 control: dia_abierto de Ana un lunes', valor(format('select dia_abierto(%L, %L)', :ana, :'lunes')), 'true');
 -- M28: el límite de solicitudes por contacto es de cada estudio.
 select prueba('M28 control: solicitud a Rita',
@@ -346,10 +356,10 @@ select prueba('M25 demo inactivo: anon pide cita a Ana',
   intenta(format($$insert into solicitudes (tatuador_id, nombre, contacto, idea, acepta_privacidad) values (%L, 'M25', '699000025', 'idea idea', true)$$, :ana)), 'error 42501');
 select prueba('M26 demo inactivo: consentimiento_firmar',
   valor(format($$select consentimiento_firmar(%L, '{"nombre": "M26", "dni": "1"}', 'data:image/png;base64,AAAA') ->> 'error'$$, :'tk_cons')), 'no_disponible');
-select prueba('M30 demo inactivo: anon ve tatuadores de demo', cuenta(format('select count(*) from (select id from tatuadores where id in (%L, %L)) t', :ana, :leo)), '0');
-select prueba('M30 demo inactivo: anon ve horarios de Ana', cuenta(format('select count(*) from horarios where tatuador_id = %L', :ana)), '0');
-select prueba('M30 demo inactivo: anon ve cierres de Ana', cuenta(format('select count(*) from (select id from cierres where tatuador_id = %L) c', :ana)), '0');
-select prueba('M30 demo inactivo: anon ve la galería de Ana', cuenta(format('select count(*) from (select id from galeria where tatuador_id = %L) g', :ana)), '0');
+select prueba('M30 demo inactivo: horarios_publicos de demo', cuenta(format('select count(*) from horarios_publicos(%L)', :demo)), '0');
+select prueba('M30 demo inactivo: cierres_publicos de demo', cuenta(format('select count(*) from cierres_publicos(%L)', :demo)), '0');
+select prueba('M30 demo inactivo: galeria_publica de demo', cuenta(format('select count(*) from galeria_publica(%L)', :demo)), '0');
+select prueba('M34 demo inactivo: control, «otro» sigue con horarios', cuenta(format('select count(*) from horarios_publicos(%L)', :otro)) <> '0', true);
 select prueba('M30 demo inactivo: dia_abierto de Ana', valor(format('select dia_abierto(%L, %L)', :ana, :'lunes')), 'false');
 reset role;
 select prueba('M26 el consentimiento sigue sin firmar', (select firmado_at from consentimientos where token = :'tk_cons'), null::timestamptz);

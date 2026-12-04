@@ -63,7 +63,9 @@ select 'T7  rango > 2 meses: ' || count(*) || '   (esperado 0)' from ocupacion(:
 select count(*) from reservas;
 -- Ver el user_id de los tatuadores: sin permiso.
 select user_id from tatuadores;
-select 'T8  público ve tatuadores: ' || count(*) || '   (esperado 2)' from (select id, nombre from tatuadores where estudio_id = :demo) t;
+-- Leer tatuadores directamente: sin permiso; los da estudio_publico().
+select count(*) from tatuadores;
+select 'T8  público ve tatuadores: ' || jsonb_array_length(estudio_publico('demo') -> 'tatuadores') || '   (esperado 2)';
 
 insert into solicitudes (tatuador_id, nombre, contacto, idea, fecha_preferida, franja, acepta_privacidad)
 values (:sergio, 'Marta', '611223344', 'Golondrina fine line en la muñeca', current_date + 5, 'tarde', true);
@@ -118,7 +120,7 @@ insert into cierres (tatuador_id, desde, hasta) values (:josan, current_date + 1
 reset role;
 set role anon;
 select set_config('request.jwt.claim.sub', '', false);
-select 'T21 público ve el cierre: ' || count(*) || '   (esperado 1)' from (select id, desde, hasta from cierres) c;
+select 'T21 público ve el cierre: ' || count(*) || '   (esperado 1)' from cierres_publicos(:demo);
 select motivo from cierres;
 select 'T22 abierto en vacaciones: ' || dia_abierto(:sergio, current_date + 11) || ' · Josan ese día: ' || dia_abierto(:josan, current_date + 11) || '   (esperado false · Josan ese día: true)';
 -- Pedir cita en un día cerrado: rechazada. En uno abierto: entra.
@@ -205,7 +207,7 @@ with b as (delete from galeria returning 1) select 'T38 Josan quita la de Sergio
 reset role;
 set role anon;
 select set_config('request.jwt.claim.sub', '', false);
-select 'T39 el público ve la galería: ' || count(*) || '   (esperado 1)' from (select id, ruta, titulo from galeria) g;
+select 'T39 el público ve la galería: ' || count(*) || '   (esperado 1)' from galeria_publica(:demo);
 select origen from galeria;
 reset role;
 update tatuadores set telegram_chat_id = 123 where id = :sergio;
