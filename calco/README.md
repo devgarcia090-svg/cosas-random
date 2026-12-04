@@ -7,7 +7,7 @@ agenda de Origin Tattoo Studio (`agenda-tatuajes/`), que se describe abajo.
 
 **Hecho (plan 1, núcleo multiestudio):** tabla `estudios` y `miembros` con roles
 (responsable, tatuador, recepción), reglas por estudio en todas las tablas
-(0016–0019), la web y el panel leen el estudio del subdominio, ajustes y módulos
+(0016–0020), la web y el panel leen el estudio del subdominio, ajustes y módulos
 del estudio para su responsable, y el Worker de subdominios.
 
 **Falta:**
@@ -197,7 +197,7 @@ datos. Su responsable cambia los datos, los textos legales y los módulos desde
   (`/aviso-legal/`). La responsable rellena `titular` y `nif` en «Ajustes» antes de
   dar la web por terminada. El consentimiento pide consentimiento explícito para
   los datos de salud (versión 2).
-- **SEO**: `robots.txt`, `sitemap.xml`, vista previa al compartir (`public/og.jpg`)
+- **SEO**: `robots.txt`, vista previa al compartir (`public/og.jpg`)
   y ficha de negocio local (schema.org) en la portada.
 
 ## Puesta en marcha
@@ -222,7 +222,12 @@ datos. Su responsable cambia los datos, los textos legales y los módulos desde
    - `supabase/migrations/0013_recepcion.sql`
    - `supabase/migrations/0014_seguridad.sql` (permisos de funciones, columnas y límites; ver «Seguridad»)
    - `supabase/migrations/0015_bizum_regalos_avisos.sql` (datos del estudio, avisos en la app, señal por Bizum y tarjetas regalo)
-   - `supabase/seed.sql` (da de alta a Sergio y Josan)
+   - `supabase/migrations/0016_estudios.sql` (estudios, miembros y roles)
+   - `supabase/migrations/0017_reglas_por_estudio.sql` (cada tabla, solo lo de su estudio)
+   - `supabase/migrations/0018_publico_por_estudio.sql` (lo público y los avisos, por estudio)
+   - `supabase/migrations/0019_token_con_estudio.sql` (los enlaces dicen de qué estudio son)
+   - `supabase/migrations/0020_publico_por_funciones.sql` (el público no lee tablas, solo funciones por estudio)
+   - `supabase/seed.sql` (estudios de prueba: «demo» con Ana y Leo, y «otro» con Rita)
 3. En **Authentication → Sign In / Providers**, desactiva **Allow new users to
    sign up**. Las cuentas las creas tú: así nadie más puede registrarse.
 4. En **Authentication → Users → Add user**, crea una cuenta para cada uno
@@ -242,18 +247,15 @@ datos. Su responsable cambia los datos, los textos legales y los módulos desde
 
 1. **Workers & Pages → Create → Pages → Connect to Git** y elige este repositorio.
 2. Configuración de build:
-   - **Root directory**: `agenda-tatuajes`
+   - **Root directory**: `calco`
    - **Build command**: `npm run build`
    - **Build output directory**: `out`
 3. **Environment variables** (Production):
    - `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY`: en Supabase,
      *Project Settings → API*.
-   - `NEXT_PUBLIC_SITE_URL`: la dirección final de la web (p. ej.
-     `https://demo.calco.app` o tu dominio). Es la que llevan los QR.
    - `NEXT_PUBLIC_VAPID_KEY`: la clave pública de los avisos en la app (ver «Avisos en la app»).
    - `NODE_VERSION`: `22`
-4. Despliega. Si después le pones un dominio propio, cambia
-   `NEXT_PUBLIC_SITE_URL`, vuelve a desplegar y **reimprime el cartel QR**.
+4. Despliega. Es un solo build para todos los estudios.
 
 ### Worker de subdominios
 
@@ -288,8 +290,9 @@ con el mock (`node pruebas/mock.js out`) y `out/` servida en el 4400 (p. ej.
 
 ### 3. Imprimir el QR
 
-Entra en `/panel/qr/` y pulsa **Imprimir cartel** (sale en blanco y negro con el
-logo en negro).
+Entra en `<subdominio>.calco.app/panel/qr/` y pulsa **Imprimir cartel** (sale en
+blanco y negro con el logo en negro). Los QR llevan a la dirección desde la que
+abres el panel, la de tu estudio.
 
 ## En local
 
@@ -301,23 +304,13 @@ npm run dev
 
 ## Pruebas
 
-Los permisos y las reglas se prueban en SQL, que es donde viven:
-
-```bash
-psql "$DATABASE_URL" -f supabase/tests/01_pruebas.sql
-```
-
-Comprueba que no se solapan reservas, que un tatuador no puede leer, tocar ni
-ver los clientes o el dinero del otro (sólo sus horas ocupadas), ni sus
-solicitudes, que el público sólo ve horas ocupadas (ni clientes,
-ni notas, ni solicitudes, ni pagos), que aceptar una solicitud crea la reserva
-una sola vez con su precio y señal, y que no se aceptan importes negativos. Las líneas `ERROR` que salen son los intentos que tienen que fallar. Contra
-un Postgres local sin Supabase, ejecuta antes
-`supabase/tests/00_shim_postgres_local.sql`. Usa una base de pruebas, no la real.
+Las de Calco (base de datos, recorrido e2e con el mock, Worker, tipos y lint) se
+cuentan en «Probarlo en local», al principio. Usa siempre una base de pruebas,
+no la real.
 
 ## Pendiente
 
-- **Avisos**: ahora el tatuador ve las solicitudes al abrir el panel. Se puede
-  añadir un aviso por correo o Telegram cuando llega una nueva.
-- **Límite de solicitudes**: hay una trampa para bots, pero nada impide que
-  alguien envíe muchas a mano. Si pasa, se añade un límite por día.
+Los planes 2, 3 y 4 del diseño (`docs/superpowers/specs/2026-12-04-calco-design.md`;
+sus planes irán en `docs/superpowers/plans/`), resumidos al principio en «Falta»:
+panel de Calco, cuota y soporte; marca y textos legales; web de venta y puesta en
+marcha.

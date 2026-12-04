@@ -6,7 +6,7 @@ import './globals.css';
 
 // Metadatos genéricos: el Worker pone los del estudio en cada subdominio (Task 7).
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://calco.app'),
+  metadataBase: new URL('https://calco.app'),
   title: { default: 'Citas', template: '%s' },
   description: 'Consulta los huecos libres y pide tu cita.',
   openGraph: {

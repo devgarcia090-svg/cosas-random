@@ -18,7 +18,8 @@ export function Cartel() {
   const [base, setBase] = useState('');
 
   useEffect(() => {
-    const origen = (process.env.NEXT_PUBLIC_SITE_URL || window.location.origin).replace(/\/$/, '');
+    // El panel se abre en <subdominio>.calco.app: el QR lleva a la web de este estudio.
+    const origen = window.location.origin;
     Promise.all(
       destinos.map(async (d) => [d.ruta, await QRCode.toDataURL(origen + d.ruta, { width: 800, margin: 0, color: { dark: '#0d0c11', light: '#ffffff' } })] as const),
     ).then((pares) => {
