@@ -103,3 +103,69 @@ delete from cierres where tatuador_id = :leo and motivo = 'M42';
 delete from solicitudes where nombre = 'M44' and contacto = '699000144';
 insert into suscripciones_push (endpoint, p256dh, auth, user_id, tatuador_id)
 values ('https://push.test/m', 'k', 'a', :u_ana, :ana) on conflict do nothing;
+
+-- ============================================= cuota y superadmin (0022) ==
+\set u_resp  '''00000000-0000-4000-8000-0000000000e4'''
+\set u_super '''00000000-0000-4000-8000-0000000000e6'''
+-- Estudio «cuota»: t1 de siempre, t2 entra el último día de marzo, t3 se va el 1 de marzo
+-- (no cuenta en marzo), t4 el 2 (sí cuenta) y t5 entra en abril.
+select set_config('request.jwt.claim.sub', '', false) \g /dev/null
+insert into estudios (subdominio, nombre) values ('cuota', 'Cuota') returning id as cuota \gset
+insert into tatuadores (estudio_id, slug, nombre, alta, baja) values
+  (:'cuota', 't1', 'T1', '2026-01-10', null), (:'cuota', 't2', 'T2', '2026-03-31', null),
+  (:'cuota', 't3', 'T3', '2026-02-01', '2026-03-01'), (:'cuota', 't4', 'T4', '2026-02-01', '2026-03-02'),
+  (:'cuota', 't5', 'T5', '2026-04-01', null);
+select id as t1 from tatuadores where estudio_id = :'cuota' and slug = 't1' \gset
+
+select prueba('M50 facturables de «cuota» en marzo', tatuadores_facturables(:'cuota', '2026-03-15'), 3);
+select prueba('M51 cuota de marzo', cuota_mes(:'cuota', '2026-03-01'), 3900);
+select prueba('M51 cuota de enero', cuota_mes(:'cuota', '2026-01-31'), 1900);
+select prueba('M51 cuota de diciembre de 2025', cuota_mes(:'cuota', '2025-12-01'), 0);
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select prueba('M52 admin_estudios: fila de «cuota»',
+  valor($$select facturables || ' ' || cuota_cents from admin_estudios('2026-03-01') where subdominio = 'cuota'$$), '3 3900');
+select prueba('M52 admin_estudios: tatuadores de «cuota»',
+  valor($$select jsonb_array_length(tatuadores) from admin_estudios('2026-03-01') where subdominio = 'cuota'$$), '5');
+reset role;
+select count(*)::text as n_estudios from estudios \gset
+set role authenticated;
+select prueba('M52 admin_estudios: una fila por estudio', cuenta($$select count(*) from admin_estudios('2026-03-01')$$), :'n_estudios');
+
+select set_config('request.jwt.claim.sub', :u_ana, false) \g /dev/null
+select prueba('M53 admin_estudios como Ana', cuenta('select count(*) from admin_estudios(current_date)'), 'error 42501');
+select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
+select prueba('M53 admin_estudios como responsable', cuenta('select count(*) from admin_estudios(current_date)'), 'error 42501');
+
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select prueba('M54 guardar «cuota»',
+  valor(format($$select admin_estudio_guardar(%L, ' Nuevo-Sub ', false, 'Paga por Bizum')$$, :'cuota')), '');
+select prueba('M55 subdominio de otro estudio',
+  valor(format($$select admin_estudio_guardar(%L, 'otro', false, 'x')$$, :'cuota')), 'error 23505');
+select prueba('M55 subdominio reservado',
+  valor(format($$select admin_estudio_guardar(%L, 'admin', false, 'x')$$, :'cuota')), 'error 23514');
+select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
+select prueba('M56 guardar demo como responsable',
+  valor(format($$select admin_estudio_guardar(%L, 'demo', true, 'x')$$, :demo)), 'error 42501');
+reset role;
+select prueba('M54 «cuota» guardado (M55 no lo toca)',
+  (select subdominio || ' ' || activo || ' ' || notas from estudios where id = :'cuota'), 'nuevo-sub false Paga por Bizum');
+select prueba('M56 demo sin tocar', (select subdominio || ' ' || activo || ' ' || coalesce(notas, '-') from estudios where id = :demo), 'demo true -');
+
+set role authenticated;
+select prueba('M57 baja de t1 como responsable',
+  valor(format($$select admin_tatuador_baja(%L, '2026-04-10')$$, :'t1')), 'error 42501');
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select prueba('M57 baja de t1 como superadmin', valor(format($$select admin_tatuador_baja(%L, '2026-04-10')$$, :'t1')), '');
+reset role;
+select prueba('M57 t1 con baja', (select baja from tatuadores where id = :'t1'), '2026-04-10'::date);
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select configurar_telegram('123:abc', '@CalcoBot') \g /dev/null
+select prueba('M58 admin_telegram', valor('select admin_telegram()'), '{"bot_usuario": "CalcoBot", "configurado": true}');
+select prueba('M58 admin_telegram sin bot_token', valor($$select admin_telegram() ? 'bot_token'$$), 'false');
+select set_config('request.jwt.claim.sub', :u_ana, false) \g /dev/null
+select prueba('M58 admin_telegram como Ana', valor('select admin_telegram()'), 'error 42501');
+reset role;
