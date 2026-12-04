@@ -1,13 +1,14 @@
-// Lógica de la función «cuentas» (crear y quitar cuentas de acceso), sin Deno ni red:
+// Lógica de la función «cuentas» (crear y quitar cuentas de acceso, borrar un estudio), sin Deno ni red:
 // index.ts le pasa las dependencias y logica.test.ts unas falsas.
 // El responsable de un estudio solo gestiona las cuentas de recepción de su estudio;
-// tatuadores, responsables y cuentas de otro estudio, solo el superadmin.
+// tatuadores, responsables y cuentas de otro estudio, solo el superadmin. Borrar un estudio, solo el superadmin.
 
 export type Rol = 'tatuador' | 'recepcion' | 'responsable';
 export type Quien = { id: string; superadmin: boolean; estudio: string | null; responsable: boolean };
 export type Peticion =
   | { accion: 'crear'; estudio_id: string; email: string; rol: Rol; tatuador_id?: string }
-  | { accion: 'quitar'; user_id: string };
+  | { accion: 'quitar'; user_id: string }
+  | { accion: 'borrar_estudio'; estudio_id: string; confirmacion: string };
 
 export interface Deps {
   quien(): Promise<Quien | null>; // con el JWT de quien llama
@@ -16,12 +17,15 @@ export interface Deps {
   crearUsuario(email: string, clave: string): Promise<{ id: string } | { error: 'existe' | string }>;
   borrarUsuario(id: string): Promise<void>;
   vincular(f: { user_id: string; estudio_id: string; rol: Rol; tatuador_id: string | null }): Promise<string | null>; // error o null
+  // admin_borrar_estudio con el JWT de quien llama: las cuentas de sus miembros, o el error.
+  borrarEstudioBD(estudioId: string, confirmacion: string): Promise<{ usuarios: string[] } | { error: string }>;
+  borrarCarpeta(bucket: 'referencias' | 'galeria', prefijo: string): Promise<number>; // los archivos borrados
 }
 
 type Respuesta = { status: number; cuerpo: Record<string, unknown> };
 
 // null si puede; si no, el motivo. En «quitar», objetivo es el miembro que se quita.
-export function permiso(q: Quien | null, p: Peticion, objetivo?: { estudio_id: string; rol: Rol } | null): string | null {
+export function permiso(q: Quien | null, p: Exclude<Peticion, { accion: 'borrar_estudio' }>, objetivo?: { estudio_id: string; rol: Rol } | null): string | null {
   if (!q) return 'Inicia sesión';
   if (q.superadmin) return null;
   if (!q.responsable || !q.estudio) return 'Solo el responsable del estudio gestiona cuentas';
@@ -59,6 +63,13 @@ function leer(c: unknown): Peticion | string {
     const user_id = texto(o.user_id);
     return user_id ? { accion: 'quitar', user_id } : 'Falta la cuenta';
   }
+  if (o.accion === 'borrar_estudio') {
+    const estudio_id = texto(o.estudio_id);
+    if (!estudio_id) return 'Falta el estudio';
+    // Sin recortar: la base de datos pide el subdominio exacto.
+    if (typeof o.confirmacion !== 'string' || o.confirmacion === '') return 'Falta la confirmación';
+    return { accion: 'borrar_estudio', estudio_id, confirmacion: o.confirmacion };
+  }
   if (o.accion !== 'crear') return 'Petición no válida';
   const estudio_id = texto(o.estudio_id);
   const email = texto(o.email)?.toLowerCase();
@@ -79,6 +90,20 @@ export async function manejar(cuerpo: unknown, d: Deps): Promise<Respuesta> {
   if (!q) return { status: 401, cuerpo: { error: 'Inicia sesión' } };
   const p = leer(cuerpo);
   if (typeof p === 'string') return { status: 400, cuerpo: { error: p } };
+
+  if (p.accion === 'borrar_estudio') {
+    if (!q.superadmin) return { status: 403, cuerpo: { error: 'Solo la administración de Calco borra estudios' } };
+    // Primero la base de datos (comprueba superadmin, estudio inactivo y confirmación);
+    // si falla, no se toca nada más.
+    const bd = await d.borrarEstudioBD(p.estudio_id, p.confirmacion);
+    if ('error' in bd) {
+      console.error('cuentas: borrarEstudioBD', bd.error);
+      return { status: 400, cuerpo: { error: 'No se ha podido borrar. Revisa que el estudio esté desactivado y el subdominio escrito tal cual.' } };
+    }
+    const fotos = (await d.borrarCarpeta('referencias', p.estudio_id + '/')) + (await d.borrarCarpeta('galeria', p.estudio_id + '/'));
+    for (const u of bd.usuarios) await d.borrarUsuario(u);
+    return { status: 200, cuerpo: { fotos, cuentas: bd.usuarios.length } };
+  }
 
   if (p.accion === 'quitar') {
     if (p.user_id === q.id) return { status: 403, cuerpo: { error: 'No puedes quitar tu propia cuenta' } };

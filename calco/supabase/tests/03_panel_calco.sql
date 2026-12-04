@@ -463,7 +463,7 @@ select prueba('M82 exportar: subdominio', :'exportado'::jsonb -> 'estudio' ->> '
 select prueba('M82 exportar: tatuadora (aunque el estudio está inactivo)',
   :'exportado'::jsonb -> 'estudio' -> 'tatuadores' -> 0 ->> 'nombre', 'Eva');
 select prueba('M82 exportar: reserva', (:'exportado'::jsonb -> 'reservas' -> 0) - 'fecha',
-  '{"cliente": "Clienta Adiós", "contacto": "699000080", "fin": "12:00:00", "inicio": "10:00:00", "nota": null, "precio_cents": 10000, "entregado_cents": 3000, "tatuador": "Eva"}'::jsonb);
+  '{"cliente": "Clienta Adiós", "contacto": "699000080", "fin": "12:00:00", "inicio": "10:00:00", "nota": "", "precio_cents": 10000, "entregado_cents": 3000, "tatuador": "Eva"}'::jsonb);
 select prueba('M82 exportar: pago', (:'exportado'::jsonb -> 'pagos' -> 0) - 'fecha',
   '{"cliente": "Clienta Adiós", "forma": "efectivo", "importe_cents": 3000, "tatuador": "Eva"}'::jsonb);
 select prueba('M82 exportar: consentimiento', (:'exportado'::jsonb -> 'consentimientos' -> 0) ->> 'id', :'c_firmado');
