@@ -1,0 +1,95 @@
+// Recorrido de la web pública con el mock (`node pruebas/mock.js out`): `node pruebas/e2e.js [carpeta-capturas]`.
+// Imprime cada comprobación y acaba con código 1 si alguna falla.
+const { chromium, devices } = require('playwright');
+const S = process.argv[2];
+const W = 'http://localhost:4321';
+let fallos = 0;
+const ok = (que, si) => { console.log(`${si ? 'OK   ' : 'FALLO'} ${que}`); if (!si) fallos++; };
+const foto = (p, n) => (S ? p.screenshot({ path: `${S}/${n}.png`, fullPage: true }) : null);
+const texto = (p) => p.locator('body').innerText();
+const registro = () => fetch(W + '/__registro').then((r) => r.json());
+
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ ...devices['iPhone 13'] });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+
+  // 1) Portada de demo.
+  await p.goto(W + '/?estudio=demo');
+  await p.getByRole('heading', { name: 'Ana' }).first().waitFor({ timeout: 8000 }).catch(() => {});
+  await p.waitForTimeout(800);
+  let t = await texto(p);
+  ok('la portada muestra el nombre de demo', t.includes('Estudio Demo'));
+  ok('y no «Origin»', !t.includes('Origin') && !(await p.title()).includes('Origin'));
+  ok('lista a Ana y a Leo', t.includes('Ana') && t.includes('Leo'));
+  ok('y no a Rita', !t.includes('Rita'));
+  ok('la agenda carga (ocupacion con el estudio)', !t.includes('No se pudo cargar la agenda'));
+  const imgs = await p.locator('img').evaluateAll((l) => l.map((i) => i.getAttribute('src') || ''));
+  ok('los destacados salen de la galería de demo', imgs.some((s) => s.includes('/galeria/00000000-0000-4000-8000-000000000d01/a/')));
+  ok('sin fotos de otro estudio ni de public/trabajos', !imgs.some((s) => s.includes('000000000d02') || s.includes('/trabajos/')));
+  await foto(p, 'portada');
+
+  // 2) Estudio que no existe.
+  await p.goto(W + '/?estudio=nada');
+  await p.getByText('no está disponible').first().waitFor({ timeout: 8000 }).catch(() => {});
+  ok('/?estudio=nada muestra «no está disponible»', (await texto(p)).includes('no está disponible'));
+
+  // 3) Pedir cita con una foto: la foto va a <estudio>/<tatuador>/ y la solicitud sale sin sesión.
+  await p.goto(W + '/cita/?estudio=demo&t=ana');
+  await p.getByText('¿Con quién?').waitFor({ timeout: 8000 }).catch(() => {});
+  await p.waitForTimeout(500);
+  t = await texto(p);
+  ok('el formulario de cita lista a Ana y Leo, no a Rita', t.includes('Ana') && t.includes('Leo') && !t.includes('Rita'));
+  await p.fill('#nombre', 'Marta Ruiz'); await p.fill('#contacto', '611223344'); await p.fill('#idea', 'Golondrina en la muñeca');
+  await p.setInputFiles('#fotos', __dirname + '/foto-prueba.jpg');
+  await p.check('#privacidad');
+  await p.getByRole('button', { name: 'Enviar solicitud' }).click();
+  await p.getByText('Solicitud enviada').waitFor({ timeout: 8000 }).catch(() => {});
+  ok('la solicitud se envía', await p.getByText('Solicitud enviada').isVisible());
+  let reg = await registro();
+  ok('la foto sube a referencias/<estudio>/<tatuador>/', reg.some((l) => /STORAGE POST \/storage\/v1\/object\/referencias\/00000000-0000-4000-8000-000000000d01\/a\/[0-9a-f-]{36}\.jpg anon/.test(l)));
+  ok('la solicitud lleva esa ruta', reg.some((l) => l.startsWith('SOLICITUD POST anon') && l.includes('"00000000-0000-4000-8000-000000000d01/a/')));
+
+  // 4) Enlaces de un estudio dado de baja.
+  await p.goto(W + '/consentimiento/?estudio=demo&t=baja'); await p.waitForTimeout(1200);
+  ok('consentimiento de un estudio inactivo: «no disponible»', (await texto(p)).includes('no disponible'));
+  await p.goto(W + '/senal/?estudio=demo&t=baja'); await p.waitForTimeout(1200);
+  ok('señal de un estudio inactivo: «no disponible»', (await texto(p)).includes('no disponible'));
+  await p.goto(W + '/senal/?estudio=demo&t=cierra');
+  await p.getByRole('button', { name: 'Ya he hecho el Bizum' }).click({ timeout: 8000 }); await p.waitForTimeout(800);
+  t = await texto(p);
+  ok('avisar de la señal con el estudio ya de baja: «no disponible», no «¡Gracias!»', t.includes('no disponible') && !t.includes('¡Gracias!'));
+  await p.goto(W + '/consentimiento/?estudio=demo&t=cierra');
+  await p.locator('#dni').waitFor({ timeout: 8000 });
+  await p.fill('#dni', '12345678Z'); await p.fill('#zona', 'Antebrazo');
+  for (const c of await p.locator('input[id^="declaro-"], #consiento-salud').all()) await c.check();
+  const lienzo = await p.locator('canvas').boundingBox();
+  await p.mouse.move(lienzo.x + 30, lienzo.y + 40); await p.mouse.down();
+  await p.mouse.move(lienzo.x + 120, lienzo.y + 80, { steps: 5 }); await p.mouse.move(lienzo.x + 200, lienzo.y + 50, { steps: 5 }); await p.mouse.up();
+  await p.getByRole('button', { name: 'Firmar y enviar' }).click(); await p.waitForTimeout(800);
+  t = await texto(p);
+  reg = await registro();
+  ok('se intentó firmar', reg.some((l) => l.startsWith('FIRMA cierra')));
+  ok('firmar con el estudio ya de baja: «no disponible», no «¡Firmado!»', t.includes('no disponible') && !t.includes('¡Firmado'));
+  await foto(p, 'consentimiento-baja');
+
+  // 5) Con la sesión de otro estudio (rita@test) la web de demo se ve igual.
+  await p.goto(W + '/panel/?estudio=otro');
+  await p.fill('#email', 'rita@test'); await p.fill('#password', 'x'); await p.click('button[type=submit]');
+  await p.waitForTimeout(1500);
+  await p.goto(W + '/?estudio=demo');
+  await p.getByRole('heading', { name: 'Ana' }).first().waitFor({ timeout: 8000 }).catch(() => {});
+  await p.waitForTimeout(800);
+  t = await texto(p);
+  const imgs2 = await p.locator('img').evaluateAll((l) => l.map((i) => i.getAttribute('src') || ''));
+  ok('con sesión de otro estudio: Ana y Leo y la galería de demo', t.includes('Ana') && t.includes('Leo') && imgs2.some((s) => s.includes('000000000d01/a/')));
+  ok('con sesión de otro estudio: la agenda carga', !t.includes('No se pudo cargar la agenda'));
+  await foto(p, 'portada-con-sesion');
+
+  ok('0 errores en la consola', errs.length === 0);
+  if (errs.length) console.log(errs);
+  await b.close();
+  console.log(fallos ? `${fallos} FALLOS` : 'TODO OK');
+  process.exit(fallos ? 1 : 0);
+})();
