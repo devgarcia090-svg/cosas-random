@@ -18,7 +18,7 @@ function Fotos({ tatuador, prioridad = false }: { tatuador: TatuadorPublico; pri
   const estudio = useEstudio();
   const [fotos, setFotos] = useState<Publicada[]>([]);
   useEffect(() => {
-    publico().from('galeria').select('id, ruta, titulo, created_at').eq('estudio_id', estudio.id).eq('tatuador_id', tatuador.id)
+    publico().rpc('galeria_publica', { p_estudio: estudio.id }).select('id, ruta, titulo, created_at').eq('tatuador_id', tatuador.id)
       .order('created_at', { ascending: false }).limit(6)
       .then(({ data }) => setFotos((data as Publicada[] | null) ?? []));
   }, [estudio.id, tatuador.id]);

@@ -66,6 +66,11 @@ http.createServer((q,r)=>{let body='';q.on('data',c=>body+=c);q.on('end',()=>{
  if(u.pathname==='/auth/v1/user')return yo?j(usuario(yo.email)):j({},401);
  if(u.pathname==='/auth/v1/logout')return j({});
  if(u.pathname==='/rest/v1/rpc/estudio_publico'){const s=String(JSON.parse(body||'{}').p_subdominio||'').trim().toLowerCase();return j(ESTUDIOS[s]||null)}
+ // Como 0020: anon no lee estas tablas; la web pública usa estudio_publico y las funciones *_publica(s).
+ if(!yo&&q.method==='GET'&&['/rest/v1/tatuadores','/rest/v1/galeria','/rest/v1/horarios','/rest/v1/cierres'].includes(u.pathname))return j({code:'42501',message:'permission denied for table '+u.pathname.slice(9)},401);
+ if(u.pathname==='/rest/v1/rpc/galeria_publica'){const e=JSON.parse(body||'{}').p_estudio;return j(filtra(GAL.filter(g=>g.estudio_id===e),u,null).sort((a,b)=>b.created_at.localeCompare(a.created_at)).map(({id,tatuador_id,ruta,titulo,created_at})=>({id,tatuador_id,ruta,titulo,created_at})))}
+ if(u.pathname==='/rest/v1/rpc/horarios_publicos'){const e=JSON.parse(body||'{}').p_estudio;return j(HOR.filter(h=>h.estudio_id===e).map(({estudio_id,...h})=>h))}
+ if(u.pathname==='/rest/v1/rpc/cierres_publicos'){const e=JSON.parse(body||'{}').p_estudio;return j(CIE.filter(c=>c.estudio_id===e&&c.hasta>=f(0)).map(({id,tatuador_id,desde,hasta})=>({id,tatuador_id,desde,hasta})))}
  if(u.pathname==='/rest/v1/tatuadores')return j(filtra(T,u,yo));
  if(u.pathname==='/rest/v1/rpc/ocupacion'){const b=JSON.parse(body||'{}');if(!b.p_estudio)return j({code:'PGRST202',message:'Could not find the function public.ocupacion(desde, hasta)'},404);return j(R.filter(x=>x.estudio_id===b.p_estudio&&x.fecha>=b.desde&&x.fecha<=b.hasta).map(({tatuador_id,fecha,inicio,fin})=>({tatuador_id,fecha,inicio,fin})))}
  if(u.pathname==='/rest/v1/rpc/mi_tatuador')return j(yo?yo.tatuador:null);

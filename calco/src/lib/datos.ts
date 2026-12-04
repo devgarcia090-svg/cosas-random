@@ -48,18 +48,20 @@ export function useOcupacion(estudioId: string, anio: number, mes: number) {
 }
 
 /**
- * Horario semanal y días cerrados de los tatuadores de un estudio. En la web, públicos y sin el motivo
- * (cliente anónimo); con el motivo, en el panel, con la sesión.
+ * Horario semanal y días cerrados de los tatuadores de un estudio. En la web, con las funciones públicas y
+ * sin el motivo (cliente anónimo); con el motivo, en el panel, con la sesión.
  */
 export function useHorarios(estudioId: string, conMotivo = false) {
   const [horarios, setHorarios] = useState<Horario[]>([]);
   const [cierres, setCierres] = useState<Cierre[]>([]);
   const [version, setVersion] = useState(0);
   useEffect(() => {
-    const sb = conMotivo ? supabase() : publico();
-    sb.from('horarios').select('*').eq('estudio_id', estudioId).then(({ data }) => setHorarios((data as Horario[]) ?? []));
-    sb.from('cierres').select(conMotivo ? '*' : 'id, tatuador_id, desde, hasta').eq('estudio_id', estudioId).gte('hasta', hoy()).order('desde')
-      .then(({ data }) => setCierres((data as unknown as Cierre[]) ?? []));
+    const h = conMotivo ? supabase().from('horarios').select('*').eq('estudio_id', estudioId) : publico().rpc('horarios_publicos', { p_estudio: estudioId });
+    h.then(({ data }) => setHorarios((data as Horario[]) ?? []));
+    const c = conMotivo
+      ? supabase().from('cierres').select('*').eq('estudio_id', estudioId).gte('hasta', hoy()).order('desde')
+      : publico().rpc('cierres_publicos', { p_estudio: estudioId });
+    c.then(({ data }) => setCierres((data as unknown as Cierre[]) ?? []));
   }, [estudioId, conMotivo, version]);
   return { horarios, cierres, recargar: () => setVersion((v) => v + 1) };
 }
