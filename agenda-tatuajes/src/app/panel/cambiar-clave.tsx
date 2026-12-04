@@ -13,7 +13,10 @@ export function CambiarClave({ email }: { email: string }) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const clave = String(f.get('clave'));
-    if (clave.length < 8) return setError('La contraseña tiene que tener al menos 8 caracteres.');
+    // Lo mismo exige Supabase en el servidor (configuración de Auth): 10 caracteres con minúsculas, mayúsculas y números.
+    if (clave.length < 10 || !/[a-z]/.test(clave) || !/[A-Z]/.test(clave) || !/\d/.test(clave)) {
+      return setError('La contraseña tiene que tener al menos 10 caracteres, con minúsculas, mayúsculas y números.');
+    }
     if (clave !== String(f.get('repite'))) return setError('Las dos contraseñas no coinciden.');
     setEnviando(true);
     setError('');
@@ -22,7 +25,9 @@ export function CambiarClave({ email }: { email: string }) {
     if (error) {
       setError(/different|same/i.test(error.message)
         ? 'La nueva contraseña tiene que ser distinta de la provisional.'
-        : 'No se pudo guardar. Revisa la conexión y vuelve a intentarlo.');
+        : /weak|password/i.test(error.message)
+          ? 'La contraseña es demasiado débil: al menos 10 caracteres, con minúsculas, mayúsculas y números.'
+          : 'No se pudo guardar. Revisa la conexión y vuelve a intentarlo.');
     }
   }
 
@@ -39,11 +44,12 @@ export function CambiarClave({ email }: { email: string }) {
         <form onSubmit={guardar} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
             Nueva contraseña
-            <input id="clave" name="clave" type="password" required minLength={8} autoComplete="new-password" className="campo" />
+            <input id="clave" name="clave" type="password" required minLength={10} autoComplete="new-password" aria-describedby="clave-ayuda" className="campo" />
+            <span id="clave-ayuda" className="text-xs font-normal text-tenue">Al menos 10 caracteres, con minúsculas, mayúsculas y números.</span>
           </label>
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
             Repítela
-            <input id="repite" name="repite" type="password" required minLength={8} autoComplete="new-password" className="campo" />
+            <input id="repite" name="repite" type="password" required minLength={10} autoComplete="new-password" className="campo" />
           </label>
           {error ? <p role="alert" className="text-sm text-aviso">{error}</p> : null}
           <button type="submit" disabled={enviando} className="atardecer rounded-xl px-5 py-3 font-semibold text-noche disabled:opacity-60">

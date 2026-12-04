@@ -86,6 +86,9 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
   ejecución a `anon` en cada función nueva de `public`; `0014_seguridad.sql` lo
   retira de las existentes y de las futuras. Si añades una función que deba ser
   pública, concédela a mano.
+- **Acceso al panel**: registro cerrado (solo cuentas creadas a mano) y
+  contraseñas de al menos 10 caracteres con minúsculas, mayúsculas y números,
+  exigido por Supabase (Authentication → Policies) y por la pantalla de cambio.
 - **Límite contra spam**: una solicitud por contacto cada 10 minutos y 30 por
   tatuador a la hora.
 - **Enlaces de consentimiento**: caducan a los 30 días sin firmar.
