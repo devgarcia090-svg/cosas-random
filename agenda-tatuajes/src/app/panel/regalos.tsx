@@ -7,7 +7,11 @@ import { aCents, euros } from '@/lib/dinero';
 import { diaLargo, hoy } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 import type { TarjetaRegalo } from '@/lib/types';
-import { CampoForma, ERROR_IMPORTE, normalizarCodigo } from './pagos';
+import { CampoForma, normalizarCodigo } from './pagos';
+import { fotoRegalo } from './regalo-foto';
+
+/** Importes a la venta (€). */
+const IMPORTES = [50, 60, 70, 80, 90, 100, 120, 150, 180, 200, 250, 300, 350];
 
 const fecha = (f: string) => f.split('-').reverse().join('/');
 const dentroDeUnAnio = () => { const d = new Date(); d.setFullYear(d.getFullYear() + 1); return d.toISOString().slice(0, 10); };
@@ -132,7 +136,7 @@ function Vender({ onHecha, onCancelar }: { onHecha: (id: string) => void; onCanc
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const importe = aCents(f.get('importe'));
-    if (importe === null || Number.isNaN(importe) || importe <= 0) return setError(ERROR_IMPORTE);
+    if (importe === null || Number.isNaN(importe) || importe <= 0) return setError('Elige el importe de la tarjeta.');
     setOcupado(true);
     setError('');
     const { data, error } = await supabase().from('tarjetas_regalo').insert({
@@ -149,12 +153,19 @@ function Vender({ onHecha, onCancelar }: { onHecha: (id: string) => void; onCanc
 
   return (
     <form onSubmit={guardar} className="flex flex-col gap-3 rounded-xl border border-borde bg-noche p-3">
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-1.5 text-sm font-semibold">Importe</legend>
+        <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
+          {IMPORTES.map((n) => (
+            <label key={n} className="cursor-pointer rounded-lg border border-borde px-2 py-2.5 text-center text-sm tabular-nums has-checked:border-texto has-checked:bg-elevada has-checked:font-semibold">
+              <input id={`regalo-importe-${n}`} type="radio" name="importe" value={n} required className="sr-only" />
+              {n} €
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
-        <label className="flex flex-col gap-1 text-sm font-semibold">
-          Importe (€)
-          <input id="regalo-importe" name="importe" inputMode="decimal" required autoFocus placeholder="Ej.: 100" className="campo" />
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-semibold">
+        <label className="col-span-2 flex flex-col gap-1 text-sm font-semibold">
           Válida hasta
           <input id="regalo-caduca" name="caduca" type="date" required min={hoy()} defaultValue={dentroDeUnAnio()} className="campo" />
         </label>
@@ -179,21 +190,47 @@ function Vender({ onHecha, onCancelar }: { onHecha: (id: string) => void; onCanc
   );
 }
 
-/** Recién vendida: el código, para imprimirla o mandarla. */
+/** Recién vendida: el código y la tarjeta como foto, para mandarla por WhatsApp o imprimirla. */
 function Nueva({ t }: { t?: TarjetaRegalo }) {
-  const [copiado, setCopiado] = useState(false);
+  const [foto, setFoto] = useState<{ file: File; url: string } | null>(null);
+  const [aviso, setAviso] = useState('');
+
+  useEffect(() => {
+    if (!t) return;
+    let url = '';
+    fotoRegalo(t).then((file) => { url = URL.createObjectURL(file); setFoto({ file, url }); }).catch(() => {});
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [t]);
+
   if (!t) return null;
   const texto = textoRegalo(t);
+
+  async function enviar() {
+    if (foto && navigator.canShare?.({ files: [foto.file] })) {
+      await navigator.share({ files: [foto.file], text: texto }).catch(() => {});
+      return;
+    }
+    // Sin compartir con foto (ordenador): se descarga la foto y se copia el texto.
+    if (foto) {
+      const a = document.createElement('a');
+      a.href = foto.url;
+      a.download = foto.file.name;
+      a.click();
+    }
+    await navigator.clipboard.writeText(texto).catch(() => {});
+    setAviso(foto ? 'Foto descargada y texto copiado: mándalos por WhatsApp.' : 'Texto copiado.');
+  }
+
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-ok/50 p-3 text-sm" role="status">
+    <div className="flex flex-col gap-3 rounded-xl border border-ok/50 p-3 text-sm" role="status">
       <span><span className="text-ok">✓ Tarjeta creada:</span> <b className="font-mono tracking-wider">{t.codigo}</b> · {euros(t.importe_cents)} · hasta el {diaLargo(t.caduca).toLowerCase()}</span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {foto ? <img src={foto.url} alt={`Tarjeta regalo de ${euros(t.importe_cents)}, código ${t.codigo}`} className="w-full rounded-lg border border-borde" /> : null}
       <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={enviar} className="atardecer rounded-xl px-3 py-2.5 font-semibold text-noche">Enviar foto</button>
         <Link href={`/panel/regalo/?id=${t.id}`} className="rounded-xl border border-borde px-3 py-2.5 text-center font-semibold hover:border-tenue">Imprimir</Link>
-        <button type="button" onClick={() => (navigator.share ? navigator.share({ text: texto }).catch(() => {}) : navigator.clipboard.writeText(texto).then(() => setCopiado(true)))}
-          className="rounded-xl border border-borde px-3 py-2.5 font-semibold hover:border-tenue">
-          {copiado ? 'Texto copiado' : 'Enviar'}
-        </button>
       </div>
+      {aviso ? <p className="text-tenue">{aviso}</p> : null}
     </div>
   );
 }

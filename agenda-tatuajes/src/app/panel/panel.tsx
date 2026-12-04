@@ -140,6 +140,17 @@ function Escritorio({ yo, lectura, mostrador }: { yo: Tatuador; lectura?: React.
     recargar();
   };
 
+  // La agenda y las solicitudes se vuelven a pedir al volver a la app y cada 30 s mientras está a la vista,
+  // para que lo nuevo (una solicitud de la web, un cambio desde otro móvil) salga sin cerrarla.
+  const [refresco, setRefresco] = useState(0);
+  useEffect(() => {
+    const pedir = () => { if (document.visibilityState === 'visible') setRefresco((v) => v + 1); };
+    document.addEventListener('visibilitychange', pedir);
+    window.addEventListener('focus', pedir);
+    const cada = window.setInterval(pedir, 30_000);
+    return () => { document.removeEventListener('visibilitychange', pedir); window.removeEventListener('focus', pedir); window.clearInterval(cada); };
+  }, []);
+
   useEffect(() => {
     const { desde, hasta } = rangoVisible(anio, mes);
     const sb = supabase();
@@ -148,7 +159,7 @@ function Escritorio({ yo, lectura, mostrador }: { yo: Tatuador; lectura?: React.
       .then(({ data }) => setMias((data as Reserva[]) ?? []));
     sb.from('solicitudes').select('*').eq('tatuador_id', yo.id).eq('estado', 'pendiente').order('created_at')
       .then(({ data }) => setSolicitudes((data as Solicitud[]) ?? []));
-  }, [anio, mes, version, yo.id]);
+  }, [anio, mes, version, refresco, yo.id]);
 
   const todas = mias;
   const [hoja, setHoja] = useState(false);
