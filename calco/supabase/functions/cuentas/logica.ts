@@ -100,9 +100,30 @@ export async function manejar(cuerpo: unknown, d: Deps): Promise<Respuesta> {
       console.error('cuentas: borrarEstudioBD', bd.error);
       return { status: 400, cuerpo: { error: 'No se ha podido borrar. Revisa que el estudio esté desactivado y el subdominio escrito tal cual.' } };
     }
-    const fotos = (await d.borrarCarpeta('referencias', p.estudio_id + '/')) + (await d.borrarCarpeta('galeria', p.estudio_id + '/'));
-    for (const u of bd.usuarios) await d.borrarUsuario(u);
-    return { status: 200, cuerpo: { fotos, cuentas: bd.usuarios.length } };
+    // El estudio ya no existe: se sigue aunque falle un paso y lo que quede va en «pendiente».
+    // Primero las cuentas (la lista solo está aquí); las carpetas se deducen del id.
+    const pendiente: string[] = [];
+    let cuentas = 0;
+    for (const u of bd.usuarios) {
+      try {
+        await d.borrarUsuario(u);
+        cuentas++;
+      } catch (e) {
+        console.error('cuentas: borrar_estudio', p.estudio_id, 'borrarUsuario', u, e);
+        pendiente.push(`cuenta ${u}`);
+      }
+    }
+    let fotos = 0;
+    for (const bucket of ['referencias', 'galeria'] as const) {
+      try {
+        fotos += await d.borrarCarpeta(bucket, p.estudio_id + '/');
+      } catch (e) {
+        console.error('cuentas: borrar_estudio', p.estudio_id, 'borrarCarpeta', bucket, e);
+        pendiente.push(`${bucket}/${p.estudio_id}/`);
+      }
+    }
+    if (pendiente.length) console.error('cuentas: borrar_estudio', p.estudio_id, 'pendiente', pendiente);
+    return { status: 200, cuerpo: { fotos, cuentas, pendiente } };
   }
 
   if (p.accion === 'quitar') {

@@ -417,6 +417,11 @@ insert into estudios (subdominio, nombre, activo) values ('adios', 'Adiós', tru
 insert into tatuadores (estudio_id, slug, nombre) values (:'adios', 'eva', 'Eva') returning id as eva \gset
 insert into auth.users (id, email) values (:u_adios, 'adios@test');
 insert into miembros (user_id, estudio_id, rol, tatuador_id) values (:u_adios, :'adios', 'tatuador', :'eva');
+-- Una superadmin que además es recepción de «adios»: su cuenta no se borra.
+\set u_super2 '''00000000-0000-4000-8000-0000000000eb'''
+insert into auth.users (id, email) values (:u_super2, 'super2@test');
+insert into superadmins (user_id) values (:u_super2);
+insert into miembros (user_id, estudio_id, rol) values (:u_super2, :'adios', 'recepcion');
 insert into suscripciones_push (endpoint, p256dh, auth, user_id, tatuador_id) values ('https://push.test/adios', 'k', 'a', :u_adios, :'eva');
 insert into reservas (tatuador_id, fecha, inicio, fin, cliente, contacto, precio_cents)
 values (:'eva', current_date + 5, '10:00', '12:00', 'Clienta Adiós', '699000080', 10000) returning id as r_adios \gset
@@ -434,9 +439,11 @@ insert into cierres (tatuador_id, desde, hasta, motivo) values (:'eva', current_
 create temp table tablas_estudio (tabla text);
 insert into tablas_estudio values ('reservas'), ('solicitudes'), ('pagos'), ('horarios'), ('cierres'), ('clientes'),
   ('consentimientos'), ('galeria'), ('senales'), ('tarjetas_regalo'), ('suscripciones_push');
+-- Para M85, también tatuadores, miembros y soporte_entradas.
 create temp table antes as
   select tabla, cuenta(format('select count(*) from %I where estudio_id in (%L, %L)', tabla, :demo, :otro)) as n
-  from tablas_estudio;
+  from (select tabla from tablas_estudio union all values ('tatuadores'), ('miembros'), ('soporte_entradas')) t;
+select prueba('M85 control: demo tiene entradas de soporte', (select count(*) > 0 from soporte_entradas where estudio_id = :demo), true);
 select prueba('M84 control: «adios» tiene filas en las 11 tablas',
   (select count(*) from tablas_estudio where cuenta(format('select count(*) from %I where estudio_id = %L', tabla, :'adios')) <> '0'),
   11::bigint);
@@ -473,7 +480,8 @@ select prueba('M83 confirmación en mayúsculas', valor(format($$select admin_bo
 select prueba('M83 confirmación con espacio', valor(format($$select admin_borrar_estudio(%L, ' adios')$$, :'adios')), 'error 22023');
 select admin_borrar_estudio(:'adios', 'adios') as borrado \gset
 reset role;
-select prueba('M84 usuarios: la cuenta de adios@test', :'borrado'::jsonb -> 'usuarios', jsonb_build_array(:u_adios));
+select prueba('M84 usuarios: la cuenta de adios@test (y no la de la superadmin)', :'borrado'::jsonb -> 'usuarios', jsonb_build_array(:u_adios));
+select prueba('M84 la superadmin sigue siéndolo', (select count(*) from superadmins where user_id = :u_super2), 1::bigint);
 select prueba('M84 sin filas de «adios» en las 11 tablas',
   (select count(*) from tablas_estudio where cuenta(format('select count(*) from %I where estudio_id = %L', tabla, :'adios')) <> '0'),
   0::bigint);
@@ -485,4 +493,4 @@ select prueba('M85 demo y «otro» con las mismas filas en ' || a.tabla,
   cuenta(format('select count(*) from %I where estudio_id in (%L, %L)', a.tabla, :demo, :otro)), a.n)
 from antes a;
 select prueba('M85 demo y «otro» siguen', (select count(*) from estudios where id in (:demo, :otro)), 2::bigint);
-delete from auth.users where id = :u_adios;
+delete from auth.users where id in (:u_adios, :u_super2);

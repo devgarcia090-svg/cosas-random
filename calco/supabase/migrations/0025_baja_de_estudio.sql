@@ -6,12 +6,13 @@
 -- Storage y las cuentas de Auth las borra después la Edge Function «cuentas».
 
 -- Comprobaciones comunes: superadmin (42501) y estudio inactivo (55000).
+-- «for update»: nadie lo reactiva mientras se exporta o se borra.
 create function public.estudio_para_baja(p_estudio uuid) returns public.estudios
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql security definer set search_path = public as $$
 declare e estudios;
 begin
   if not es_superadmin() then raise exception 'Solo la administración de Calco' using errcode = '42501'; end if;
-  select * into e from estudios where id = p_estudio;
+  select * into e from estudios where id = p_estudio for update;
   if not found then raise exception 'Ese estudio no existe' using errcode = '22023'; end if;
   if e.activo then raise exception 'Desactiva el estudio antes' using errcode = '55000'; end if;
   return e;
@@ -20,7 +21,7 @@ $$;
 
 -- Todo lo del estudio en un jsonb, con los nombres en vez de los ids.
 create function public.exportar_estudio(p_estudio uuid) returns jsonb
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql security definer set search_path = public as $$
 declare e estudios := estudio_para_baja(p_estudio);
 begin
   return jsonb_build_object(

@@ -19,6 +19,8 @@ type Opciones = {
   superadmins?: string[];
   borrarFalla?: boolean;
   borrarBD?: { usuarios: string[] } | { error: string };
+  borrarUsuarioFalla?: string[];
+  carpetaFalla?: string[];
 };
 function falsas(o: Opciones = {}) {
   const llamadas: unknown[][] = [];
@@ -29,11 +31,15 @@ function falsas(o: Opciones = {}) {
     crearUsuario: async (email, clave) => (llamadas.push(['crearUsuario', email, clave]), o.crear ?? { id: 'u-nuevo' }),
     borrarUsuario: async (id) => {
       llamadas.push(['borrarUsuario', id]);
-      if (o.borrarFalla) throw new Error('auth caído');
+      if (o.borrarFalla || o.borrarUsuarioFalla?.includes(id)) throw new Error('auth caído');
     },
     vincular: async (f) => (llamadas.push(['vincular', f]), o.vincular ?? null),
     borrarEstudioBD: async (id, confirmacion) => (llamadas.push(['borrarEstudioBD', id, confirmacion]), o.borrarBD ?? { usuarios: [] }),
-    borrarCarpeta: async (bucket, prefijo) => (llamadas.push(['borrarCarpeta', bucket, prefijo]), bucket === 'galeria' ? 2 : 3),
+    borrarCarpeta: async (bucket, prefijo) => {
+      llamadas.push(['borrarCarpeta', bucket, prefijo]);
+      if (o.carpetaFalla?.includes(bucket)) throw new Error('storage caído');
+      return bucket === 'galeria' ? 2 : 3;
+    },
   };
   return { d, llamadas };
 }
@@ -219,16 +225,38 @@ test('borrar_estudio: si la base de datos falla → 400 y no toca Storage ni cue
   assert.deepEqual(llamadas, [['borrarEstudioBD', 'E', 'adios']]);
   assert.equal(log.mock.callCount(), 1);
 });
-test('borrar_estudio: borra la base de datos, las dos carpetas y cada cuenta', async () => {
+test('borrar_estudio: borra la base de datos, después cada cuenta y al final las dos carpetas', async () => {
   const { d, llamadas } = falsas({ quien: superadmin, borrarBD: { usuarios: ['u1', 'u2'] } });
-  assert.deepEqual(await manejar(borrarE, d), { status: 200, cuerpo: { fotos: 5, cuentas: 2 } });
+  assert.deepEqual(await manejar(borrarE, d), { status: 200, cuerpo: { fotos: 5, cuentas: 2, pendiente: [] } });
   assert.deepEqual(llamadas, [
     ['borrarEstudioBD', 'E', 'adios'],
-    ['borrarCarpeta', 'referencias', 'E/'],
-    ['borrarCarpeta', 'galeria', 'E/'],
     ['borrarUsuario', 'u1'],
     ['borrarUsuario', 'u2'],
+    ['borrarCarpeta', 'referencias', 'E/'],
+    ['borrarCarpeta', 'galeria', 'E/'],
   ]);
+});
+test('borrar_estudio: si falla una cuenta, sigue con las demás y con Storage, y la deja pendiente', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  const { d, llamadas } = falsas({ quien: superadmin, borrarBD: { usuarios: ['u1', 'u2'] }, borrarUsuarioFalla: ['u1'] });
+  assert.deepEqual(await manejar(borrarE, d), { status: 200, cuerpo: { fotos: 5, cuentas: 1, pendiente: ['cuenta u1'] } });
+  assert.deepEqual(llamadas.map((l) => l.slice(0, 2)), [
+    ['borrarEstudioBD', 'E'], ['borrarUsuario', 'u1'], ['borrarUsuario', 'u2'],
+    ['borrarCarpeta', 'referencias'], ['borrarCarpeta', 'galeria'],
+  ]);
+  assert.ok(log.mock.calls.some((c) => c.arguments.includes('E')));
+});
+test('borrar_estudio: si falla una carpeta, sigue con la otra y la deja pendiente', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { d, llamadas } = falsas({ quien: superadmin, borrarBD: { usuarios: ['u1'] }, carpetaFalla: ['referencias'] });
+  assert.deepEqual(await manejar(borrarE, d), { status: 200, cuerpo: { fotos: 2, cuentas: 1, pendiente: ['referencias/E/'] } });
+  assert.deepEqual(llamadas.at(-1), ['borrarCarpeta', 'galeria', 'E/']);
+});
+test('borrar_estudio: la confirmación llega sin recortar a la base de datos', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { d, llamadas } = falsas({ quien: superadmin, borrarBD: { error: '22023' } });
+  await manejar({ ...borrarE, confirmacion: ' adios' }, d);
+  assert.deepEqual(llamadas[0], ['borrarEstudioBD', 'E', ' adios']);
 });
 test('borrar_estudio: sin estudio o sin confirmación → 400', async () => {
   const { d, llamadas } = falsas({ quien: superadmin });
