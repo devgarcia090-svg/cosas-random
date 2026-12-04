@@ -27,6 +27,10 @@ create schema if not exists storage;
 create table storage.buckets(id text primary key, name text, public bool, file_size_limit bigint, allowed_mime_types text[]);
 create table storage.objects(name text, bucket_id text);
 create function storage.foldername(text) returns text[] language sql as $$select string_to_array($1,'/')$$;
+-- Como Supabase: anon y authenticated usan storage.objects, siempre bajo RLS.
+grant usage on schema storage to anon, authenticated;
+grant select, insert, update, delete on storage.objects to anon, authenticated;
+alter table storage.objects enable row level security;
 SQL
 for f in supabase/migrations/0*.sql; do sed -e "/create extension if not exists pg_net/d" -e "/pg_cron/d" -e "/cron.schedule/d" $f | $P -d calco -v ON_ERROR_STOP=1 2>&1 >/dev/null || echo FALLO $f; done
 $P -d calco -v ON_ERROR_STOP=1 -f supabase/seed.sql 2>&1 >/dev/null || echo FALLO supabase/seed.sql

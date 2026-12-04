@@ -62,3 +62,220 @@ select set_config('request.jwt.claim.sub', :u_ana, false) \g /dev/null
 select prueba('M5 demo inactivo: mi_tatuador() de Ana', mi_tatuador(), null::uuid);
 reset role;
 update estudios set activo = true where id = :demo;
+
+-- ================================================ reglas por estudio (0017) ==
+\set u_leo   '''00000000-0000-4000-8000-0000000000e2'''
+\set u_rita  '''00000000-0000-4000-8000-0000000000e3'''
+\set u_resp  '''00000000-0000-4000-8000-0000000000e4'''
+\set u_reco  '''00000000-0000-4000-8000-0000000000e5'''
+\set u_super '''00000000-0000-4000-8000-0000000000e6'''
+\set u_rec   '''00000000-0000-4000-8000-0000000000e7'''
+\set u_nuevo '''00000000-0000-4000-8000-0000000000e8'''
+
+-- Ejecuta una consulta como el rol actual. cuenta(): el número que devuelve;
+-- intenta(): las filas que toca. Si falla, «error <sqlstate>».
+create or replace function public.cuenta(p_sql text) returns text language plpgsql as $$
+declare n bigint;
+begin
+  execute p_sql into n; return n::text;
+exception when others then return 'error ' || sqlstate;
+end $$;
+create or replace function public.intenta(p_sql text) returns text language plpgsql as $$
+declare n bigint;
+begin
+  execute p_sql; get diagnostics n = row_count; return n::text;
+exception when others then return 'error ' || sqlstate;
+end $$;
+grant execute on function public.cuenta(text), public.intenta(text) to anon, authenticated;
+
+-- Cuentas: Leo, Rita (tatuadora de «otro»), responsable y recepción de demo,
+-- recepción de «otro» y una superadministradora.
+insert into auth.users (id, email) values (:u_leo, 'leo@test'), (:u_rita, 'rita@test'), (:u_resp, 'resp@test'),
+  (:u_reco, 'reco@test'), (:u_super, 'super@test'), (:u_rec, 'recepcion@test'), (:u_nuevo, 'nuevo@test')
+on conflict do nothing;
+insert into miembros (user_id, estudio_id, rol, tatuador_id) values
+  (:u_leo, :demo, 'tatuador', :leo), (:u_rita, :otro, 'tatuador', :rita), (:u_resp, :demo, 'responsable', null),
+  (:u_reco, :otro, 'recepcion', null), (:u_rec, :demo, 'recepcion', null)
+on conflict do nothing;
+insert into superadmins (user_id) values (:u_super) on conflict do nothing;
+
+-- Al menos una fila de demo en cada tabla (como postgres, sin sesión).
+select set_config('request.jwt.claim.sub', '', false) \g /dev/null
+insert into reservas (tatuador_id, fecha, inicio, fin, cliente, contacto) values
+  (:ana, current_date + 300, '10:00', '11:00', 'M Ana', '600000101'),
+  (:leo, current_date + 300, '10:00', '11:00', 'M Leo', '600000102');
+select id as r_ana from reservas where cliente = 'M Ana' \gset
+insert into solicitudes (tatuador_id, nombre, contacto, idea, acepta_privacidad) values (:ana, 'M Sol', '600000103', 'idea idea', true);
+insert into pagos (reserva_id, tatuador_id, importe_cents, forma) values (:'r_ana', :ana, 1000, 'efectivo');
+insert into cierres (tatuador_id, desde, hasta, motivo) values (:ana, current_date + 310, current_date + 311, 'M');
+insert into consentimientos (tatuador_id, reserva_id) values (:ana, :'r_ana');
+insert into galeria (tatuador_id, reserva_id, origen, ruta) values (:ana, :'r_ana', 'x', '00000000-0000-4000-8000-000000000d01/00000000-0000-4000-8000-000000000a01/m.jpg');
+insert into senales (reserva_id, tatuador_id, importe_cents) values (:'r_ana', :ana, 2000);
+insert into tarjetas_regalo (estudio_id, importe_cents) values (:demo, 3000), (:otro, 5000);
+insert into suscripciones_push (endpoint, p256dh, auth, user_id, tatuador_id) values ('https://push.test/m', 'k', 'a', :u_ana, :ana);
+insert into storage.objects (name, bucket_id) values
+  ('00000000-0000-4000-8000-000000000d01/00000000-0000-4000-8000-000000000a01/m.jpg', 'galeria'),
+  ('00000000-0000-4000-8000-000000000d01/00000000-0000-4000-8000-000000000a01/r.jpg', 'referencias');
+
+-- Las 11 tablas de un estudio y las 3 de estudios, con lo que se intenta en M11.
+create temp table casos (tabla text, filtro text, inserta text, cambia text);
+grant select on casos to authenticated, anon;
+insert into casos values
+  ('reservas', 'estudio_id', format($$insert into reservas (tatuador_id, fecha, inicio, fin, cliente) values (%L, current_date + 301, '10:00', '11:00', 'M11')$$, :ana), 'update reservas set nota = ''M11'''),
+  ('solicitudes', 'estudio_id', format($$insert into solicitudes (tatuador_id, nombre, contacto, idea, acepta_privacidad) values (%L, 'M11', '600000111', 'idea idea', true)$$, :ana), 'update solicitudes set estado = estado'),
+  ('pagos', 'estudio_id', format($$insert into pagos (reserva_id, tatuador_id, importe_cents, forma) values (%L, %L, 100, 'efectivo')$$, :'r_ana', :ana), 'update pagos set forma = forma'),
+  ('horarios', 'estudio_id', format($$insert into horarios (tatuador_id, dia, abierto) values (%L, 1, true)$$, :ana), 'update horarios set abierto = abierto'),
+  ('cierres', 'estudio_id', format($$insert into cierres (tatuador_id, desde, hasta) values (%L, current_date + 320, current_date + 320)$$, :ana), 'update cierres set motivo = motivo'),
+  ('clientes', 'estudio_id', format($$insert into clientes (tatuador_id, nombre, contacto, clave) values (%L, 'M11', '600000112', 'm11')$$, :ana), 'update clientes set notas = ''M11'''),
+  ('consentimientos', 'estudio_id', format($$insert into consentimientos (tatuador_id, reserva_id) values (%L, %L)$$, :ana, :'r_ana'), 'update consentimientos set firma = firma'),
+  ('galeria', 'estudio_id', format($$insert into galeria (tatuador_id, reserva_id, origen, ruta) values (%L, %L, 'x', 'M11')$$, :ana, :'r_ana'), 'update galeria set titulo = ''M11'''),
+  ('senales', 'estudio_id', format($$insert into senales (reserva_id, tatuador_id, importe_cents) values (%L, %L, 100)$$, :'r_ana', :ana), 'update senales set importe_cents = importe_cents'),
+  ('tarjetas_regalo', 'estudio_id', format($$insert into tarjetas_regalo (estudio_id, importe_cents) values (%L, 100)$$, :demo), 'update tarjetas_regalo set para = ''M11'''),
+  ('suscripciones_push', 'estudio_id', format($$insert into suscripciones_push (endpoint, p256dh, auth, user_id, tatuador_id) values ('https://push.test/m11', 'k', 'a', %L, %L)$$, :u_rita, :ana), 'update suscripciones_push set mostrador = mostrador'),
+  ('tatuadores', 'estudio_id', format($$insert into tatuadores (estudio_id, slug, nombre) values (%L, 'm11', 'M11')$$, :demo), 'update tatuadores set nombre = nombre'),
+  ('estudios', 'id', format($$insert into estudios (id, subdominio, nombre) values (gen_random_uuid(), 'm11', 'M11')$$), 'update estudios set nombre = nombre'),
+  ('miembros', 'estudio_id', format($$insert into miembros (user_id, estudio_id, rol) values (%L, %L, 'responsable')$$, :u_nuevo, :demo), 'update miembros set rol = rol');
+
+-- Lo que ve una cuenta de las filas de demo: «nada» si 0 filas o sin permiso.
+create or replace function pg_temp.ve(p_tabla text, p_filtro text) returns text language sql as $$
+  select case when x in ('0', 'error 42501') then 'nada' else x end
+  from public.cuenta(format('select count(*) from public.%I where %I = %L', p_tabla, p_filtro, '00000000-0000-4000-8000-000000000d01')) x
+$$;
+-- Una escritura rechazada: error de permiso/política/trigger o 0 filas.
+create or replace function pg_temp.rechazada(r text) returns text language sql as $$
+  select case when r in ('0', 'error 42501', 'error P0001') then 'rechazada' else r end
+$$;
+
+set role authenticated;
+-- Control: la responsable de demo ve filas de demo en cada tabla (si no, M10 no prueba nada).
+select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
+select prueba('M10 control: la responsable ve ' || tabla, pg_temp.ve(tabla, filtro) <> 'nada', true)
+from casos where tabla <> 'suscripciones_push';
+
+-- M10: Rita no ve nada de demo.
+select set_config('request.jwt.claim.sub', :u_rita, false) \g /dev/null
+select prueba('M10 ' || tabla, pg_temp.ve(tabla, filtro), 'nada') from casos;
+
+-- M11: Rita no puede crear ni cambiar filas de demo.
+select prueba('M11 ' || tabla || ' insert', pg_temp.rechazada(intenta(inserta)), 'rechazada') from casos;
+select prueba('M11 ' || tabla || ' update', pg_temp.rechazada(intenta(cambia || format(' where %I = %L', filtro, '00000000-0000-4000-8000-000000000d01'))), 'rechazada') from casos;
+
+-- M12: la responsable ve las reservas de Ana y de Leo, y ninguna de «otro».
+select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
+select prueba('M12 la responsable ve reservas de 2 tatuadores', (select count(distinct tatuador_id) from reservas), 2::bigint);
+select prueba('M12 la responsable no ve reservas de «otro»', (select count(*) from reservas where estudio_id = :otro), 0::bigint);
+select prueba('M12 la responsable escribe en su estudio', intenta(format($$update reservas set nota = 'M12' where id = %L$$, :'r_ana')), '1');
+
+-- M13: la responsable no da de alta tatuadores (ni miembros).
+select prueba('M13 la responsable no puede insert into tatuadores',
+  pg_temp.rechazada(intenta(format($$insert into tatuadores (estudio_id, slug, nombre) values (%L, 'm13', 'M13')$$, :demo))), 'rechazada');
+select prueba('M13 la responsable no puede insert into miembros',
+  pg_temp.rechazada(intenta(format($$insert into miembros (user_id, estudio_id, rol) values (%L, %L, 'recepcion')$$, :u_nuevo, :demo))), 'rechazada');
+
+-- M14: la responsable cambia los datos de su estudio, pero no si está activo.
+select prueba('M14 la responsable cambia estudios.nombre', intenta(format($$update estudios set nombre = 'Demo M14' where id = %L$$, :demo)), '1');
+select prueba('M14 la responsable no cambia estudios.activo', intenta(format($$update estudios set activo = false where id = %L$$, :demo)), 'error 42501');
+select prueba('M14 la responsable no cambia el nombre de «otro»', intenta(format($$update estudios set nombre = 'M14' where id = %L$$, :otro)), '0');
+reset role;
+select prueba('M14 demo sigue activo', (select activo from estudios where id = :demo), true);
+update estudios set nombre = 'Estudio Demo' where id = :demo;
+
+-- ======================================================== Storage ==
+-- M15: subida anónima a referencias: solo a un tatuador de ese estudio y si está activo.
+set role anon;
+select set_config('request.jwt.claim.sub', '', false) \g /dev/null
+select prueba('M15 anon sube a referencias de Ana',
+  intenta($$insert into storage.objects (name, bucket_id) values ('00000000-0000-4000-8000-000000000d01/00000000-0000-4000-8000-000000000a01/m15.jpg', 'referencias')$$), '1');
+select prueba('M15 anon sube con prefijo …0d01/…0a03/ (Rita no es de demo)',
+  intenta($$insert into storage.objects (name, bucket_id) values ('00000000-0000-4000-8000-000000000d01/00000000-0000-4000-8000-000000000a03/m15.jpg', 'referencias')$$), 'error 42501');
+select prueba('M15 anon sube con la ruta de antes (sin estudio)',
+  intenta($$insert into storage.objects (name, bucket_id) values ('00000000-0000-4000-8000-000000000a01/m15.jpg', 'referencias')$$), 'error 42501');
+reset role;
+update estudios set activo = false where id = :demo;
+set role anon;
+select prueba('M15 anon no sube a un estudio inactivo',
+  intenta($$insert into storage.objects (name, bucket_id) values ('00000000-0000-4000-8000-000000000d01/00000000-0000-4000-8000-000000000a01/m15b.jpg', 'referencias')$$), 'error 42501');
+reset role;
+update estudios set activo = true where id = :demo;
+
+-- M16: Rita no lee galería ni referencias de demo; Ana sí ve lo suyo.
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_rita, false) \g /dev/null
+select prueba('M16 Rita lee galeria con el prefijo de demo', (select count(*) from storage.objects where bucket_id = 'galeria' and name like '00000000-0000-4000-8000-000000000d01/%'), 0::bigint);
+select prueba('M16 Rita lee referencias con el prefijo de demo', (select count(*) from storage.objects where bucket_id = 'referencias' and name like '00000000-0000-4000-8000-000000000d01/%'), 0::bigint);
+select prueba('M16 Rita no sube a la galería de demo',
+  intenta($$insert into storage.objects (name, bucket_id) values ('00000000-0000-4000-8000-000000000d01/00000000-0000-4000-8000-000000000a03/m.jpg', 'galeria')$$), 'error 42501');
+select set_config('request.jwt.claim.sub', :u_ana, false) \g /dev/null
+select prueba('M16 Ana ve su galería', (select count(*) from storage.objects where bucket_id = 'galeria'), 1::bigint);
+select set_config('request.jwt.claim.sub', :u_rec, false) \g /dev/null
+select prueba('M16 recepción de demo ve las referencias de demo', (select count(*) from storage.objects where bucket_id = 'referencias' and name like '00000000-0000-4000-8000-000000000d01/%') > 0, true);
+
+-- ======================================================== superadmin ==
+-- M17: gestiona estudios, tatuadores y miembros, pero no lee datos de clientes.
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select prueba('M17 superadmin ve los estudios', cuenta('select count(*) from estudios'), '2');
+select prueba('M17 superadmin no ve reservas', pg_temp.ve('reservas', 'estudio_id'), 'nada');
+select prueba('M17 superadmin no ve clientes', pg_temp.ve('clientes', 'estudio_id'), 'nada');
+select prueba('M17 superadmin da de alta un tatuador',
+  intenta(format($$insert into tatuadores (estudio_id, slug, nombre) values (%L, 'm17', 'M17')$$, :otro)), '1');
+select prueba('M17 superadmin da de alta un miembro',
+  intenta(format($$insert into miembros (user_id, estudio_id, rol) values (%L, %L, 'recepcion')$$, :u_nuevo, :otro)), '1');
+reset role;
+delete from miembros where user_id = :u_nuevo;
+delete from tatuadores where slug = 'm17';
+
+-- ===================================================== estudio inactivo ==
+-- M18: con demo inactivo, su recepción no ve ni escribe nada.
+update estudios set activo = false where id = :demo;
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_rec, false) \g /dev/null
+select prueba('M18 demo inactivo: recepción ve reservas', pg_temp.ve('reservas', 'estudio_id'), 'nada');
+select prueba('M18 demo inactivo: recepción crea una reserva',
+  pg_temp.rechazada(intenta(format($$insert into reservas (tatuador_id, fecha, inicio, fin, cliente) values (%L, current_date + 302, '10:00', '11:00', 'M18')$$, :ana))), 'rechazada');
+reset role;
+update estudios set activo = true where id = :demo;
+
+-- ================================================ pendientes de la tarea 2 ==
+-- M19a: un pago de demo no puede gastar una tarjeta regalo de «otro».
+select id as tarjeta_otro from tarjetas_regalo where estudio_id = :otro and importe_cents = 5000 \gset
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_ana, false) \g /dev/null
+select prueba('M19a pago con la tarjeta de otro estudio',
+  intenta(format($$insert into pagos (reserva_id, tatuador_id, importe_cents, forma, tarjeta_id) values (%L, %L, 100, 'regalo', %L)$$,
+    :'r_ana', :ana, :'tarjeta_otro')), 'error P0002');
+reset role;
+select prueba('M19a la tarjeta de «otro» conserva su saldo', (select saldo_cents from tarjetas_regalo where id = :'tarjeta_otro'), 5000);
+
+-- M19b: una suscripción que pasa a una cuenta de otro estudio (sin tatuador) cambia de estudio.
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_ana, false) \g /dev/null
+select push_guardar('https://push.test/m19', 'k', 'a') \g /dev/null
+select set_config('request.jwt.claim.sub', :u_reco, false) \g /dev/null
+select push_guardar('https://push.test/m19', 'k', 'a') \g /dev/null
+reset role;
+select prueba('M19b la suscripción pasa a «otro»', (select estudio_id from suscripciones_push where endpoint = 'https://push.test/m19'), :otro::uuid);
+
+-- M19c: una cuenta no elige ni cambia el estudio de una fila.
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_ana, false) \g /dev/null
+with i as (insert into pagos (reserva_id, tatuador_id, importe_cents, forma, estudio_id)
+           values (:'r_ana', :ana, 100, 'efectivo', :otro) returning estudio_id)
+select prueba('M19c pago con estudio_id de «otro» queda en demo', (select estudio_id from i), :demo::uuid);
+select prueba('M19c tarjeta con estudio_id de «otro»',
+  intenta(format($$insert into tarjetas_regalo (estudio_id, importe_cents) values (%L, 100)$$, :otro)), 'error 42501');
+select prueba('M19c cambiar el estudio_id de una reserva',
+  pg_temp.rechazada(intenta(format($$update reservas set estudio_id = %L where id = %L$$, :otro, :'r_ana'))), 'rechazada');
+reset role;
+
+-- M19d: senal_confirmar solo confirma señales del estudio de quien llama.
+select id as senal from senales where reserva_id = :'r_ana' and pago_id is null limit 1 \gset
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_reco, false) \g /dev/null
+select prueba('M19d recepción de «otro» confirma una señal de demo',
+  pg_temp.rechazada(intenta(format('select senal_confirmar(%L)', :'senal'))), 'rechazada');
+reset role;
+select prueba('M19d la señal sigue sin confirmar', (select pago_id from senales where id = :'senal'), null::uuid);
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_rec, false) \g /dev/null
+select prueba('M19d recepción de demo la confirma', intenta(format('select senal_confirmar(%L)', :'senal')), '1');
+reset role;
