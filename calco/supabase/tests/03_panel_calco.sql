@@ -408,3 +408,81 @@ select prueba('M78 admin_estudios: soporte_hasta de «otro»',
 select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
 select soporte_permitir(false) \g /dev/null
 reset role;
+
+-- ============================================= baja de un estudio (0025) ==
+-- Estudio «adios» con un poco de todo; demo y «otro» no deben perder nada.
+\set u_adios '''00000000-0000-4000-8000-0000000000ea'''
+select set_config('request.jwt.claim.sub', '', false) \g /dev/null
+insert into estudios (subdominio, nombre, activo) values ('adios', 'Adiós', true) returning id as adios \gset
+insert into tatuadores (estudio_id, slug, nombre) values (:'adios', 'eva', 'Eva') returning id as eva \gset
+insert into auth.users (id, email) values (:u_adios, 'adios@test');
+insert into miembros (user_id, estudio_id, rol, tatuador_id) values (:u_adios, :'adios', 'tatuador', :'eva');
+insert into suscripciones_push (endpoint, p256dh, auth, user_id, tatuador_id) values ('https://push.test/adios', 'k', 'a', :u_adios, :'eva');
+insert into reservas (tatuador_id, fecha, inicio, fin, cliente, contacto, precio_cents)
+values (:'eva', current_date + 5, '10:00', '12:00', 'Clienta Adiós', '699000080', 10000) returning id as r_adios \gset
+insert into pagos (reserva_id, tatuador_id, importe_cents, forma) values (:'r_adios', :'eva', 3000, 'efectivo');
+insert into consentimientos (tatuador_id, reserva_id, firmado_at, datos, firma)
+values (:'eva', :'r_adios', now(), '{"nombre":"Clienta Adiós"}', 'data:image/png;base64,x') returning id as c_firmado \gset
+insert into consentimientos (tatuador_id, reserva_id, reutiliza) values (:'eva', :'r_adios', :'c_firmado');
+insert into galeria (tatuador_id, reserva_id, origen, ruta) values (:'eva', :'r_adios', 'x', :'adios' || '/' || :'eva' || '/m84.jpg');
+insert into senales (reserva_id, tatuador_id, importe_cents) values (:'r_adios', :'eva', 2000);
+insert into solicitudes (tatuador_id, nombre, contacto, idea, acepta_privacidad) values (:'eva', 'M84', '699000084', 'idea idea', true);
+insert into tarjetas_regalo (estudio_id, importe_cents) values (:'adios', 5000);
+insert into cierres (tatuador_id, desde, hasta, motivo) values (:'eva', current_date + 30, current_date + 31, 'M84');
+
+-- Las 11 tablas de un estudio, para contar antes y después.
+create temp table tablas_estudio (tabla text);
+insert into tablas_estudio values ('reservas'), ('solicitudes'), ('pagos'), ('horarios'), ('cierres'), ('clientes'),
+  ('consentimientos'), ('galeria'), ('senales'), ('tarjetas_regalo'), ('suscripciones_push');
+create temp table antes as
+  select tabla, cuenta(format('select count(*) from %I where estudio_id in (%L, %L)', tabla, :demo, :otro)) as n
+  from tablas_estudio;
+select prueba('M84 control: «adios» tiene filas en las 11 tablas',
+  (select count(*) from tablas_estudio where cuenta(format('select count(*) from %I where estudio_id = %L', tabla, :'adios')) <> '0'),
+  11::bigint);
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select prueba('M80 exportar «adios» activo', valor(format('select exportar_estudio(%L)', :'adios')), 'error 55000');
+select prueba('M83 borrar «adios» activo', valor(format($$select admin_borrar_estudio(%L, 'adios')$$, :'adios')), 'error 55000');
+reset role;
+update estudios set activo = false where id = :'adios';
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
+select prueba('M81 exportar «adios» como responsable de demo', valor(format('select exportar_estudio(%L)', :'adios')), 'error 42501');
+select prueba('M81 borrar «adios» como responsable de demo',
+  valor(format($$select admin_borrar_estudio(%L, 'adios')$$, :'adios')), 'error 42501');
+
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select exportar_estudio(:'adios') as exportado \gset
+select prueba('M82 exportar: reservas', jsonb_array_length(:'exportado'::jsonb -> 'reservas'), 1);
+select prueba('M82 exportar: clientes', jsonb_array_length(:'exportado'::jsonb -> 'clientes'), 1);
+select prueba('M82 exportar: pagos', jsonb_array_length(:'exportado'::jsonb -> 'pagos'), 1);
+select prueba('M82 exportar: consentimientos (solo el firmado)', jsonb_array_length(:'exportado'::jsonb -> 'consentimientos'), 1);
+select prueba('M82 exportar: subdominio', :'exportado'::jsonb -> 'estudio' ->> 'subdominio', 'adios');
+select prueba('M82 exportar: tatuadora (aunque el estudio está inactivo)',
+  :'exportado'::jsonb -> 'estudio' -> 'tatuadores' -> 0 ->> 'nombre', 'Eva');
+select prueba('M82 exportar: reserva', (:'exportado'::jsonb -> 'reservas' -> 0) - 'fecha',
+  '{"cliente": "Clienta Adiós", "contacto": "699000080", "fin": "12:00:00", "inicio": "10:00:00", "nota": null, "precio_cents": 10000, "entregado_cents": 3000, "tatuador": "Eva"}'::jsonb);
+select prueba('M82 exportar: pago', (:'exportado'::jsonb -> 'pagos' -> 0) - 'fecha',
+  '{"cliente": "Clienta Adiós", "forma": "efectivo", "importe_cents": 3000, "tatuador": "Eva"}'::jsonb);
+select prueba('M82 exportar: consentimiento', (:'exportado'::jsonb -> 'consentimientos' -> 0) ->> 'id', :'c_firmado');
+select prueba('M82 exportar: fecha del consentimiento', (:'exportado'::jsonb -> 'consentimientos' -> 0) ->> 'fecha', (current_date + 5)::text);
+
+select prueba('M83 confirmación en mayúsculas', valor(format($$select admin_borrar_estudio(%L, 'ADIOS')$$, :'adios')), 'error 22023');
+select prueba('M83 confirmación con espacio', valor(format($$select admin_borrar_estudio(%L, ' adios')$$, :'adios')), 'error 22023');
+select admin_borrar_estudio(:'adios', 'adios') as borrado \gset
+reset role;
+select prueba('M84 usuarios: la cuenta de adios@test', :'borrado'::jsonb -> 'usuarios', jsonb_build_array(:u_adios));
+select prueba('M84 sin filas de «adios» en las 11 tablas',
+  (select count(*) from tablas_estudio where cuenta(format('select count(*) from %I where estudio_id = %L', tabla, :'adios')) <> '0'),
+  0::bigint);
+select prueba('M84 sin tatuadores de «adios»', (select count(*) from tatuadores where estudio_id = :'adios'), 0::bigint);
+select prueba('M84 sin miembros de «adios»', (select count(*) from miembros where estudio_id = :'adios'), 0::bigint);
+select prueba('M84 «adios» ya no existe', (select count(*) from estudios where id = :'adios'), 0::bigint);
+select prueba('M84 0 suscripciones de adios@test', (select count(*) from suscripciones_push where user_id = :u_adios), 0::bigint);
+select prueba('M85 demo y «otro» con las mismas filas en ' || a.tabla,
+  cuenta(format('select count(*) from %I where estudio_id in (%L, %L)', a.tabla, :demo, :otro)), a.n)
+from antes a;
+select prueba('M85 demo y «otro» siguen', (select count(*) from estudios where id in (:demo, :otro)), 2::bigint);
+delete from auth.users where id = :u_adios;

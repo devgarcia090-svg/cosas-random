@@ -18,6 +18,7 @@ type Opciones = {
   vincular?: string | null;
   superadmins?: string[];
   borrarFalla?: boolean;
+  borrarBD?: { usuarios: string[] } | { error: string };
 };
 function falsas(o: Opciones = {}) {
   const llamadas: unknown[][] = [];
@@ -31,6 +32,8 @@ function falsas(o: Opciones = {}) {
       if (o.borrarFalla) throw new Error('auth caído');
     },
     vincular: async (f) => (llamadas.push(['vincular', f]), o.vincular ?? null),
+    borrarEstudioBD: async (id, confirmacion) => (llamadas.push(['borrarEstudioBD', id, confirmacion]), o.borrarBD ?? { usuarios: [] }),
+    borrarCarpeta: async (bucket, prefijo) => (llamadas.push(['borrarCarpeta', bucket, prefijo]), bucket === 'galeria' ? 2 : 3),
   };
   return { d, llamadas };
 }
@@ -198,4 +201,38 @@ test('datos no válidos → 400', async () => {
     { accion: 'crear', estudio_id: 'A', email: 'a@test', rol: 'jefe' }, { accion: 'quitar' }]) {
     assert.equal((await manejar(c, d)).status, 400, JSON.stringify(c));
   }
+});
+
+// ----------------------------------------------------------- borrar_estudio --
+const borrarE = { accion: 'borrar_estudio', estudio_id: 'E', confirmacion: 'adios' };
+test('borrar_estudio: el responsable → 403 y no toca nada', async () => {
+  const { d, llamadas } = falsas();
+  assert.equal((await manejar(borrarE, d)).status, 403);
+  assert.deepEqual(llamadas, []);
+});
+test('borrar_estudio: si la base de datos falla → 400 y no toca Storage ni cuentas', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  const { d, llamadas } = falsas({ quien: superadmin, borrarBD: { error: 'Escribe el subdominio exacto' } });
+  const r = await manejar(borrarE, d);
+  assert.equal(r.status, 400);
+  assert.equal(typeof r.cuerpo.error, 'string');
+  assert.deepEqual(llamadas, [['borrarEstudioBD', 'E', 'adios']]);
+  assert.equal(log.mock.callCount(), 1);
+});
+test('borrar_estudio: borra la base de datos, las dos carpetas y cada cuenta', async () => {
+  const { d, llamadas } = falsas({ quien: superadmin, borrarBD: { usuarios: ['u1', 'u2'] } });
+  assert.deepEqual(await manejar(borrarE, d), { status: 200, cuerpo: { fotos: 5, cuentas: 2 } });
+  assert.deepEqual(llamadas, [
+    ['borrarEstudioBD', 'E', 'adios'],
+    ['borrarCarpeta', 'referencias', 'E/'],
+    ['borrarCarpeta', 'galeria', 'E/'],
+    ['borrarUsuario', 'u1'],
+    ['borrarUsuario', 'u2'],
+  ]);
+});
+test('borrar_estudio: sin estudio o sin confirmación → 400', async () => {
+  const { d, llamadas } = falsas({ quien: superadmin });
+  assert.equal((await manejar({ accion: 'borrar_estudio', confirmacion: 'adios' }, d)).status, 400);
+  assert.equal((await manejar({ accion: 'borrar_estudio', estudio_id: 'E' }, d)).status, 400);
+  assert.deepEqual(llamadas, []);
 });
