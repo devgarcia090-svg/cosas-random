@@ -14,3 +14,7 @@ test('las comillas se doblan y los saltos van entre comillas', () => {
 test('una fórmula lleva delante una comilla simple', () => {
   assert.equal(aCsv([{ a: '=1+1' }, { a: '+34 600' }, { a: '-2' }, { a: '@x' }, { a: 12 }], [['a', 'A']]), "A\r\n'=1+1\r\n'+34 600\r\n'-2\r\n'@x\r\n12");
 });
+
+test('también si empieza por tabulador o \\r', () => {
+  assert.equal(aCsv([{ a: '\t=1' }, { a: '\r=1' }], [['a', 'A']]), "A\r\n'\t=1\r\n\"'\r=1\"");
+});

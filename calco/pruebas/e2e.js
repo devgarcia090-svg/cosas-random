@@ -164,6 +164,11 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   await p.getByRole('tab', { name: 'Agenda' }).waitFor({ timeout: 8000 }).catch(() => {});
   ok('«Reintentar» con la red de vuelta abre el panel (pestaña «Agenda»)',
     !(await texto(p)).includes('No se pudo comprobar') && (await p.getByRole('tab', { name: 'Agenda' }).count()) === 1);
+  await p.goto(W + '/panel/consentimiento/?estudio=demo&id=k1');
+  await p.getByText('Lucía Pérez Gil').first().waitFor({ timeout: 8000 }).catch(() => {});
+  t = await texto(p);
+  ok('/panel/consentimiento/?id=k1 como ana@test: «Lucía Pérez Gil», «Consentimiento informado» e «Imprimir o guardar PDF»',
+    t.includes('Lucía Pérez Gil') && t.includes('Consentimiento informado') && (await p.getByRole('button', { name: 'Imprimir o guardar PDF' }).count()) === 1);
 
   // 11) /admin/: solo la administración de Calco, y nunca en el subdominio de un estudio.
   const admin = [];

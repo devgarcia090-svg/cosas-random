@@ -3,8 +3,8 @@
 function celda(v: unknown): string {
   if (v == null) return '';
   let s = String(v);
-  // Excel ejecuta lo que empieza por = + - @: con la comilla simple delante queda como texto.
-  if (/^[=+\-@]/.test(s)) s = `'${s}`;
+  // Excel ejecuta lo que empieza por = + - @ (o tabulador o \r delante): con la comilla simple delante queda como texto.
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[;"\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
 }
 
