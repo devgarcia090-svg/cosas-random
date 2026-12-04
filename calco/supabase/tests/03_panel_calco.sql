@@ -107,6 +107,7 @@ values ('https://push.test/m', 'k', 'a', :u_ana, :ana) on conflict do nothing;
 -- ============================================= cuota y superadmin (0022) ==
 \set u_resp  '''00000000-0000-4000-8000-0000000000e4'''
 \set u_super '''00000000-0000-4000-8000-0000000000e6'''
+\set u_reco  '''00000000-0000-4000-8000-0000000000e5'''
 -- Estudio «cuota»: t1 de siempre, t2 entra el último día de marzo, t3 se va el 1 de marzo
 -- (no cuenta en marzo), t4 el 2 (sí cuenta) y t5 entra en abril.
 select set_config('request.jwt.claim.sub', '', false) \g /dev/null
@@ -121,6 +122,14 @@ select prueba('M50 facturables de «cuota» en marzo', tatuadores_facturables(:'
 select prueba('M51 cuota de marzo', cuota_mes(:'cuota', '2026-03-01'), 3900);
 select prueba('M51 cuota de enero', cuota_mes(:'cuota', '2026-01-31'), 1900);
 select prueba('M51 cuota de diciembre de 2025', cuota_mes(:'cuota', '2025-12-01'), 0);
+-- (0023) Solo las usa admin_estudios: nadie con sesión las llama.
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_reco, false) \g /dev/null
+select prueba('M51 cuota_mes(demo) como recepción de «otro»',
+  valor(format('select cuota_mes(%L, current_date)', :demo)), 'error 42501');
+select prueba('M51 tatuadores_facturables(demo) como recepción de «otro»',
+  valor(format('select tatuadores_facturables(%L, current_date)', :demo)), 'error 42501');
+reset role;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
@@ -145,6 +154,8 @@ select prueba('M55 subdominio de otro estudio',
   valor(format($$select admin_estudio_guardar(%L, 'otro', false, 'x')$$, :'cuota')), 'error 23505');
 select prueba('M55 subdominio reservado',
   valor(format($$select admin_estudio_guardar(%L, 'admin', false, 'x')$$, :'cuota')), 'error 23514');
+select prueba('M54 guardar un estudio que no existe',
+  valor($$select admin_estudio_guardar('00000000-0000-4000-8000-00000000dead', 'nadie', true, null)$$), 'error 22023');
 select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
 select prueba('M56 guardar demo como responsable',
   valor(format($$select admin_estudio_guardar(%L, 'demo', true, 'x')$$, :demo)), 'error 42501');
@@ -160,6 +171,13 @@ select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
 select prueba('M57 baja de t1 como superadmin', valor(format($$select admin_tatuador_baja(%L, '2026-04-10')$$, :'t1')), '');
 reset role;
 select prueba('M57 t1 con baja', (select baja from tatuadores where id = :'t1'), '2026-04-10'::date);
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select prueba('M57 baja de un tatuador que no existe',
+  valor($$select admin_tatuador_baja('00000000-0000-4000-8000-00000000dead', '2026-04-10')$$), 'error 22023');
+select prueba('M57 anular la baja de t1', valor(format('select admin_tatuador_baja(%L, null)', :'t1')), '');
+reset role;
+select prueba('M57 t1 sin baja', (select baja from tatuadores where id = :'t1'), null::date);
 
 set role authenticated;
 select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
