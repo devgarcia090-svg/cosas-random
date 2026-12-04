@@ -171,6 +171,7 @@ function Ficha({ c, citas, yo, publicar, onVolver, onCambio }: {
           {aviso ? <span role="status" className="text-sm text-tenue">{aviso}</span> : null}
         </div>
       </form>
+      </fieldset>
 
       <div className="flex flex-col gap-3">
         <h3 className="text-xs font-semibold tracking-[0.3em] text-tenue uppercase">Historial de citas</h3>
@@ -204,7 +205,6 @@ function Ficha({ c, citas, yo, publicar, onVolver, onCambio }: {
           ))}
         </ul>
       </div>
-      </fieldset>
 
       {firmados.some((f) => !citas.some((r) => r.id === f.reserva_id)) ? (
         <div className="flex flex-col gap-2">
@@ -234,6 +234,7 @@ function FotosTrabajo({ r, publicar, onCambio }: { r: Reserva; publicar: boolean
   const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState('');
   const { id: estudioId } = useEstudio();
+  const soloLectura = useContext(SoloLectura);
   const fotos = r.fotos_final ?? [];
 
   async function subir(archivos: File[]) {
@@ -250,12 +251,13 @@ function FotosTrabajo({ r, publicar, onCambio }: { r: Reserva; publicar: boolean
     setSubiendo(false);
   }
 
+  if (soloLectura && !fotos.length) return null;
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-xs text-tenue">Trabajo terminado</span>
       <FotosReferencia rutas={fotos} nombre="Foto del tatuaje" />
-      {publicar ? <PublicarFotos r={r} /> : null}
-      {fotos.length < 6 ? (
+      {publicar && !soloLectura ? <PublicarFotos r={r} /> : null}
+      {fotos.length < 6 && !soloLectura ? (
         <label className="cursor-pointer self-start rounded-xl border border-dashed border-tenue px-3 py-2 text-xs text-tenue hover:border-texto">
           {subiendo ? 'Subiendo…' : '+ Añadir foto del tatuaje'}
           <input

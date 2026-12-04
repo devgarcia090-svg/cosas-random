@@ -312,19 +312,52 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   t = await texto(p);
   ok('super@test con permiso: «Modo soporte de Calco» y «Agenda de Ana»', t.includes('Modo soporte de Calco') && t.includes('Agenda de Ana'));
   ok('en soporte no se puede dar cita a una solicitud', await p.getByRole('button', { name: 'Dar cita' }).isDisabled().catch(() => false));
+  const sinWhatsapp = async () => (await p.locator('a[href*="wa.me"], a[href^="tel:"], a[href*="instagram.com"]').count()) === 0;
+  ok('ni «Preguntar por WhatsApp» ni enlaces para escribir o llamar a clientes', !t.includes('Preguntar por WhatsApp') && (await sinWhatsapp()));
   await foto(p, 'soporte');
   reg = await registro();
   ok('el registro tiene un solo «SOPORTE ENTRA»', reg.filter((l) => l.startsWith('SOPORTE ENTRA')).length === 1);
-  await salir();
-  await entrar('resp@test');
-  await ajustes();
-  const entradas = p.getByRole('region', { name: 'Entradas de soporte' });
+  // Ver sí funciona: la cita de hoy de Lucía, sus pagos y su ficha.
+  const d = new Date();
+  const hoyMock = new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString().slice(0, 10); // como f(0) del mock
+  await p.locator(`button[data-fecha="${hoyMock}"]`).first().click().catch(() => {});
+  const hoja = p.getByRole('dialog');
+  await hoja.getByText('Lucía').first().waitFor({ timeout: 8000 }).catch(() => {});
+  t = await hoja.innerText().catch(() => '');
+  ok('en soporte, la cita de hoy se ve (Lucía) sin «+ Añadir cita», «Editar» ni «Recordar cita por WhatsApp»',
+    t.includes('Lucía') && !t.includes('Añadir cita') && !t.includes('Editar') && !t.includes('Recordar cita'));
+  await hoja.getByRole('button', { name: 'Ver pagos y recibo' }).click({ timeout: 8000 }).catch(() => {});
+  await hoja.getByText('Ocultar').waitFor({ timeout: 8000 }).catch(() => {});
+  ok('«Ver pagos y recibo» abre los pagos, sin quitar pagos ni mandar el recibo',
+    (await hoja.getByText('Ocultar').count()) === 1 && (await hoja.getByRole('button', { name: /Quitar el pago/ }).count()) === 0
+    && !(await hoja.innerText()).includes('recibo por WhatsApp') && (await sinWhatsapp()));
+  await hoja.getByRole('button', { name: 'Ficha del cliente' }).click({ timeout: 8000 }).catch(() => {});
+  await p.getByText('Historial de citas').waitFor({ timeout: 8000 }).catch(() => {});
+  t = await texto(p);
+  ok('«Ficha del cliente» abre la ficha de Lucía con su historial', /historial de citas/i.test(t) && (await p.locator('#ficha-notas').inputValue().catch(() => '')).includes('Piel sensible'));
+  ok('la ficha no se puede guardar', await p.getByRole('button', { name: 'Guardar ficha' }).isDisabled().catch(() => false));
+  ok('en Clientes no sale «Vender tarjeta» y no hay enlaces de WhatsApp', !t.includes('Vender tarjeta') && (await sinWhatsapp()));
+  await foto(p, 'soporte-ficha');
+  // La responsable retira el permiso desde otro móvil mientras Calco tiene el panel abierto.
+  const ctx2 = await b.newContext({ ...devices['iPhone 13'] });
+  const p2 = await ctx2.newPage();
+  await p2.goto(W + '/panel/?estudio=demo');
+  await p2.fill('#email', 'resp@test'); await p2.fill('#password', 'x'); await p2.click('button[type=submit]');
+  await p2.getByRole('tab', { name: 'Ajustes' }).click({ timeout: 8000 }).catch(() => {});
+  const entradas = p2.getByRole('region', { name: 'Entradas de soporte' });
   await entradas.getByText('super@test').waitFor({ timeout: 8000 }).catch(() => {});
   ok('en «Entradas de soporte» sale super@test', (await entradas.getByText('super@test').count()) === 1);
-  await p.getByRole('button', { name: 'Retirar permiso' }).click().catch(() => {});
-  await p.getByRole('button', { name: 'Permitir acceso de soporte (48 h)' }).waitFor({ timeout: 8000 }).catch(() => {});
-  await salir();
-  await entrar('super@test');
+  await p2.getByRole('button', { name: 'Retirar permiso' }).click().catch(() => {});
+  await p2.getByRole('button', { name: 'Permitir acceso de soporte (48 h)' }).waitFor({ timeout: 8000 }).catch(() => {});
+  await ctx2.close();
+  await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await p.getByText('El permiso de soporte ha caducado o se ha retirado').waitFor({ timeout: 8000 }).catch(() => {});
+  t = await texto(p);
+  ok('con el panel abierto, al volver a la pestaña: «El permiso de soporte ha caducado o se ha retirado»',
+    t.includes('El permiso de soporte ha caducado o se ha retirado') && !/historial de citas/i.test(t));
+  reg = await registro();
+  ok('y sin otra entrada en el registro', reg.filter((l) => l.startsWith('SOPORTE ENTRA')).length === 1);
+  await p.reload();
   await p.getByText('no ha dado permiso de soporte').waitFor({ timeout: 8000 }).catch(() => {});
   ok('tras «Retirar permiso», super@test vuelve a ver «no ha dado permiso»', (await texto(p)).includes('no ha dado permiso de soporte'));
 

@@ -74,8 +74,8 @@ const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*'
 const filtra=(filas,u,yo)=>{let x=filas;for(const[k,v]of u.searchParams)if(v.startsWith('eq.')&&k!=='select')x=x.filter(r=>r[k]===undefined||String(r[k])===v.slice(3));if(yo)x=x.filter(r=>r.estudio_id===yo.estudio||soporteVigente(yo,r.estudio_id));return x};
 const SOPORTE={desde:null,hasta:null,entradas:[]};
 const soporteVigente=(yo,e)=>Boolean(yo&&yo.superadmin&&e===D1&&SOPORTE.hasta&&new Date(SOPORTE.hasta)>new Date()&&SOPORTE.entradas.some(x=>x.email===yo.email&&x.entrada>=SOPORTE.desde));
-const CUENTAS={[D1]:[{user_id:'u4',email:'resp@test',rol:'responsable',tatuador:null},{user_id:'u1',email:'ana@test',rol:'tatuador',tatuador:'Ana'},{user_id:'u7',email:'recepcion@test',rol:'recepcion',tatuador:null}],
- [D2]:[{user_id:'u3',email:'rita@test',rol:'tatuador',tatuador:'Rita'}]};
+const CUENTAS={[D1]:[{user_id:'u4',email:'resp@test',rol:'responsable',tatuador_id:null,tatuador:null},{user_id:'u1',email:'ana@test',rol:'tatuador',tatuador_id:'a',tatuador:'Ana'},{user_id:'u7',email:'recepcion@test',rol:'recepcion',tatuador_id:null,tatuador:null}],
+ [D2]:[{user_id:'u3',email:'rita@test',rol:'tatuador',tatuador_id:'c',tatuador:'Rita'}]};
 http.createServer((q,r)=>{let body='';q.on('data',c=>body+=c);q.on('end',()=>{
  const u=new URL(q.url,'http://x');const j=(o,s=200)=>{r.writeHead(s,{...cors,'content-type':'application/json'});r.end(JSON.stringify(o))};
  if(q.method==='OPTIONS'){r.writeHead(204,cors);return r.end()}
@@ -114,13 +114,14 @@ http.createServer((q,r)=>{let body='';q.on('data',c=>body+=c);q.on('end',()=>{
   apunta('CUENTAS',body);
   if(b.accion==='quitar'){if(de)CUENTAS[de[0]].splice(CUENTAS[de[0]].indexOf(de[1]),1);return j({})}
   const t=b.tatuador_id&&[...T,...AE.flatMap(e=>e.tatuadores)].find(x=>x.id===b.tatuador_id);
-  (CUENTAS[b.estudio_id]??=[]).push({user_id:'u'+Date.now(),email:b.email,rol:b.rol,tatuador:t?t.nombre:null});
+  (CUENTAS[b.estudio_id]??=[]).push({user_id:'u'+Date.now(),email:b.email,rol:b.rol,tatuador_id:t?t.id:null,tatuador:t?t.nombre:null});
   return j({email:b.email,clave:'Provisional2345'})}
  if(u.pathname==='/rest/v1/rpc/cuentas_estudio'){const e=JSON.parse(body).p_estudio;if(!yo||!(yo.superadmin||(yo.responsable&&yo.estudio===e)))return j({code:'42501',message:'Solo el responsable del estudio'},403);return j(CUENTAS[e]||[])}
  if(u.pathname==='/rest/v1/rpc/soporte_permitir'){if(!yo||!yo.responsable)return j({code:'42501',message:'Solo el responsable del estudio'},403);const si=JSON.parse(body).p_activar;
   SOPORTE.desde=si?new Date().toISOString():null;SOPORTE.hasta=si?new Date(Date.now()+48*3600e3).toISOString():null;apunta('SOPORTE PERMITE',body);return j(SOPORTE.hasta)}
  if(u.pathname==='/rest/v1/rpc/soporte_entrar'){const e=JSON.parse(body).p_estudio;if(!yo||!yo.superadmin||e!==D1||!SOPORTE.hasta||new Date(SOPORTE.hasta)<=new Date())return j(null);
   SOPORTE.entradas.push({id:SOPORTE.entradas.length+1,estudio_id:D1,email:yo.email,entrada:new Date().toISOString()});apunta('SOPORTE ENTRA',yo.email);return j(SOPORTE.hasta)}
+ if(u.pathname==='/rest/v1/rpc/soporte_vigente')return j(soporteVigente(yo,JSON.parse(body).p_estudio));
  if(u.pathname==='/rest/v1/soporte_entradas')return j(yo&&yo.responsable&&yo.estudio===D1?[...SOPORTE.entradas].reverse():[]);
  if(u.pathname==='/rest/v1/estudios'){if(q.method==='PATCH'){const e=Object.values(ESTUDIOS).find(e=>'eq.'+e.id===u.searchParams.get('id'));if(!yo||!yo.responsable||!e||e.id!==yo.estudio)return j([]);Object.assign(e,JSON.parse(body));apunta('ESTUDIO',q.method,body);return j(null,204)}const x=Object.values(ESTUDIOS).filter(e=>yo&&e.id===yo.estudio).map(e=>({...e,soporte_desde:e.id===D1?SOPORTE.desde:null,soporte_hasta:e.id===D1?SOPORTE.hasta:null}));return j((q.headers.accept||'').includes('vnd.pgrst.object')?x[0]||null:x)}
  if(u.pathname==='/rest/v1/reservas'){if(q.method==='GET'){const fl=u.searchParams.get('falta_cents');const rr=filtra(R,u,yo).filter(x=>(!yo||!yo.tatuador||x.tatuador_id===yo.tatuador)&&(!fl||(x.falta_cents>0&&x.fecha<=f(0))));return j(rr.map(x=>({precio_cents:null,entregado_cents:0,...x})))};apunta('RESERVA',q.method,u.search,body);return j({id:'nueva'},201)}

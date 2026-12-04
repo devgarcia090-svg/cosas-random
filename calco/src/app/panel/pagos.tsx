@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { useEstudio } from '@/components/estudio-contexto';
 import { conModulo, type Estudio } from '@/lib/estudio';
 import { aCents, euros, FORMAS, nombreForma } from '@/lib/dinero';
@@ -8,6 +8,7 @@ import { diaLargo, hoy } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 import type { Pago, Reserva, Tatuador } from '@/lib/types';
 import { numeroWhatsapp } from './contacto';
+import { SoloLectura } from './soporte';
 
 /** «abcd2345», «ABCD 2345»… → «ABCD-2345». */
 export const normalizarCodigo = (c: string) => {
@@ -44,8 +45,9 @@ export function AccionesPago({ r, onHecho }: { r: Reserva; onHecho: () => void }
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [forma, setForma] = useState('efectivo');
+  const soloLectura = useContext(SoloLectura);
   const falta = r.precio_cents === null ? null : r.precio_cents - r.entregado_cents;
-  if (falta !== null && falta <= 0) return null;
+  if (soloLectura || (falta !== null && falta <= 0)) return null;
 
   async function guardar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -149,6 +151,7 @@ export function HistorialPagos({ r, tatuador, onCambio }: { r: Reserva; tatuador
   const [pagos, setPagos] = useState<Pago[] | null>(null);
   const [borrar, setBorrar] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
+  const soloLectura = useContext(SoloLectura);
 
   async function cargar() {
     const { data } = await supabase().from('pagos').select('*').eq('reserva_id', r.id).order('fecha').order('created_at');
@@ -186,7 +189,7 @@ export function HistorialPagos({ r, tatuador, onCambio }: { r: Reserva; tatuador
               <span>{fechaCorta(p.fecha)} · <span className="text-tenue">{nombreForma(p.forma)}</span></span>
               <span className="flex items-center gap-3">
                 <b>{euros(p.importe_cents)}</b>
-                {borrar === p.id ? (
+                {soloLectura ? null : borrar === p.id ? (
                   <span className="flex gap-2 text-xs">
                     <button type="button" onClick={() => confirmarBorrado(p.id)} className="font-semibold text-aviso">Borrar</button>
                     <button type="button" onClick={() => setBorrar(null)} className="text-tenue">No</button>
@@ -201,7 +204,7 @@ export function HistorialPagos({ r, tatuador, onCambio }: { r: Reserva; tatuador
       ) : (
         <p className="text-tenue">Sin pagos apuntados.</p>
       )}
-      {!pagos.length ? null : wa ? (
+      {!pagos.length || soloLectura ? null : wa ? (
         <a href={`https://wa.me/${wa}?text=${encodeURIComponent(recibo)}`} target="_blank" rel="noreferrer"
           className="rounded-xl border border-borde px-3 py-2.5 text-center font-semibold hover:border-tenue">
           Mandar recibo por WhatsApp

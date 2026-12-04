@@ -229,6 +229,8 @@ select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
 select prueba('M62 cuentas_estudio(demo) como responsable: resp, ana y recepción',
   cuenta(format($$select count(*) from cuentas_estudio(%L) where (email, rol, coalesce(tatuador, '-')) in
     (('resp@test', 'responsable', '-'), ('ana@test', 'tatuador', 'Ana'), ('recepcion@test', 'recepcion', '-'))$$, :demo)), '3');
+select prueba('M62 cuentas_estudio(demo) como responsable: el id del tatuador de ana@test',
+  valor(format($$select tatuador_id from cuentas_estudio(%L) where email = 'ana@test'$$, :demo)), :ana);
 select prueba('M62 cuentas_estudio(demo) como responsable: sin rita',
   cuenta(format($$select count(*) from cuentas_estudio(%L) where email = 'rita@test'$$, :demo)), '0');
 select count(*) as n_cuentas_demo from cuentas_estudio(:demo) \gset

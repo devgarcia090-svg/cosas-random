@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { mensajeCuidados, mensajeSeguimiento } from '@/lib/cuidados';
 import { useEstudio } from '@/components/estudio-contexto';
 import { conModulo } from '@/lib/estudio';
@@ -8,6 +8,7 @@ import { deIso, hoy, iso } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 import type { Reserva, Tatuador } from '@/lib/types';
 import { numeroWhatsapp } from './contacto';
+import { SoloLectura } from './soporte';
 
 const wa = (numero: string, texto: string) => `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
 const diaYMes = (f: string) => deIso(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
@@ -17,8 +18,9 @@ const marcar = (id: string, campo: 'cuidados_at' | 'seguimiento_at') =>
 /** En una cita de hoy o pasada: mandar los cuidados del tatuaje por WhatsApp (queda apuntado). */
 export function EnviarCuidados({ r, tatuador, onHecho }: { r: Reserva; tatuador: Tatuador; onHecho: () => void }) {
   const estudio = useEstudio();
+  const soloLectura = useContext(SoloLectura);
   const numero = numeroWhatsapp(r.contacto);
-  if (!conModulo(estudio, 'cuidados') || !numero || r.fecha > hoy()) return null;
+  if (soloLectura || !conModulo(estudio, 'cuidados') || !numero || r.fecha > hoy()) return null;
   const enlace = wa(numero, mensajeCuidados(estudio, r.cliente, tatuador.nombre));
   if (r.cuidados_at) {
     return (
@@ -49,6 +51,7 @@ export function Seguimiento(props: { yo: Tatuador; version: number; onCambio: ()
 function Curacion({ yo, version, onCambio }: { yo: Tatuador; version: number; onCambio: () => void }) {
   const estudio = useEstudio();
   const [lista, setLista] = useState<Reserva[]>([]);
+  const soloLectura = useContext(SoloLectura);
 
   useEffect(() => {
     const d = (n: number) => { const x = deIso(hoy()); x.setDate(x.getDate() - n); return iso(x); };
@@ -73,7 +76,7 @@ function Curacion({ yo, version, onCambio }: { yo: Tatuador; version: number; on
               <span className="block truncate font-semibold">{r.cliente || r.contacto}</span>
               <span className="text-xs text-tenue">Tatuado el {diaYMes(r.fecha)}</span>
             </span>
-            <span className="flex shrink-0 items-center gap-3">
+            {soloLectura ? null : <span className="flex shrink-0 items-center gap-3">
               <button type="button" onClick={() => hecho(r)} className="text-xs text-tenue underline underline-offset-2">Ya está</button>
               <a
                 href={wa(numeroWhatsapp(r.contacto)!, mensajeSeguimiento(estudio, r.cliente, yo.nombre))}
@@ -84,13 +87,13 @@ function Curacion({ yo, version, onCambio }: { yo: Tatuador; version: number; on
               >
                 Preguntar por WhatsApp
               </a>
-            </span>
+            </span>}
           </li>
         ))}
       </ul>
-      <p className="text-xs text-tenue">
+      {soloLectura ? null : <p className="text-xs text-tenue">
         A la semana de tatuar: un mensaje para ver qué tal cicatriza{estudio.resenas ? ' y pedirle una reseña en Google' : ''}. Desaparece al enviarlo.
-      </p>
+      </p>}
     </section>
   );
 }

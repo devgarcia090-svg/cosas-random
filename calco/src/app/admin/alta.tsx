@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Claves, crearCuenta, errorRpc, type Clave } from './estudios';
+import { Claves } from '@/components/claves';
+import { crearCuenta, type Clave } from '@/lib/cuentas';
+import { errorRpc } from './estudios';
 
 type Paso = { que: string; hacer: () => Promise<string | null> }; // null si fue bien; si no, el motivo
 

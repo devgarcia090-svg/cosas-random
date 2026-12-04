@@ -16,11 +16,12 @@ export function hastaCuando(iso: string) {
 }
 
 /**
- * La administración de Calco entra en el panel de un estudio: soporte_entrar() apunta la entrada (una sola vez)
- * y da hasta cuándo dura el permiso. undefined = comprobando; null = sin permiso; 'error' = no llegó.
+ * La administración de Calco entra en el panel de un estudio: soporte_entrar() apunta la entrada (una sola vez, al abrir)
+ * y da hasta cuándo dura el permiso. undefined = comprobando; null = sin permiso; 'error' = no llegó;
+ * 'caducado' = el permiso se acabó o se retiró con el panel abierto.
  */
 export function useEntradaSoporte(estudioId: string) {
-  const [hasta, setHasta] = useState<string | null | 'error'>();
+  const [hasta, setHasta] = useState<string | null | 'error' | 'caducado'>();
   const pedida = useRef(false);
   useEffect(() => {
     if (pedida.current) return;
@@ -28,12 +29,21 @@ export function useEntradaSoporte(estudioId: string) {
     supabase().rpc('soporte_entrar', { p_estudio: estudioId })
       .then(({ data, error }) => setHasta(error ? 'error' : ((data as string | null) ?? null)));
   }, [estudioId]);
-  // Al caducar el permiso se recarga: soporte_entrar() da null y se ve que ya no hay permiso.
+  const abierto = Boolean(hasta && hasta !== 'error' && hasta !== 'caducado');
+  // Al llegar la hora, caducado. Antes, soporte_vigente() (no apunta entradas) dice si se ha retirado:
+  // al volver a la pestaña y cada 3 minutos. Si no llega, se sigue como estaba.
   useEffect(() => {
-    if (!hasta || hasta === 'error') return;
-    const t = window.setTimeout(() => location.reload(), Math.max(new Date(hasta).getTime() - Date.now(), 0) + 1000);
-    return () => window.clearTimeout(t);
-  }, [hasta]);
+    if (!abierto) return;
+    const fin = window.setTimeout(() => setHasta('caducado'), Math.max(new Date(hasta!).getTime() - Date.now(), 0));
+    const comprobar = () => {
+      if (document.visibilityState !== 'visible') return;
+      supabase().rpc('soporte_vigente', { p_estudio: estudioId })
+        .then(({ data, error }) => { if (!error && data === false) setHasta('caducado'); });
+    };
+    document.addEventListener('visibilitychange', comprobar);
+    const cada = window.setInterval(comprobar, 3 * 60_000);
+    return () => { window.clearTimeout(fin); document.removeEventListener('visibilitychange', comprobar); window.clearInterval(cada); };
+  }, [abierto, hasta, estudioId]);
   return hasta;
 }
 

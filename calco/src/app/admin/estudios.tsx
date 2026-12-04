@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { deIso, hoy } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
+import { Claves } from '@/components/claves';
+import { crearCuenta, type Clave } from '@/lib/cuentas';
 import { Alta } from './alta';
 
 type TatuadorAdmin = { id: string; nombre: string; slug: string; alta: string; baja: string | null };
@@ -10,7 +12,6 @@ export type EstudioAdmin = {
   id: string; subdominio: string; nombre: string; activo: boolean; notas: string | null;
   facturables: number; cuota_cents: number; soporte_hasta: string | null; tatuadores: TatuadorAdmin[];
 };
-export type Clave = { email: string; clave: string };
 
 // La cuota es un importe de factura: siempre con céntimos («39,00 €»), al contrario que euros().
 const formatoCuota = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
@@ -26,41 +27,6 @@ export function errorRpc(error: { code?: string; message: string }, de: 'estudio
   if (error.code === '23505') return de === 'estudio' ? 'Ese subdominio ya lo usa otro estudio' : 'Ese slug ya lo usa otro tatuador del estudio';
   if (error.code === '23514') return de === 'estudio' ? 'Subdominio no válido o reservado' : 'Slug no válido o reservado';
   return error.code ? error.message : 'No llegó al servidor. Revisa la conexión y vuelve a intentarlo.';
-}
-
-/** Crea una cuenta con la función «cuentas»: la contraseña provisional, o el motivo por el que no. */
-export async function crearCuenta(cuerpo: { estudio_id: string; email: string; rol: string; tatuador_id?: string }): Promise<Clave | string> {
-  const { data, error } = await supabase().functions.invoke('cuentas', { body: { accion: 'crear', ...cuerpo } });
-  if (!error) return data as Clave;
-  // Respuesta con error de la función ({error}); si no, no llegó.
-  const motivo = await (error.context instanceof Response ? error.context.json().then((j: { error?: string }) => j.error ?? '').catch(() => '') : '');
-  return motivo || 'No llegó al servidor. Revisa la conexión y vuelve a intentarlo.';
-}
-
-/** Contraseñas recién creadas: solo se ven aquí, una vez. */
-export function Claves({ claves }: { claves: Clave[] }) {
-  if (!claves.length) return null;
-  return (
-    <ul className="flex flex-col gap-2">
-      {claves.map((c) => <ClaveCopiable key={c.email} c={c} />)}
-    </ul>
-  );
-}
-
-function ClaveCopiable({ c }: { c: Clave }) {
-  const [copiado, setCopiado] = useState('');
-  const texto = `Contraseña provisional de ${c.email}: ${c.clave}. Cámbiala al entrar.`;
-  return (
-    <li role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ok/50 bg-elevada px-4 py-3 text-sm">
-      <span className="min-w-0 break-all select-all">
-        Contraseña provisional de {c.email}: <span className="font-semibold tabular-nums">{c.clave}</span>. Cámbiala al entrar.
-      </span>
-      <button type="button" onClick={() => navigator.clipboard.writeText(texto).then(() => setCopiado('Copiado'), () => setCopiado('Cópiala a mano'))}
-        className="shrink-0 rounded-full border border-borde px-3 py-1.5 text-xs font-semibold hover:border-tenue">
-        {copiado || 'Copiar'}
-      </button>
-    </li>
-  );
 }
 
 /** Lista de estudios con la cuota del mes elegido, su edición y el alta de estudios nuevos. */
@@ -296,14 +262,17 @@ function NuevaCuenta({ e, onClave }: { e: EstudioAdmin; onClave: (c: Clave) => v
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [rol, setRol] = useState('responsable');
-  // Tatuadores que ya tienen cuenta (cuentas_estudio da su nombre): no se ofrecen.
-  const [conCuenta, setConCuenta] = useState<string[]>([]);
+  // Tatuadores que ya tienen cuenta: no se ofrecen. Si la lista no llega, no se ofrece ninguno.
+  const [conCuenta, setConCuenta] = useState<string[] | null>(null);
+  const [sinCuentas, setSinCuentas] = useState(false);
   const cargarCuentas = useCallback(() => {
-    supabase().rpc('cuentas_estudio', { p_estudio: e.id })
-      .then(({ data }) => setConCuenta(((data as { tatuador: string | null }[] | null) ?? []).flatMap((c) => (c.tatuador ? [c.tatuador] : []))));
+    supabase().rpc('cuentas_estudio', { p_estudio: e.id }).then(({ data, error }) => {
+      setSinCuentas(Boolean(error));
+      if (!error) setConCuenta(((data as { tatuador_id: string | null }[] | null) ?? []).flatMap((c) => (c.tatuador_id ? [c.tatuador_id] : [])));
+    });
   }, [e.id]);
   useEffect(cargarCuentas, [cargarCuentas]);
-  const activos = e.tatuadores.filter((t) => (!t.baja || t.baja > hoy()) && !conCuenta.includes(t.nombre));
+  const activos = conCuenta ? e.tatuadores.filter((t) => (!t.baja || t.baja > hoy()) && !conCuenta.includes(t.id)) : [];
 
   async function crear(ev: React.FormEvent<HTMLFormElement>) {
     ev.preventDefault();
@@ -346,7 +315,7 @@ function NuevaCuenta({ e, onClave }: { e: EstudioAdmin; onClave: (c: Clave) => v
           </label>
         ) : null}
       </div>
-      {rol === 'tatuador' ? <p className="text-xs text-tenue">Si ese tatuador ya tiene cuenta, Calco no crea otra.</p> : null}
+      {sinCuentas ? <p role="alert" className="text-sm text-aviso">No se pudo saber qué tatuadores tienen ya cuenta: recarga la página para crear la de un tatuador.</p> : null}
       {error ? <p role="alert" className="text-sm text-aviso">{error}</p> : null}
       <button type="submit" disabled={ocupado} className="self-start rounded-xl border border-borde px-4 py-2.5 text-sm font-semibold hover:border-tenue disabled:opacity-60">
         Añadir cuenta

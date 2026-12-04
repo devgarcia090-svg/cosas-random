@@ -1,3 +1,6 @@
+import { useContext } from 'react';
+import { SoloLectura } from './soporte';
+
 /** Número para WhatsApp (con prefijo, sin «+») si el contacto es un teléfono; si no, null. */
 export function numeroWhatsapp(contacto: string) {
   const digitos = contacto.replace(/[^\d+]/g, '');
@@ -5,10 +8,11 @@ export function numeroWhatsapp(contacto: string) {
   return digitos.startsWith('+') ? digitos.slice(1) : digitos.length === 9 ? '34' + digitos : digitos;
 }
 
-/** Enlaces para contactar a un cliente según lo que haya dejado (teléfono o @instagram). */
+/** Enlaces para contactar a un cliente según lo que haya dejado (teléfono o @instagram). En soporte, solo el dato. */
 export function EnlacesContacto({ contacto }: { contacto: string }) {
-  const wa = numeroWhatsapp(contacto);
-  const insta = contacto.trim().match(/^@?([a-zA-Z0-9._]{2,30})$/);
+  const soloLectura = useContext(SoloLectura);
+  const wa = soloLectura ? null : numeroWhatsapp(contacto);
+  const insta = !soloLectura && contacto.trim().match(/^@?([a-zA-Z0-9._]{2,30})$/);
 
   const clase = 'rounded-full border border-borde px-3 py-1 text-xs font-semibold hover:border-tenue';
   return (

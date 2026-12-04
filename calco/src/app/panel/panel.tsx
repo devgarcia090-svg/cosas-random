@@ -63,12 +63,14 @@ function Soporte() {
   const hasta = useEntradaSoporte(estudio.id);
   if (hasta === undefined) return <p className="gutter py-10 text-tenue">Cargando…</p>;
   if (hasta === 'error') return <SinComprobar />;
-  if (!hasta) {
+  if (!hasta || hasta === 'caducado') {
     return (
       <>
         <Cabecera derecha={<Salir />} />
         <main className="gutter mx-auto flex max-w-lg flex-col gap-3 py-10">
-          <h1 className="font-display text-2xl">{estudio.nombre} no ha dado permiso de soporte</h1>
+          <h1 className="font-display text-2xl">
+            {hasta ? 'El permiso de soporte ha caducado o se ha retirado' : `${estudio.nombre} no ha dado permiso de soporte`}
+          </h1>
           <p className="text-tenue">El responsable lo activa en Ajustes durante 48 h.</p>
         </main>
       </>
@@ -340,7 +342,7 @@ function Escritorio({ yo, mostrador, responsable = false }: { yo: Tatuador; most
                   setAnadir(false);
                   setHoja(true);
                 }}
-                puedeMover={(o) => !soloLectura && o.tatuador_id === yo.id}
+                puedeMover={soloLectura ? undefined : (o) => o.tatuador_id === yo.id}
                 cerrado={(id, f) => estadoDia(horarios, cierres, id, f).cerrado}
                 onSoltar={(id, f) => {
                   const r = mias.find((x) => x.id === id);
@@ -353,7 +355,7 @@ function Escritorio({ yo, mostrador, responsable = false }: { yo: Tatuador; most
               <HojaDia titulo={diaLargo(dia)} onCerrar={() => setHoja(false)}>
                 {estadoDia(horarios, cierres, yo.id, dia).cerrado ? (
                   <p className="rounded-xl border border-borde bg-noche px-4 py-3 text-sm text-tenue">
-                    Este día lo tienes cerrado: los clientes no pueden pedir cita. Tú sí puedes apuntar una si quieres.
+                    Este día lo tienes cerrado: los clientes no pueden pedir cita.{soloLectura ? '' : ' Tú sí puedes apuntar una si quieres.'}
                   </p>
                 ) : null}
                 {soloLectura ? null : anadir ? (
@@ -365,16 +367,14 @@ function Escritorio({ yo, mostrador, responsable = false }: { yo: Tatuador; most
                     + Añadir cita este día
                   </button>
                 )}
-                <fieldset disabled={soloLectura} className="contents">
-                  <ReservasDelDia
-                    tatuador={yo}
-                    mia
-                    reservas={todas.filter((r) => r.fecha === dia)}
-                    onCambio={irA}
-                    onMover={(r) => { setHoja(false); setMover(r); }}
-                    onFicha={(id) => { setHoja(false); setFicha(id); setVista('clientes'); window.scrollTo({ top: 0 }); }}
-                  />
-                </fieldset>
+                <ReservasDelDia
+                  tatuador={yo}
+                  mia
+                  reservas={todas.filter((r) => r.fecha === dia)}
+                  onCambio={irA}
+                  onMover={(r) => { setHoja(false); setMover(r); }}
+                  onFicha={(id) => { setHoja(false); setFicha(id); setVista('clientes'); window.scrollTo({ top: 0 }); }}
+                />
               </HojaDia>
             ) : null}
 
@@ -532,6 +532,7 @@ function ReservasDelDia({ tatuador, mia, reservas, onCambio, onMover, onFicha }:
 }) {
   const [borrar, setBorrar] = useState<string | null>(null);
   const [editar, setEditar] = useState<string | null>(null);
+  const soloLectura = useContext(SoloLectura);
 
   async function confirmarBorrado(id: string) {
     await supabase().from('reservas').delete().eq('id', id);
@@ -555,7 +556,7 @@ function ReservasDelDia({ tatuador, mia, reservas, onCambio, onMover, onFicha }:
             <li key={r.id} className="flex flex-col gap-1.5 rounded-lg bg-noche px-3 py-2.5 text-sm" style={{ borderLeft: `3px solid ${colorDe(tatuador)}` }}>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold tabular-nums">{rango(r)}</span>
-                {mia ? (
+                {mia && !soloLectura ? (
                   borrar === r.id ? (
                     <span className="flex gap-2 text-xs">
                       <button type="button" onClick={() => confirmarBorrado(r.id)} className="font-semibold text-aviso">Sí, borrar</button>
@@ -780,8 +781,9 @@ function CamposPago({ prefijo, precio, entregado = 0, conSenal }: { prefijo: str
 /** Abre el WhatsApp del cliente con el recordatorio de la cita ya escrito. */
 function Recordatorio({ r, tatuador }: { r: Reserva; tatuador: Tatuador }) {
   const estudio = useEstudio();
+  const soloLectura = useContext(SoloLectura);
   const wa = numeroWhatsapp(r.contacto);
-  if (!wa || r.fecha < hoy()) return null;
+  if (soloLectura || !wa || r.fecha < hoy()) return null;
   const cuando = esTodoElDia(r) ? `el ${diaLargo(r.fecha).toLowerCase()}` : `el ${diaLargo(r.fecha).toLowerCase()} a las ${r.inicio.slice(0, 5)}`;
   const texto =
     `Hola${r.cliente ? ` ${r.cliente.split(' ')[0]}` : ''}, te recordamos tu cita en ${estudio.nombre} ${cuando} con ${tatuador.nombre}. ` +

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useEstudio } from '@/components/estudio-contexto';
 import { conModulo } from '@/lib/estudio';
 import { aCents, euros } from '@/lib/dinero';
@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase';
 import type { Reserva, Senal, Tatuador } from '@/lib/types';
 import { ERROR_IMPORTE } from './pagos';
 import { numeroWhatsapp } from './contacto';
+import { SoloLectura } from './soporte';
 
 const enlace = (token: string) => `${window.location.origin}/senal/?t=${token}`;
 
@@ -54,7 +55,9 @@ function NumeroBizum({ yo }: { yo: Tatuador }) {
 
 /** Señal por Bizum de una cita: pedirla con un enlace, ver si el cliente dice que la ha enviado y confirmarla al verla en el banco. */
 export function SenalBizum(props: { r: Reserva; tatuador: Tatuador; onHecho: () => void }) {
-  return conModulo(useEstudio(), 'bizum') ? <PedirSenal {...props} /> : null;
+  // En soporte no se pide ni se confirma nada.
+  const soloLectura = useContext(SoloLectura);
+  return conModulo(useEstudio(), 'bizum') && !soloLectura ? <PedirSenal {...props} /> : null;
 }
 
 function PedirSenal({ r, tatuador, onHecho }: { r: Reserva; tatuador: Tatuador; onHecho: () => void }) {

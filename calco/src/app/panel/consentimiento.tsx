@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useEstudio } from '@/components/estudio-contexto';
 import { conModulo } from '@/lib/estudio';
 import { diaLargo } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 import type { Consentimiento, Reserva, Tatuador } from '@/lib/types';
 import { numeroWhatsapp } from './contacto';
+import { SoloLectura } from './soporte';
 
 const enlace = (token: string) => `${window.location.origin}/consentimiento/?t=${token}`;
 export const fechaFirma = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -22,6 +23,7 @@ function ConsentimientoDeCita({ r, tatuador }: { r: Reserva; tatuador: Tatuador 
   const [c, setC] = useState<Consentimiento | null | undefined>(undefined);
   const [copiado, setCopiado] = useState(false);
   const [error, setError] = useState('');
+  const soloLectura = useContext(SoloLectura);
 
   /** El último firmado de este cliente (en otra cita), para reutilizarlo en otra sesión de la misma pieza. */
   const [anterior, setAnterior] = useState<Consentimiento | null>(null);
@@ -68,10 +70,14 @@ function ConsentimientoDeCita({ r, tatuador }: { r: Reserva; tatuador: Tatuador 
         <span className="text-ok">✓ Cubierto por el consentimiento de la sesión anterior</span>
         <span className="flex gap-3">
           <Link href={`/panel/consentimiento/?id=${c.reutiliza}`} className="font-semibold underline underline-offset-2">Ver</Link>
-          <button type="button" onClick={() => quitar(c.id)} className="text-tenue underline underline-offset-2">Quitar</button>
+          {soloLectura ? null : <button type="button" onClick={() => quitar(c.id)} className="text-tenue underline underline-offset-2">Quitar</button>}
         </span>
       </div>
     );
+  }
+  // En soporte solo se ve en qué punto está.
+  if (soloLectura) {
+    return <p className="text-sm text-tenue">Consentimiento: {c ? <span className="text-naranja">sin firmar</span> : 'sin preparar'}</p>;
   }
   if (!c) {
     return (

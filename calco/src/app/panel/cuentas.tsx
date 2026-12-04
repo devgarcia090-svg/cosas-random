@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useEstudio } from '@/components/estudio-contexto';
 import { supabase } from '@/lib/supabase';
-import { Claves, crearCuenta, type Clave } from '../admin/estudios';
+import { Claves } from '@/components/claves';
+import { crearCuenta, quitarCuenta, type Clave } from '@/lib/cuentas';
 
-type Cuenta = { user_id: string; email: string; rol: 'responsable' | 'tatuador' | 'recepcion'; tatuador: string | null };
+type Cuenta = { user_id: string; email: string; rol: 'responsable' | 'tatuador' | 'recepcion'; tatuador_id: string | null; tatuador: string | null };
 const ROL = { responsable: 'Responsable', tatuador: 'Tatuador', recepcion: 'Recepción' };
 
 /** Responsable: las cuentas del estudio; crea y quita las de recepción (las demás, solo Calco). */
@@ -68,12 +69,10 @@ function FilaCuenta({ c, onQuitada }: { c: Cuenta; onQuitada: () => void }) {
 
   async function quitar() {
     setError('');
-    const { error } = await supabase().functions.invoke('cuentas', { body: { accion: 'quitar', user_id: c.user_id } });
+    const motivo = await quitarCuenta(c.user_id);
     setConfirmar(false);
-    if (!error) return onQuitada();
-    // Respuesta con error de la función ({error}); si no, no llegó.
-    const motivo = await (error.context instanceof Response ? error.context.json().then((j: { error?: string }) => j.error ?? '').catch(() => '') : '');
-    setError(motivo || 'No llegó al servidor. Revisa la conexión y vuelve a intentarlo.');
+    if (!motivo) return onQuitada();
+    setError(motivo);
   }
 
   return (
