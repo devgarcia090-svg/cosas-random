@@ -54,6 +54,15 @@ const exp=Math.floor(Date.now()/1000)+3600;
 const USUARIOS={'ana@test':{id:'u1',estudio:D1,tatuador:'a'},'rita@test':{id:'u3',estudio:D2,tatuador:'c'},'resp@test':{id:'u4',estudio:D1,tatuador:null,responsable:true},
  'baja@test':{id:'u6',estudio:D1,tatuador:null},'super@test':{id:'u5',estudio:null,tatuador:null,superadmin:true}};
 const TG={bot_usuario:null,configurado:false};let FALLA=null;
+// Panel de Calco: estudios con su cuota del mes (admin_estudios). Las demás RPC admin_* y la función «cuentas» se apuntan.
+const D3='00000000-0000-4000-8000-000000000d03';
+const AE=[{id:D1,subdominio:'demo',nombre:'Estudio Demo',activo:true,notas:'Primer estudio. Paga por transferencia.',created_at:'2025-01-10T10:00:00Z',facturables:2,cuota_cents:2900,soporte_hasta:null,
+  tatuadores:[{id:'a',nombre:'Ana',slug:'ana',alta:'2025-01-10',baja:null},{id:'b',nombre:'Leo',slug:'leo',alta:'2025-01-10',baja:null}]},
+ {id:D2,subdominio:'otro',nombre:'Otro Estudio',activo:true,notas:null,created_at:'2025-03-02T10:00:00Z',facturables:1,cuota_cents:1900,soporte_hasta:null,
+  tatuadores:[{id:'c',nombre:'Rita',slug:'rita',alta:'2025-03-02',baja:null}]},
+ {id:D3,subdominio:'cerrado',nombre:'Estudio Cerrado',activo:false,notas:'Cerró en verano.',created_at:'2025-02-01T10:00:00Z',facturables:0,cuota_cents:0,soporte_hasta:null,
+  tatuadores:[{id:'z',nombre:'Zoe',slug:'zoe',alta:'2025-02-01',baja:'2026-06-30'}]}];
+const cuotaAE=e=>{e.facturables=e.tatuadores.filter(t=>!t.baja).length;e.cuota_cents=e.facturables?1900+1000*(e.facturables-1):0};
 const usuario=email=>({id:USUARIOS[email].id,email,aud:'authenticated',role:'authenticated'});
 const jwt=email=>b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:USUARIOS[email].id,email,exp,role:'authenticated',aud:'authenticated'})+'.x';
 // ¿Quién llama? null = anónimo (clave anónima).
@@ -86,6 +95,14 @@ http.createServer((q,r)=>{let body='';q.on('data',c=>body+=c);q.on('end',()=>{
  if(u.pathname==='/rest/v1/rpc/es_superadmin')return j(Boolean(yo&&yo.superadmin));
  if(u.pathname==='/rest/v1/rpc/admin_telegram'){if(!yo||!yo.superadmin)return j({code:'42501',message:'Solo la administración de Calco'},403);return j(TG)}
  if(u.pathname==='/rest/v1/rpc/configurar_telegram'){if(!yo||!yo.superadmin)return j({code:'P0001',message:'Solo la administración de Calco puede configurar los avisos'},400);const b=JSON.parse(body);Object.assign(TG,{bot_usuario:String(b.p_usuario).trim().replace(/^@/,''),configurado:true});apunta('TELEGRAM',body);return j(null)}
+ if(u.pathname.startsWith('/rest/v1/rpc/admin_')&&u.pathname!=='/rest/v1/rpc/admin_telegram'){if(!yo||!yo.superadmin)return j({code:'42501',message:'Solo la administración de Calco'},403);
+  const rpc=u.pathname.slice(13),b=JSON.parse(body||'{}');if(rpc==='admin_estudios')return j(AE);apunta('ADMIN',rpc,body);const e=AE.find(x=>x.id===(b.p_estudio));
+  if(rpc==='admin_estudio_guardar'){if(AE.some(x=>x!==e&&x.subdominio===b.p_subdominio))return j({code:'23505',message:'duplicate key value violates unique constraint'},409);Object.assign(e,{subdominio:b.p_subdominio,activo:b.p_activo,notas:b.p_notas});return j(null)}
+  if(rpc==='admin_crear_estudio'){const n={id:'e'+AE.length,...b.p_datos,activo:false,notas:null,created_at:new Date().toISOString(),soporte_hasta:null,tatuadores:[]};cuotaAE(n);AE.push(n);return j(n.id)}
+  if(rpc==='admin_tatuador_alta'){const t={id:'t'+Date.now()+Math.random().toString(36).slice(2,6),nombre:b.p_nombre,slug:b.p_slug,alta:f(0),baja:null};e.tatuadores.push(t);cuotaAE(e);return j(t.id)}
+  if(rpc==='admin_tatuador_baja'){for(const x of AE){const t=x.tatuadores.find(t=>t.id===b.p_tatuador);if(t){t.baja=b.p_baja;cuotaAE(x)}}return j(null)}
+  return j(null)}
+ if(u.pathname==='/functions/v1/cuentas'){if(!yo||!yo.superadmin)return j({error:'Inicia sesión'},401);apunta('CUENTAS',body);return j({email:JSON.parse(body).email,clave:'Provisional2345'})}
  if(u.pathname==='/rest/v1/estudios'){if(q.method==='PATCH'){const e=Object.values(ESTUDIOS).find(e=>'eq.'+e.id===u.searchParams.get('id'));if(!yo||!yo.responsable||!e||e.id!==yo.estudio)return j([]);Object.assign(e,JSON.parse(body));apunta('ESTUDIO',q.method,body);return j(null,204)}const x=Object.values(ESTUDIOS).filter(e=>yo&&e.id===yo.estudio);return j((q.headers.accept||'').includes('vnd.pgrst.object')?x[0]||null:x)}
  if(u.pathname==='/rest/v1/reservas'){if(q.method==='GET'){const fl=u.searchParams.get('falta_cents');const rr=filtra(R,u,yo).filter(x=>(!yo||!yo.tatuador||x.tatuador_id===yo.tatuador)&&(!fl||(x.falta_cents>0&&x.fecha<=f(0))));return j(rr.map(x=>({precio_cents:null,entregado_cents:0,...x})))};apunta('RESERVA',q.method,u.search,body);return j({id:'nueva'},201)}
  if(u.pathname==='/rest/v1/galeria'){if(q.method==='GET')return j(filtra(GAL,u,yo).sort((a,b)=>b.created_at.localeCompare(a.created_at)));if(q.method==='POST'){const b=JSON.parse(body);GAL.unshift({id:'g'+GAL.length,estudio_id:yo&&yo.estudio,created_at:new Date().toISOString(),...b});apunta('GALERIA',body);return j(null,201)}apunta('GALERIA',q.method,u.search);return j(null,204)}

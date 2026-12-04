@@ -201,6 +201,41 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   p.off('pageerror', apuntaFallo);
   ok('pulsar el logo en /admin/ se queda en /admin/ y sin errores', fallosPagina.length === 0 && new URL(p.url()).pathname === '/admin/' && (await texto(p)).includes('Avisos por Telegram'));
 
+  // 11b) Estudios con la cuota del mes, editar uno y dar de alta otro (el registro guarda el orden de los pasos).
+  const sinDuro = async () => (await texto(p)).replace(/\u00a0/g, ' '); // Intl separa «€» con un espacio duro
+  await p.getByText('Estudio Demo').first().waitFor({ timeout: 8000 }).catch(() => {});
+  t = await sinDuro();
+  ok('se ve «Estudio Demo» con «2 tatuadores facturables · 29,00 €»', t.includes('Estudio Demo') && t.includes('2 tatuadores facturables · 29,00 €'));
+  ok('y el total del mes: 48,00 €', t.includes('48,00 €'));
+  const demo = p.getByRole('article', { name: 'Estudio Demo' });
+  await demo.getByRole('button', { name: 'Editar', exact: true }).click().catch(() => {});
+  await demo.getByLabel('Subdominio').fill('otro').catch(() => {});
+  await demo.getByRole('button', { name: 'Guardar cambios' }).click().catch(() => {});
+  await demo.getByText('Ese subdominio ya lo usa otro estudio').waitFor({ timeout: 8000 }).catch(() => {});
+  ok('editar demo con el subdominio «otro»: «Ese subdominio ya lo usa otro estudio»', (await texto(p)).includes('Ese subdominio ya lo usa otro estudio'));
+  await demo.getByLabel('Subdominio').fill('demo').catch(() => {});
+  await demo.getByLabel('Activo', { exact: true }).uncheck().catch(() => {});
+  await demo.getByRole('button', { name: 'Guardar cambios' }).click().catch(() => {});
+  await p.waitForTimeout(800);
+  reg = await registro();
+  ok('desactivar demo llama a admin_estudio_guardar con p_activo false', reg.some((l) => l.startsWith('ADMIN admin_estudio_guardar') && l.includes('"p_activo":false')));
+  await p.getByRole('button', { name: 'Nuevo estudio' }).click().catch(() => {});
+  await p.fill('#alta-subdominio', 'nuevo').catch(() => {}); await p.fill('#alta-nombre', 'Nuevo').catch(() => {});
+  await p.fill('#alta-ciudad', 'Sevilla').catch(() => {});
+  await p.fill('#alta-t0-nombre', 'Nora').catch(() => {}); await p.fill('#alta-t0-slug', 'nora').catch(() => {}); await p.fill('#alta-t0-email', 'nora@nuevo.test').catch(() => {});
+  await p.getByRole('button', { name: 'Otro tatuador' }).click().catch(() => {});
+  await p.fill('#alta-t1-nombre', 'Iker').catch(() => {}); await p.fill('#alta-t1-slug', 'iker').catch(() => {});
+  await p.fill('#alta-responsable', 'jefa@nuevo.test').catch(() => {});
+  await p.getByRole('button', { name: 'Crear estudio' }).click().catch(() => {});
+  await p.getByText('Contraseña provisional de').first().waitFor({ timeout: 8000 }).catch(() => {});
+  reg = await registro();
+  const pasos = reg.slice(reg.findIndex((l) => l.startsWith('ADMIN admin_crear_estudio'))).filter((l) => /^(ADMIN|CUENTAS)/.test(l));
+  ok('el alta va en orden: crear, 2 tatuadores, 2 cuentas y activar',
+    pasos.map((l) => (l.startsWith('CUENTAS') ? 'CUENTAS' : l.split(' ')[1])).join(',') === 'admin_crear_estudio,admin_tatuador_alta,admin_tatuador_alta,CUENTAS,CUENTAS,admin_estudio_guardar'
+    && pasos[5].includes('"p_activo":true'));
+  ok('y se ven dos contraseñas provisionales', ((await texto(p)).match(/Contraseña provisional de/g) || []).length === 2);
+  await foto(p, 'admin');
+
   // 12) Un tatuador dado de baja con la sesión abierta no se queda en «Cargando…».
   await p.getByRole('button', { name: 'Cerrar sesión' }).click().catch(() => {});
   await p.locator('#email').waitFor({ timeout: 8000 }).catch(() => {});
@@ -213,7 +248,9 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   ok('y «Cerrar sesión» vuelve al login', await p.locator('#email').isVisible());
 
   // El 503 provocado en el paso 10 no cuenta.
-  const provocado = (e) => e.includes('503') && /\/rpc\/mi_estudio|\/panel\/\?estudio=demo/.test(e);
+  // Tampoco el 409 del subdominio repetido del paso 11b.
+  const provocado = (e) => (e.includes('503') && /\/rpc\/mi_estudio|\/panel\/\?estudio=demo/.test(e))
+    || (e.includes('409') && /\/rpc\/admin_estudio_guardar|\/admin\//.test(e));
   const otros = errs.filter((e) => !provocado(e));
   ok('0 errores en la consola', otros.length === 0);
   if (otros.length) console.log(otros);
