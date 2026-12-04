@@ -30,6 +30,9 @@ select prueba('M40 control: galeria_publica trae a Leo',
   cuenta(format('select count(*) from galeria_publica(%L) where tatuador_id = %L', :demo, :leo)), '1');
 select prueba('M41 control: horarios_publicos trae a Leo',
   cuenta(format('select count(*) from horarios_publicos(%L) where tatuador_id = %L', :demo, :leo)), '7');
+select prueba('M42 control: cierres_publicos trae el cierre de Leo',
+  cuenta(format('select count(*) from cierres_publicos(%L) where tatuador_id = %L', :demo, :leo)), '1');
+select prueba('M44 control: tatuador_de_alta(leo)', valor(format('select tatuador_de_alta(%L)', :leo)), 'true');
 select prueba('M45 control: carpeta de Leo válida',
   valor(format('select carpeta_valida(%L)', :demo || '/' || :leo || '/x.jpg')), 'true');
 reset role;
@@ -51,6 +54,13 @@ select prueba('M44 control: a Ana sí',
 select prueba('M45 de baja: carpeta de Leo no válida',
   valor(format('select carpeta_valida(%L)', :demo || '/' || :leo || '/x.jpg')), 'false');
 reset role;
+
+-- M44: con el estudio inactivo, nadie de él está de alta.
+update estudios set activo = false where id = :demo;
+set role anon;
+select prueba('M44 demo inactivo: tatuador_de_alta(ana)', valor(format('select tatuador_de_alta(%L)', :ana)), 'false');
+reset role;
+update estudios set activo = true where id = :demo;
 
 -- M47: con baja hoy, su cuenta deja de ser tatuador.
 set role authenticated;
@@ -75,11 +85,21 @@ reset role;
 select prueba('M46 baja futura: Leo sigue en estudio_publico',
   valor($$select jsonb_array_length(estudio_publico('demo') -> 'tatuadores')$$), '2');
 
--- M48: al quitar un miembro, sus avisos push se van con él.
+-- M48: al quitar un miembro, sus avisos push se van con él (y los de las demás cuentas no).
 insert into suscripciones_push (endpoint, p256dh, auth, user_id, tatuador_id)
 values ('https://push.test/m48', 'k', 'a', :u_ana, :ana) on conflict do nothing;
+select count(*) as push_otros from suscripciones_push where user_id <> :u_ana \gset
 delete from miembros where user_id = :u_ana;
 select prueba('M48 sin miembro: 0 suscripciones de Ana', (select count(*) from suscripciones_push where user_id = :u_ana), 0::bigint);
+select prueba('M48 control: siguen las suscripciones de las demás cuentas',
+  (select count(*) from suscripciones_push where user_id <> :u_ana), :'push_otros'::bigint);
 insert into miembros (user_id, estudio_id, rol, tatuador_id) values (:u_ana, :demo, 'tatuador', :ana);
 
+-- Limpieza: lo que deja este bloque no cuenta en las pruebas siguientes.
+-- (La suscripción de Ana de 02, https://push.test/m, vuelve; la de m48 no.)
 update tatuadores set baja = null where id = :leo;
+delete from galeria where ruta = '00000000-0000-4000-8000-000000000d01/00000000-0000-4000-8000-000000000a02/m40.jpg';
+delete from cierres where tatuador_id = :leo and motivo = 'M42';
+delete from solicitudes where nombre = 'M44' and contacto = '699000144';
+insert into suscripciones_push (endpoint, p256dh, auth, user_id, tatuador_id)
+values ('https://push.test/m', 'k', 'a', :u_ana, :ana) on conflict do nothing;
