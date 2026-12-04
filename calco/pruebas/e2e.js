@@ -1,5 +1,6 @@
 // Recorrido de la web pública con el mock (`node pruebas/mock.js out`): `node pruebas/e2e.js [carpeta-capturas]`.
 // Imprime cada comprobación y acaba con código 1 si alguna falla.
+const fs = require('fs');
 const { chromium, devices } = require('playwright');
 const S = process.argv[2];
 const W = 'http://localhost:4321';
@@ -247,6 +248,54 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   ok('«Añadir cuenta» de Leo: CUENTAS con rol tatuador y su id', reg.some((l) => l.startsWith('CUENTAS') && l.includes('"rol":"tatuador"') && l.includes('"tatuador_id":"b"')));
   ok('y se ve su contraseña provisional', (await texto(p)).includes('Contraseña provisional de leo@test'));
 
+  // 11c) Exportar y borrar un estudio: solo desactivado; tres CSV, los consentimientos para imprimir y el borrado con su subdominio.
+  await p.goto(W + '/admin/exportar/?e=00000000-0000-4000-8000-000000000d01');
+  await p.getByText('Desactiva el estudio antes de exportarlo').waitFor({ timeout: 8000 }).catch(() => {});
+  ok('exportar demo: «Desactiva el estudio antes de exportarlo»', (await texto(p)).includes('Desactiva el estudio antes de exportarlo'));
+  await p.goto(W + '/admin/');
+  await p.getByRole('article', { name: 'Estudio Cerrado' }).getByRole('link', { name: 'Exportar y borrar' }).click().catch(() => {});
+  await p.getByText('Consentimientos firmados').waitFor({ timeout: 8000 }).catch(() => {});
+  const csv = async (nombre) => {
+    const [d] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }), p.getByRole('button', { name: nombre }).click()]).catch(() => []);
+    return d ? { nombre: d.suggestedFilename(), texto: fs.readFileSync(await d.path(), 'utf8') } : { nombre: '', texto: '' };
+  };
+  const citas = await csv('citas-cerrado.csv');
+  ok('«citas-cerrado.csv» se descarga con ese nombre, empieza por el BOM y tiene 3 líneas',
+    citas.nombre === 'citas-cerrado.csv' && citas.texto.startsWith('\ufeff') && citas.texto.split('\r\n').length === 3);
+  ok('y los importes en euros con coma (300,00)', citas.texto.includes(';300,00;300,00'));
+  const clientes = await csv('clientes-cerrado.csv');
+  ok("«clientes-cerrado.csv» lleva la fórmula desactivada ('=)", clientes.texto.includes("'="));
+  const pagos = await csv('pagos-cerrado.csv');
+  ok('«pagos-cerrado.csv» tiene el pago de 12,50', pagos.texto.includes('12,50'));
+  t = await texto(p);
+  ok('«Consentimientos firmados (2)»', t.includes('Consentimientos firmados (2)'));
+  const pdf = await p.pdf({ format: 'A4' }).catch(() => Buffer.alloc(0));
+  ok('page.pdf() da más de 10 000 bytes y la página tiene «Lucía Pérez Gil»', pdf.length > 10000 && t.includes('Lucía Pérez Gil'));
+  await foto(p, 'admin-exportar');
+  const borrar = p.getByRole('button', { name: 'Borrar estudio' });
+  await p.getByLabel('Escribe cerrado para confirmar').fill('CERRADO').catch(() => {});
+  ok('con «CERRADO», «Borrar estudio» está desactivado', await borrar.isDisabled().catch(() => false));
+  await p.getByLabel('Escribe cerrado para confirmar').fill('cerrado').catch(() => {});
+  ok('con «cerrado», se activa', await borrar.isEnabled().catch(() => false));
+  await borrar.click().catch(() => {});
+  await p.getByText('Estudio borrado').waitFor({ timeout: 8000 }).catch(() => {});
+  reg = await registro();
+  ok('el registro tiene BORRAR con "confirmacion":"cerrado"', reg.some((l) => l.startsWith('BORRAR') && l.includes('"confirmacion":"cerrado"')));
+  t = await texto(p);
+  ok('se ve «Estudio borrado: 3 fotos y 2 cuentas» y no «queda limpieza manual»', t.includes('Estudio borrado: 3 fotos y 2 cuentas') && !t.includes('queda limpieza manual'));
+  await fallar({ rpc: 'borrar_estudio' });
+  await p.reload();
+  await p.getByLabel('Escribe cerrado para confirmar').fill('cerrado', { timeout: 8000 }).catch(() => {});
+  await borrar.click().catch(() => {});
+  await p.getByText('queda limpieza manual').waitFor({ timeout: 8000 }).catch(() => {});
+  t = await texto(p);
+  ok('con una cuenta sin borrar: «El estudio ya está borrado; queda limpieza manual:» y «cuenta u9»', t.includes('El estudio ya está borrado; queda limpieza manual:') && t.includes('cuenta u9'));
+  await fallar({});
+  await p.getByRole('link', { name: 'Volver a la lista' }).click().catch(() => {});
+  await p.getByText('Avisos por Telegram').waitFor({ timeout: 8000 }).catch(() => {});
+  ok('«Volver a la lista» lleva a /admin/', new URL(p.url()).pathname === '/admin/');
+  await foto(p, 'admin-borrado');
+
   // 12) Un tatuador dado de baja con la sesión abierta no se queda en «Cargando…».
   await p.getByRole('button', { name: 'Cerrar sesión' }).click().catch(() => {});
   await p.locator('#email').waitFor({ timeout: 8000 }).catch(() => {});
@@ -362,9 +411,10 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   ok('tras «Retirar permiso», super@test vuelve a ver «no ha dado permiso»', (await texto(p)).includes('no ha dado permiso de soporte'));
 
   // El 503 provocado en el paso 10 no cuenta.
-  // Tampoco el 409 del subdominio repetido del paso 11b.
+  // Tampoco el 409 del subdominio repetido del paso 11b ni el 55000 de exportar demo del 11c.
   const provocado = (e) => (e.includes('503') && /\/rpc\/mi_estudio|\/panel\/\?estudio=demo/.test(e))
-    || (e.includes('409') && e.includes('/rpc/admin_estudio_guardar'));
+    || (e.includes('409') && e.includes('/rpc/admin_estudio_guardar'))
+    || (e.includes('400') && e.includes('/rpc/exportar_estudio'));
   const otros = errs.filter((e) => !provocado(e));
   ok('0 errores en la consola', otros.length === 0);
   if (otros.length) console.log(otros);

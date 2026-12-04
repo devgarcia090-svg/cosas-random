@@ -4,6 +4,8 @@
 // Las tablas por estudio imitan la política restrictiva de 0017: con sesión solo se ve lo del propio estudio.
 // Permiso de soporte (solo demo): con él vigente y una entrada de super@test desde que se dio, super@test lee las filas de demo.
 // Cuentas de los estudios (cuentas_estudio); la función «cuentas» deja a resp@test crear y quitar las de recepción de demo.
+// Baja de un estudio: exportar_estudio solo con «cerrado» (los demás, 55000) y la función «cuentas» con accion borrar_estudio
+// (con /__fallar {"rpc":"borrar_estudio"} deja una cuenta pendiente).
 // GET /__registro devuelve lo que se ha escrito (solicitudes, subidas, firmas…) para comprobarlo en e2e.js.
 // POST /__fallar {"rpc":"mi_estudio"} hace que esa RPC responda 503 hasta otro POST /__fallar {}.
 const http=require('http'),fs=require('fs'),path=require('path');
@@ -101,6 +103,14 @@ http.createServer((q,r)=>{let body='';q.on('data',c=>body+=c);q.on('end',()=>{
  if(u.pathname==='/rest/v1/rpc/es_superadmin')return j(Boolean(yo&&yo.superadmin));
  if(u.pathname==='/rest/v1/rpc/admin_telegram'){if(!yo||!yo.superadmin)return j({code:'42501',message:'Solo la administración de Calco'},403);return j(TG)}
  if(u.pathname==='/rest/v1/rpc/configurar_telegram'){if(!yo||!yo.superadmin)return j({code:'P0001',message:'Solo la administración de Calco puede configurar los avisos'},400);const b=JSON.parse(body);Object.assign(TG,{bot_usuario:String(b.p_usuario).trim().replace(/^@/,''),configurado:true});apunta('TELEGRAM',body);return j(null)}
+ if(u.pathname==='/rest/v1/rpc/exportar_estudio'){if(!yo||!yo.superadmin)return j({code:'42501',message:'Solo la administración de Calco'},403);
+  if(JSON.parse(body).p_estudio!==D3)return j({code:'55000',message:'Desactiva el estudio antes'},400);const k=CONS[0];
+  const cons=['k1','k2'].map((id,i)=>({id,firmado_at:k.firmado_at,datos:k.datos,firma:k.firma,tatuador:'Zoe',fecha:i?null:f(-80)}));
+  return j({estudio:{...ESTUDIOS.demo,id:D3,subdominio:'cerrado',nombre:'Estudio Cerrado',nombre_corto:'Cerrado',tatuadores:[{id:'z',slug:'zoe',nombre:'Zoe',color:null,estilo:'',instagram:''}]},
+   reservas:[{fecha:f(-80),inicio:'10:00:00',fin:'13:00:00',tatuador:'Zoe',cliente:'Lucía',contacto:'600111222',nota:'Antebrazo; 1ª sesión',precio_cents:30000,entregado_cents:30000},
+    {fecha:f(-40),inicio:'16:00:00',fin:'18:00:00',tatuador:'Zoe',cliente:'Marta "la del puerto"',contacto:'@marta',nota:null,precio_cents:null,entregado_cents:0}],
+   clientes:[{nombre:'=HYPERLINK("http://x")',contacto:'600111222',notas:'Cita en dos\nlíneas',tatuador:'Zoe',created_at:'2025-02-03T10:00:00Z'}],
+   pagos:[{fecha:f(-80),tatuador:'Zoe',cliente:'Lucía',importe_cents:1250,forma:'bizum'}],consentimientos:cons})}
  if(u.pathname.startsWith('/rest/v1/rpc/admin_')&&u.pathname!=='/rest/v1/rpc/admin_telegram'){if(!yo||!yo.superadmin)return j({code:'42501',message:'Solo la administración de Calco'},403);
   const rpc=u.pathname.slice(13),b=JSON.parse(body||'{}');if(rpc==='admin_estudios'){AE[0].soporte_hasta=SOPORTE.hasta;return j(AE)}apunta('ADMIN',rpc,body);const e=AE.find(x=>x.id===(b.p_estudio));
   if(rpc==='admin_estudio_guardar'){if(AE.some(x=>x!==e&&x.subdominio===b.p_subdominio))return j({code:'23505',message:'duplicate key value violates unique constraint'},409);Object.assign(e,{subdominio:b.p_subdominio,activo:b.p_activo,notas:b.p_notas});return j(null)}
@@ -110,6 +120,9 @@ http.createServer((q,r)=>{let body='';q.on('data',c=>body+=c);q.on('end',()=>{
   return j(null)}
  if(u.pathname==='/functions/v1/cuentas'){if(!yo)return j({error:'Inicia sesión'},401);const b=JSON.parse(body);
   const de=b.accion==='quitar'?Object.entries(CUENTAS).map(([e,l])=>[e,l.find(c=>c.user_id===b.user_id)]).find(x=>x[1]):[b.estudio_id,b];
+  if(b.accion==='borrar_estudio'){if(!yo.superadmin)return j({error:'Solo la administración de Calco borra estudios'},403);apunta('BORRAR',body);
+   if(b.estudio_id!==D3||b.confirmacion!=='cerrado')return j({error:'No se ha podido borrar. Revisa que el estudio esté desactivado y el subdominio escrito tal cual.'},400);
+   return j(FALLA==='borrar_estudio'?{fotos:3,cuentas:1,pendiente:['cuenta u9']}:{fotos:3,cuentas:2,pendiente:[]})}
   if(!yo.superadmin&&!(yo.responsable&&de&&de[0]===yo.estudio&&de[1].rol==='recepcion'))return j({error:'Solo el responsable del estudio gestiona cuentas'},403);
   apunta('CUENTAS',body);
   if(b.accion==='quitar'){if(de)CUENTAS[de[0]].splice(CUENTAS[de[0]].indexOf(de[1]),1);return j({})}
