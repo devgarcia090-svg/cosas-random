@@ -114,7 +114,7 @@ export function Documento() {
           </p>
         </section>
         <p className="mt-4 text-[11px] text-neutral-500 print:mt-2 print:text-[9px]">
-          Documento conservado por {ESTUDIO.nombre} conforme a la normativa higiénico-sanitaria de tatuaje de la Región de Murcia. Referencia {vista.id}.
+          Documento conservado por {ESTUDIO.nombre} conforme a {ESTUDIO.normativa}. Referencia {vista.id}.
         </p>
       </article>
     </main>

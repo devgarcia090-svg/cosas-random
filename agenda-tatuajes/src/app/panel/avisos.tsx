@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { ESTUDIO } from '@/lib/estudio';
 import { supabase } from '@/lib/supabase';
 
 type Estado = { bot: string | null; conectado: boolean | null; enlace: string | null };
@@ -123,12 +124,12 @@ export function ConfigurarTelegram() {
         <form onSubmit={guardar} className="flex flex-col gap-3 rounded-xl bg-noche p-3">
           <ol className="list-decimal space-y-1 pl-5 text-tenue">
             <li>En Telegram, abre <b className="text-texto">@BotFather</b> y escribe <code>/newbot</code>.</li>
-            <li>Ponle un nombre (p. ej. «Origin Avisos») y un usuario que acabe en «bot» (p. ej. «OriginTattooAvisosBot»).</li>
+            <li>Ponle un nombre (p. ej. «{ESTUDIO.nombreCorto} Avisos») y un usuario que acabe en «bot» (p. ej. «{ESTUDIO.nombreCorto.replace(/\s/g, '')}AvisosBot»).</li>
             <li>BotFather te da una clave larga. Cópiala y pégala aquí con el usuario del bot.</li>
           </ol>
           <label className="flex flex-col gap-1 font-semibold">
             Usuario del bot
-            <input id="tg-usuario" name="usuario" required placeholder="OriginTattooAvisosBot" className="campo" />
+            <input id="tg-usuario" name="usuario" required placeholder={`${ESTUDIO.nombreCorto.replace(/\s/g, '')}AvisosBot`} className="campo" />
           </label>
           <label className="flex flex-col gap-1 font-semibold">
             Clave del bot

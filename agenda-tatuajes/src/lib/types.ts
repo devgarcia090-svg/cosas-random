@@ -40,7 +40,7 @@ export type Consentimiento = {
   reutiliza?: string | null;
 };
 
-export type FormaPago = 'efectivo' | 'tarjeta' | 'bizum' | 'transferencia';
+export type FormaPago = 'efectivo' | 'tarjeta' | 'bizum' | 'transferencia' | 'regalo';
 
 /** Un cobro de una reserva, con su día y su forma (null en los apuntados antes de existir la forma). */
 export type Pago = {
@@ -50,6 +50,8 @@ export type Pago = {
   fecha: string;
   importe_cents: number;
   forma: FormaPago | null;
+  /** Tarjeta regalo con la que se pagó (forma «regalo»). */
+  tarjeta_id?: string | null;
   reservas?: { cliente: string; fecha: string } | null;
 };
 
@@ -69,3 +71,20 @@ export type Solicitud = {
 export type Horario = { tatuador_id: string; dia: number; abierto: boolean; abre: string; cierra: string };
 
 export type Cierre = { id: string; tatuador_id: string; desde: string; hasta: string; motivo?: string };
+
+/** Señal pedida por Bizum: el cliente la paga con un enlace y el estudio la confirma al verla en su banco. */
+export type Senal = { id: string; reserva_id: string; tatuador_id: string; importe_cents: number; token: string; avisada_at: string | null; pago_id: string | null; created_at: string };
+
+/** Tarjeta regalo del estudio: vale con cualquier tatuador hasta que se gasta o caduca. */
+export type TarjetaRegalo = {
+  id: string;
+  codigo: string;
+  importe_cents: number;
+  saldo_cents: number;
+  comprador: string;
+  para: string;
+  forma: FormaPago | null;
+  caduca: string;
+  anulada: boolean;
+  created_at: string;
+};

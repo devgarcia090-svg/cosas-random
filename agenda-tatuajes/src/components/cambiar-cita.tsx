@@ -1,9 +1,9 @@
-import { ESTUDIO } from '@/lib/estudio';
+import { ESTUDIO, NOMBRES_TATUADORES } from '@/lib/estudio';
 
 const telefono = ESTUDIO.telefono.replace(/[^\d+]/g, '');
 const enlaceWhatsapp = (tatuador?: string) =>
   `https://wa.me/${telefono.replace('+', '')}?text=${encodeURIComponent(
-    `Hola, quiero cambiar o cancelar mi cita. Soy (tu nombre), con ${tatuador ?? '(Sergio o Josan)'}, el día (fecha).`,
+    `Hola, quiero cambiar o cancelar mi cita. Soy (tu nombre), con ${tatuador ?? `(${NOMBRES_TATUADORES.replace(/ y ([^ ]*)$/, ' o $1')})`}, el día (fecha).`,
   )}`;
 
 /** Cómo cambiar o cancelar: siempre hablando con el estudio, que es quien gestiona la cita y la señal. */

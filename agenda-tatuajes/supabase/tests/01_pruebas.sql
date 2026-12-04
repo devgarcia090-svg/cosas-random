@@ -308,3 +308,67 @@ select consentimiento_firmar(:'tk3', '{"nombre": {"a": 1}, "dni": "1"}', 'data:i
 select 'T53 datos rellenos sin DNI completo: ' || coalesce(consentimiento_ver(:'tk3') -> 'previo' ->> 'dni', 'oculto') || ' · termina en ' || (consentimiento_ver(:'tk3') -> 'previo' ->> 'dni_final') || '   (esperado oculto · termina en 1234)';
 reset role;
 select 'T54 solicitudes de spam: ' || count(*) || '   (esperado 1)' from solicitudes where nombre = 'Spam';
+
+-- ================================================= Bizum, avisos y regalos (0015) ==
+select 'T55 anon ejecuta avisar / enviar_push: ' || has_function_privilege('anon', 'public.avisar(uuid,text,text,text,boolean)', 'execute')
+  || ' · ' || has_function_privilege('anon', 'public.enviar_push(uuid,text,text,boolean)', 'execute')
+  || ' · ve la señal: ' || has_function_privilege('anon', 'public.senal_ver(text)', 'execute') || '   (esperado false · false · ve la señal: true)';
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_sergio, false);
+select guardar_bizum('600 123 456');
+select id as marta from reservas where cliente = 'Marta G.' order by fecha limit 1 \gset
+select 'T56 Bizum de Sergio: ' || bizum_de(:sergio) || ' · el de Josan: ' || coalesce(bizum_de(:josan), 'oculto') || '   (esperado 600 123 456 · oculto)';
+-- Un número raro: rechazado.
+select guardar_bizum('llámame');
+insert into senales (reserva_id, tatuador_id, importe_cents) select id, tatuador_id, 5000 from reservas where id = :'marta';
+select 'T57 Sergio pide la señal: ' || count(*) || '   (esperado 1)' from senales;
+-- Pedirla en una cita de Josan: rechazado.
+insert into senales (reserva_id, tatuador_id, importe_cents) select id, tatuador_id, 5000 from reservas where tatuador_id = :josan limit 1;
+select token as tks, id as senal from senales limit 1 \gset
+select push_guardar('https://push.example/sergio', 'clave', 'auth');
+select 'T58 avisos activados en su móvil: ' || push_activo('https://push.example/sergio') || '   (esperado true)';
+-- La tabla de suscripciones no se lee directamente.
+select count(*) from suscripciones_push;
+reset role;
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+select 'T59 el cliente ve: ' || (senal_ver(:'tks') ->> 'bizum') || ' · ' || (senal_ver(:'tks') ->> 'importe_cents') || ' · ' || (senal_ver(:'tks') ->> 'concepto')
+  || '   (esperado 600 123 456 · 5000 · Señal Marta <fecha>)';
+select 'T60 avisa del Bizum: ' || senal_avisar(:'tks') || ' · otra vez: ' || senal_avisar(:'tks') || '   (esperado true · false)';
+-- anon no lee el Bizum de los tatuadores ni las tarjetas, ni activa avisos.
+select bizum from tatuadores;
+select count(*) from tarjetas_regalo;
+select push_guardar('https://push.example/anon', 'a', 'b');
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_sergio, false);
+select senal_confirmar(:'senal');
+select 'T61 señal confirmada: ' || p.forma || ' ' || p.importe_cents || ' · entregado ' || r.entregado_cents || '   (esperado bizum 5000 · entregado 5000)'
+  from pagos p join reservas r on r.id = p.reserva_id join senales s on s.pago_id = p.id;
+-- Confirmarla dos veces: rechazado.
+select senal_confirmar(:'senal');
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_recep, false);
+insert into tarjetas_regalo (importe_cents, comprador, para, forma) values (10000, 'Ana', 'Pablo', 'efectivo');
+select codigo as regalo from tarjetas_regalo limit 1 \gset
+select 'T62 recepción vende una tarjeta: ' || (:'regalo' ~ '^[A-Z2-9]{4}-[A-Z2-9]{4}$') || ' · saldo ' || saldo_cents || '   (esperado true · saldo 10000)' from tarjetas_regalo;
+-- El saldo no se escribe a mano.
+update tarjetas_regalo set saldo_cents = 999999;
+select set_config('request.jwt.claim.sub', :u_sergio, false);
+insert into pagos (reserva_id, tatuador_id, importe_cents, forma, tarjeta_id)
+  select r.id, r.tatuador_id, 6000, 'regalo', t.id from reservas r, tarjetas_regalo t where r.id = :'marta';
+select 'T63 Sergio la canjea: ' || (select count(*) from pagos where forma = 'regalo') || ' · saldo ' || saldo_cents || '   (esperado 1 · saldo 4000)' from tarjetas_regalo;
+-- Más de lo que queda: rechazado. Regalo sin tarjeta: rechazado.
+insert into pagos (reserva_id, tatuador_id, importe_cents, forma, tarjeta_id)
+  select r.id, r.tatuador_id, 5000, 'regalo', t.id from reservas r, tarjetas_regalo t where r.id = :'marta';
+insert into pagos (reserva_id, tatuador_id, importe_cents, forma) select id, tatuador_id, 100, 'regalo' from reservas where id = :'marta';
+delete from pagos where forma = 'regalo';
+select 'T64 al quitar el pago vuelve el saldo: ' || saldo_cents || '   (esperado 10000)' from tarjetas_regalo;
+update tarjetas_regalo set anulada = true;
+insert into pagos (reserva_id, tatuador_id, importe_cents, forma, tarjeta_id)
+  select r.id, r.tatuador_id, 1000, 'regalo', t.id from reservas r, tarjetas_regalo t where r.id = :'marta';
+select 'T65 anulada no se canjea: ' || count(*) || '   (esperado 0)' from pagos where forma = 'regalo';
+reset role;
+select 'T66 resumen del día con avisos: ' || resumen_diario(true) || '   (esperado 1 o más)';

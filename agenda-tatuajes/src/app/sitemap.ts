@@ -1,8 +1,8 @@
 import type { MetadataRoute } from 'next';
-import { TATUADORES } from '@/lib/estudio';
+import { ESTUDIO, TATUADORES } from '@/lib/estudio';
 
 export const dynamic = 'force-static';
-const SITIO = process.env.NEXT_PUBLIC_SITE_URL || 'https://origin-tattoo.pages.dev';
+const SITIO = process.env.NEXT_PUBLIC_SITE_URL || ESTUDIO.web;
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const pagina = (ruta: string, prioridad: number) => ({ url: `${SITIO}${ruta}`, changeFrequency: 'weekly' as const, priority: prioridad });

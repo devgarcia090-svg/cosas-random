@@ -1,8 +1,18 @@
-// Datos del estudio. Los tatuadores tienen que coincidir con supabase/seed.sql
+// Datos del estudio: todo lo que cambia para montar la app en otro estudio está
+// aquí (ver PLANTILLA.md). Los tatuadores tienen que coincidir con supabase/seed.sql
 // (el slug es la dirección de su agenda: /sergio, /josan).
 
 export const ESTUDIO = {
   nombre: 'Origin Tattoo Studio',
+  /** Cómo se parte el nombre en la cabecera (dos líneas) y nombre corto de la app en el móvil. */
+  cabecera: ['Origin Tattoo', 'Studio'],
+  nombreCorto: 'Origin',
+  /** Dirección de la web (sin barra final). La misma que la fila de la tabla «estudio» en Supabase. */
+  web: 'https://origin-tattoo.pages.dev',
+  ciudad: 'Cartagena',
+  region: 'Murcia',
+  /** Norma sanitaria de tatuaje que se cita en el consentimiento (cambia según la comunidad autónoma). */
+  normativa: 'la normativa higiénico-sanitaria de tatuaje de la Región de Murcia',
   direccion: 'Calle Paz de Belgrado, 13 · Cartagena',
   mapa: 'https://maps.google.com/?q=Calle+Paz+de+Belgrado+13+Cartagena',
   telefono: '+34 690 314 229',
@@ -40,6 +50,9 @@ export const ARTISTAS: Record<string, { estilo: string; instagram: string; traba
     ],
   },
 };
+
+/** «Sergio y Josan», «Ana, Luis y Marta»… */
+export const NOMBRES_TATUADORES = TATUADORES.map((t) => t.nombre).join(', ').replace(/, ([^,]*)$/, ' y $1');
 
 export type Slug = (typeof TATUADORES)[number]['slug'];
 

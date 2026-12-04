@@ -177,3 +177,13 @@ body {
   background: repeating-linear-gradient(135deg, var(--color-borde) 0 3px, transparent 3px 7px);
   opacity: 0.8;
 }
+
+/* Tarjeta regalo: medidas reales (A6 apaisado) con línea de corte; en el móvil se ve reducida. */
+.regalo { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.regalo-corte { border: 1px dashed #a89fb5; padding: 0; }
+@media (max-width: 600px) {
+  .regalo-escala { zoom: 0.6; }
+}
+@media print {
+  .regalo-escala { zoom: 1; margin: 12mm auto 0; width: max-content; }
+}

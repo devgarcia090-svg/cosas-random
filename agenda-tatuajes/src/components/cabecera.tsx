@@ -8,8 +8,8 @@ export function Cabecera({ derecha }: { derecha?: React.ReactNode }) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo-96.webp" alt="" width={40} height={40} />
         <span className="font-display text-[13px] max-[339px]:sr-only leading-tight tracking-wide whitespace-nowrap uppercase sm:text-sm">
-          {ESTUDIO.nombre.replace(' Studio', '')}
-          <span className="block text-[0.65rem] tracking-[0.3em] text-tenue">Studio</span>
+          {ESTUDIO.cabecera[0]}
+          <span className="block text-[0.65rem] tracking-[0.3em] text-tenue">{ESTUDIO.cabecera[1]}</span>
         </span>
       </Link>
       {derecha}

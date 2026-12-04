@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/panel/',
     name: `${ESTUDIO.nombre} · Panel`,
-    short_name: 'Origin',
+    short_name: ESTUDIO.nombreCorto,
     description: 'Agenda, clientes, consentimientos y cobros del estudio.',
     lang: 'es',
     start_url: '/panel/',

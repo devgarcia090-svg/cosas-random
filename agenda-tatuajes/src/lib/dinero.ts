@@ -21,6 +21,7 @@ export const FORMAS: { id: FormaPago; nombre: string }[] = [
   { id: 'tarjeta', nombre: 'Tarjeta' },
   { id: 'bizum', nombre: 'Bizum' },
   { id: 'transferencia', nombre: 'Transferencia' },
+  { id: 'regalo', nombre: 'Tarjeta regalo' },
 ];
 
 export const nombreForma = (f: FormaPago | null) => FORMAS.find((x) => x.id === f)?.nombre ?? 'Sin indicar';

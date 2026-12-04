@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/unbounded';
 import '@fontsource-variable/manrope';
-import { ESTUDIO } from '@/lib/estudio';
+import { ESTUDIO, NOMBRES_TATUADORES } from '@/lib/estudio';
 import './globals.css';
 
-const SITIO = process.env.NEXT_PUBLIC_SITE_URL || 'https://origin-tattoo.pages.dev';
-const DESCRIPCION = `Consulta los huecos libres de Sergio y Josan y pide tu cita en ${ESTUDIO.nombre}, Cartagena.`;
+const SITIO = process.env.NEXT_PUBLIC_SITE_URL || ESTUDIO.web;
+const DESCRIPCION = `Consulta los huecos libres de ${NOMBRES_TATUADORES} y pide tu cita en ${ESTUDIO.nombre}, ${ESTUDIO.ciudad}.`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITIO),
@@ -19,11 +19,11 @@ export const metadata: Metadata = {
     siteName: ESTUDIO.nombre,
     title: `${ESTUDIO.nombre} · Pide tu cita`,
     description: DESCRIPCION,
-    images: [{ url: '/og.jpg', width: 1200, height: 630, alt: `${ESTUDIO.nombre}, Cartagena` }],
+    images: [{ url: '/og.jpg', width: 1200, height: 630, alt: `${ESTUDIO.nombre}, ${ESTUDIO.ciudad}` }],
   },
   twitter: { card: 'summary_large_image' },
   // Instalada en la pantalla de inicio del iPhone o iPad: nombre corto y barra de estado oscura.
-  appleWebApp: { capable: true, title: 'Origin', statusBarStyle: 'black' },
+  appleWebApp: { capable: true, title: ESTUDIO.nombreCorto, statusBarStyle: 'black' },
 };
 
 export const viewport: Viewport = {

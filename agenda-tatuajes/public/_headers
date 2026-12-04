@@ -15,3 +15,7 @@
 /panel/*
   Referrer-Policy: no-referrer
   X-Robots-Tag: noindex
+
+/senal/*
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex

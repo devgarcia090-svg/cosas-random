@@ -8,7 +8,7 @@ import { Pie } from '@/components/pie';
 import { Trabajos } from '@/components/trabajos';
 import { CambiarCita } from '@/components/cambiar-cita';
 import { hasSupabaseEnv } from '@/lib/env';
-import { ARTISTAS, colorDe, TATUADORES } from '@/lib/estudio';
+import { ARTISTAS, colorDe, ESTUDIO, TATUADORES } from '@/lib/estudio';
 
 export const dynamicParams = false;
 
@@ -38,7 +38,7 @@ export default async function AgendaTatuador({ params }: { params: Promise<{ slu
       />
       <main className="gutter mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 pb-12">
         <div className="flex flex-col gap-2">
-          <p className="text-xs font-semibold tracking-[0.3em] text-tenue uppercase">Tatuador en Origin</p>
+          <p className="text-xs font-semibold tracking-[0.3em] text-tenue uppercase">Tatuador en {ESTUDIO.nombreCorto}</p>
           <h1 className="flex items-center gap-3 font-display text-4xl sm:text-5xl">
             <span className="size-4 rounded" style={{ background: colorDe(slug) }} />
             {t.nombre}

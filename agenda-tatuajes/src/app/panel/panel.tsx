@@ -13,6 +13,9 @@ import { Clientes } from './clientes';
 import { ConsentimientoCita } from './consentimiento';
 import { EnviarCuidados, Seguimiento } from './seguimiento';
 import { InstalarApp } from './instalar';
+import { AvisosApp } from './avisos-app';
+import { AjusteBizum, SenalBizum } from './bizum';
+import { TarjetasRegalo } from './regalos';
 import { deIso, diaLargo, esTodoElDia, hoy, rango } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 import type { Reserva, Solicitud, Tatuador } from '@/lib/types';
@@ -226,10 +229,15 @@ function Escritorio({ yo, lectura, mostrador }: { yo: Tatuador; lectura?: React.
         </div>
 
         {vista === 'clientes' ? (
-          <Clientes yo={yo} soloLectura={soloLectura} publicar={!esMostrador} abierto={ficha} onAbrir={setFicha} version={version} onCambio={recargar} />
+          <div className="flex flex-col gap-8">
+            <TarjetasRegalo soloLectura={soloLectura} />
+            <Clientes yo={yo} soloLectura={soloLectura} publicar={!esMostrador} abierto={ficha} onAbrir={setFicha} version={version} onCambio={recargar} />
+          </div>
         ) : vista === 'horario' ? (
           <div className="flex flex-col gap-8">
             <InstalarApp />
+            {soloLectura ? null : <AvisosApp />}
+            {soloLectura || esMostrador ? null : <AjusteBizum yo={yo} />}
             {soloLectura || esMostrador ? null : <AvisosTelegram />}
             <EditorHorario yo={yo} horarios={horarios} cierres={cierres} soloLectura={soloLectura} onCambio={recargarHorario} />
           </div>
@@ -241,6 +249,7 @@ function Escritorio({ yo, lectura, mostrador }: { yo: Tatuador; lectura?: React.
         ) : (
           <>
             <InstalarApp compacto />
+            {soloLectura ? null : <AvisosApp compacto />}
             {soloLectura || esMostrador ? null : <AvisosTelegram compacto />}
             <Solicitudes solicitudes={solicitudes} onCambio={recargar} soloLectura={soloLectura} />
             {soloLectura ? null : <Seguimiento yo={yo} version={version} onCambio={recargar} />}
@@ -514,6 +523,7 @@ function ReservasDelDia({ tatuador, mia, soloLectura, reservas, onCambio, onMove
               {mia ? <EtiquetaPago r={r} /> : null}
               {mia && !soloLectura ? <Recordatorio r={r} tatuador={tatuador} /> : null}
               {mia && !soloLectura ? <EnviarCuidados r={r} tatuador={tatuador} onHecho={() => onCambio()} /> : null}
+              {mia && !soloLectura ? <SenalBizum r={r} tatuador={tatuador} onHecho={() => onCambio()} /> : null}
               {mia && !soloLectura ? <AccionesPago r={r} onHecho={() => onCambio()} /> : null}
               {mia ? <ConsentimientoCita r={r} tatuador={tatuador} soloLectura={soloLectura} /> : null}
               {mia ? <HistorialPagos key={`${r.id}-${r.entregado_cents}`} r={r} tatuador={tatuador} soloLectura={soloLectura} onCambio={() => onCambio()} /> : null}

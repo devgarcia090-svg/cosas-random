@@ -62,6 +62,20 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
   Facturación ni publica en la galería ni toca los avisos de Telegram. Para dar
   de alta una cuenta de mostrador: crea el usuario en Supabase y
   `insert into public.recepcion (user_id) values ('<id del usuario>');`.
+- **Señal por Bizum**: cada tatuador pone su número en Ajustes. Desde la cita,
+  **Pedir señal por Bizum** prepara un enlace (`/senal/`) con el número, el
+  importe y el concepto, que se manda por WhatsApp. El cliente pulsa **Ya he
+  hecho el Bizum**, al estudio le llega el aviso y, al verlo en su banco, lo
+  confirma con un toque (se apunta como pago por Bizum). Bizum no deja
+  comprobarlo solo: eso exigiría un TPV del banco.
+- **Tarjetas regalo** (pestaña Clientes): se venden en el mostrador, se
+  imprimen (A6 con línea de corte) o se mandan con su código, y valen con
+  cualquier tatuador hasta que caducan (un año por defecto). Se canjean al
+  cobrar una cita eligiendo «Tarjeta regalo» y escribiendo el código; la base de
+  datos descuenta el saldo y cuenta como ingreso de quien la canjea.
+- **Avisos en la app** (Ajustes → Avisos en este dispositivo): solicitud nueva,
+  consentimiento firmado, señal por Bizum y resumen del día, en el móvil o la
+  tablet con la app instalada. Conviven con los de Telegram.
 - Calendario con las dos agendas para coordinarse. **Cada tatuador sólo ve lo
   suyo**: de su compañero ve las horas ocupadas, sin clientes, notas ni dinero
   (lo impide la base de datos, no sólo la pantalla).
@@ -78,6 +92,35 @@ icono del estudio, y se actualiza sola con cada despliegue. La primera vez hay
 que entrar con la cuenta dentro de la app (iOS no comparte la sesión con Safari).
 Manifiesto en `src/app/manifest.ts`, iconos en `public/iconos/`.
 
+### Avisos en la app
+
+En iPhone y iPad llegan con la app instalada (iOS 16.4 o posterior). Los manda
+la función de Supabase `supabase/functions/avisar` cuando la base de datos se lo
+pide (`enviar_push`). Para ponerlos en marcha, una vez por estudio:
+
+```bash
+npx web-push generate-vapid-keys          # una clave pública y una privada
+npx supabase login && npx supabase link --project-ref <ref del proyecto>
+npx supabase secrets set AVISO_SECRETO=<una clave larga inventada> \
+  VAPID_PUBLICA=<pública> VAPID_PRIVADA=<privada> VAPID_CONTACTO=<web del estudio>
+npx supabase functions deploy avisar --no-verify-jwt
+```
+
+Y en el SQL Editor (la misma `AVISO_SECRETO`; nadie puede leerla desde la web):
+
+```sql
+insert into public.push_config (url, secreto)
+values ('https://<ref del proyecto>.supabase.co/functions/v1/avisar', '<AVISO_SECRETO>');
+```
+
+La clave pública va también en Cloudflare como `NEXT_PUBLIC_VAPID_KEY`.
+
+## Otro estudio
+
+Todo lo propio del estudio está en `src/lib/estudio.ts`, los colores, los
+logos y la tabla `estudio` de la base de datos. Paso a paso en
+[`PLANTILLA.md`](PLANTILLA.md).
+
 ## Cómo está montado
 
 - **Next.js 16** como **web estática** (`output: 'export'`, carpeta `out/`) +
@@ -87,6 +130,7 @@ Manifiesto en `src/app/manifest.ts`, iconos en `public/iconos/`.
   navegador, el público no puede leer reservas ni solicitudes.
 - Datos del estudio (nombre, dirección, teléfono, tatuadores) en
   `src/lib/estudio.ts`; colores en `src/app/globals.css`.
+- **Función de Supabase** `avisar` (Deno) solo para enviar los avisos en la app.
 
 ## Seguridad y cumplimiento
 
@@ -101,8 +145,10 @@ Manifiesto en `src/app/manifest.ts`, iconos en `public/iconos/`.
 - **Límite contra spam**: una solicitud por contacto cada 10 minutos y 30 por
   tatuador a la hora.
 - **Enlaces de consentimiento**: caducan a los 30 días sin firmar.
+- **Enlaces de señal**: solo enseñan el Bizum del tatuador, el importe y el
+  concepto, y el aviso «ya la he enviado» se manda una sola vez.
 - **Cabeceras HTTP** (`public/_headers`): CSP, no se puede incrustar la web,
-  sin referrer en el panel y el consentimiento. Si cambias de proyecto de
+  sin referrer en el panel, el consentimiento y la señal. Si cambias de proyecto de
   Supabase, cambia su dirección en la CSP.
 - **Legal**: política de privacidad (`/privacidad/`) y aviso legal
   (`/aviso-legal/`). Rellena `titular` y `nif` en `src/lib/estudio.ts` antes de
@@ -132,6 +178,7 @@ Manifiesto en `src/app/manifest.ts`, iconos en `public/iconos/`.
    - `supabase/migrations/0012_consentimiento_reutilizable.sql`
    - `supabase/migrations/0013_recepcion.sql`
    - `supabase/migrations/0014_seguridad.sql` (permisos de funciones, columnas y límites; ver «Seguridad»)
+   - `supabase/migrations/0015_bizum_regalos_avisos.sql` (datos del estudio, avisos en la app, señal por Bizum y tarjetas regalo)
    - `supabase/seed.sql` (da de alta a Sergio y Josan)
 3. En **Authentication → Sign In / Providers**, desactiva **Allow new users to
    sign up**. Las cuentas las creas tú: así nadie más puede registrarse.
@@ -163,6 +210,7 @@ Manifiesto en `src/app/manifest.ts`, iconos en `public/iconos/`.
      *Project Settings → API*.
    - `NEXT_PUBLIC_SITE_URL`: la dirección final de la web (p. ej.
      `https://origin-tattoo.pages.dev` o tu dominio). Es la que llevan los QR.
+   - `NEXT_PUBLIC_VAPID_KEY`: la clave pública de los avisos en la app (ver «Avisos en la app»).
    - `NODE_VERSION`: `22`
 4. Despliega. Si después le pones un dominio propio, cambia
    `NEXT_PUBLIC_SITE_URL`, vuelve a desplegar y **reimprime el cartel QR**.

@@ -8,18 +8,25 @@ import { supabase } from '@/lib/supabase';
 import type { Pago, Reserva, Tatuador } from '@/lib/types';
 import { numeroWhatsapp } from './contacto';
 
+/** «abcd2345», «ABCD 2345»… → «ABCD-2345». */
+export const normalizarCodigo = (c: string) => {
+  const s = c.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return s.length === 8 ? `${s.slice(0, 4)}-${s.slice(4)}` : s;
+};
+
 export const ERROR_IMPORTE = 'Escribe los importes en euros, por ejemplo 150 o 49,90.';
 
 const fechaCorta = (f: string) => f.split('-').reverse().join('/');
 
-/** Cómo ha pagado: efectivo, tarjeta, Bizum o transferencia. */
-export function CampoForma({ prefijo }: { prefijo: string }) {
+/** Cómo ha pagado: efectivo, tarjeta, Bizum, transferencia y, al cobrar una cita, tarjeta regalo. */
+export function CampoForma({ prefijo, onForma }: { prefijo: string; onForma?: (forma: string) => void }) {
+  const formas = FORMAS.filter((f) => f.id !== 'regalo' || onForma);
   return (
-    <fieldset className="flex flex-col gap-1.5">
+    <fieldset className="flex flex-col gap-1.5" onChange={(e) => { if (e.target instanceof HTMLInputElement) onForma?.(e.target.value); }}>
       <legend className="mb-1.5 text-sm font-semibold">¿Cómo ha pagado?</legend>
       <div className="grid grid-cols-2 gap-1.5">
-        {FORMAS.map((f, i) => (
-          <label key={f.id} className="cursor-pointer rounded-lg border border-borde px-3 py-2 text-center text-sm has-checked:border-texto has-checked:bg-elevada has-checked:font-semibold">
+        {formas.map((f, i) => (
+          <label key={f.id} className={`cursor-pointer rounded-lg border border-borde px-3 py-2 text-center text-sm has-checked:border-texto has-checked:bg-elevada has-checked:font-semibold${formas.length % 2 && i === formas.length - 1 ? ' col-span-2' : ''}`}>
             <input id={`${prefijo}-forma-${f.id}`} type="radio" name="forma" value={f.id} defaultChecked={i === 0} className="sr-only" />
             {f.nombre}
           </label>
@@ -34,6 +41,7 @@ export function AccionesPago({ r, onHecho }: { r: Reserva; onHecho: () => void }
   const [abierto, setAbierto] = useState<'mas' | 'resto' | null>(null);
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [forma, setForma] = useState('efectivo');
   const falta = r.precio_cents === null ? null : r.precio_cents - r.entregado_cents;
   if (falta !== null && falta <= 0) return null;
 
@@ -44,16 +52,29 @@ export function AccionesPago({ r, onHecho }: { r: Reserva; onHecho: () => void }
     if (importe === null || Number.isNaN(importe) || importe <= 0) return setError(ERROR_IMPORTE);
     setOcupado(true);
     setError('');
-    const { error } = await supabase().from('pagos').insert({
+    const sb = supabase();
+    let tarjeta: string | null = null;
+    if (f.get('forma') === 'regalo') {
+      const { data } = await sb.from('tarjetas_regalo').select('id').eq('codigo', normalizarCodigo(String(f.get('codigo') ?? ''))).maybeSingle();
+      if (!data) {
+        setOcupado(false);
+        return setError('No hay ninguna tarjeta regalo con ese código. Revísalo.');
+      }
+      tarjeta = data.id;
+    }
+    const { error } = await sb.from('pagos').insert({
       reserva_id: r.id,
       tatuador_id: r.tatuador_id,
       importe_cents: importe,
       forma: f.get('forma'),
       fecha: f.get('fecha') || hoy(),
+      tarjeta_id: tarjeta,
     });
     setOcupado(false);
-    if (error) return setError('No se pudo guardar. Revisa la conexión y vuelve a intentarlo.');
+    // Los errores de la tarjeta (anulada, caducada, sin saldo) ya vienen explicados.
+    if (error) return setError(error.code?.startsWith('P000') ? error.message : 'No se pudo guardar. Revisa la conexión y vuelve a intentarlo.');
     setAbierto(null);
+    setForma('efectivo');
     onHecho();
   }
 
@@ -72,13 +93,19 @@ export function AccionesPago({ r, onHecho }: { r: Reserva; onHecho: () => void }
             <input id={`pago-${r.id}-fecha`} name="fecha" type="date" required defaultValue={hoy()} className="campo" />
           </label>
         </div>
-        <CampoForma prefijo={`pago-${r.id}`} />
+        <CampoForma prefijo={`pago-${r.id}`} onForma={setForma} />
+        {forma === 'regalo' ? (
+          <label className="flex flex-col gap-1 text-sm font-semibold">
+            Código de la tarjeta regalo
+            <input id={`pago-${r.id}-codigo`} name="codigo" required autoCapitalize="characters" autoComplete="off" placeholder="ABCD-2345" maxLength={12} className="campo uppercase" />
+          </label>
+        ) : null}
         {error ? <p role="alert" className="text-xs text-aviso">{error}</p> : null}
         <div className="flex gap-2">
           <button type="submit" disabled={ocupado} className="atardecer flex-1 rounded-xl px-4 py-3 text-sm font-semibold text-noche disabled:opacity-60">
             {ocupado ? 'Guardando…' : resto ? '✓ Marcar pagado' : 'Apuntar pago'}
           </button>
-          <button type="button" onClick={() => { setAbierto(null); setError(''); }} className="rounded-xl px-3 py-3 text-sm text-tenue">Cancelar</button>
+          <button type="button" onClick={() => { setAbierto(null); setError(''); setForma('efectivo'); }} className="rounded-xl px-3 py-3 text-sm text-tenue">Cancelar</button>
         </div>
       </form>
     );

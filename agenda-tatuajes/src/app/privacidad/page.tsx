@@ -34,6 +34,10 @@ export default function Privacidad() {
             del tatuaje, tus respuestas a las preguntas de salud y tu firma (y, si eres menor, los de tu madre, padre
             o tutor). Si nos das permiso, también fotos del tatuaje terminado.
           </p>
+          <p className="mt-2">
+            Si compras o recibes una tarjeta regalo, el nombre de quien la regala y de quien la recibe (los dos
+            opcionales), su importe y su código.
+          </p>
         </Bloque>
 
         <Bloque titulo="Para qué los usamos">
