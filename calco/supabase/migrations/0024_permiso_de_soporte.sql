@@ -56,10 +56,11 @@ begin
 end
 $$;
 
--- Superadmin, permiso vigente y una entrada suya desde que se dio este permiso.
+-- Superadmin sin estudio propio (ni siquiera inactivo), permiso vigente y una
+-- entrada suya desde que se dio este permiso.
 create function public.soporte_vigente(p_estudio uuid) returns boolean
 language sql stable security definer set search_path = public as $$
-  select es_superadmin() and exists (
+  select es_superadmin() and not exists (select 1 from miembros where user_id = auth.uid()) and exists (
     select 1 from estudios e join soporte_entradas s on s.estudio_id = e.id
     where e.id = p_estudio and e.soporte_hasta > now()
       and s.user_id = auth.uid() and s.entrada >= e.soporte_desde)
@@ -73,6 +74,10 @@ grant execute on function public.soporte_permitir(boolean), public.soporte_entra
 -- --------------------------------------------------------------- políticas --
 -- La restrictiva de 0017 deja pasar el soporte al leer; para escribir sigue
 -- pidiendo su estudio (y no hay ninguna permisiva de escritura para el soporte).
+-- En un delete solo cuenta el using: otra restrictiva, solo de borrado, pide su
+-- estudio (las permisivas de borrado de 0017 no miran el estudio).
+-- es_superadmin() delante corta pronto para el resto de cuentas. Sin «(select …)»:
+-- un sublink aquí da 42P17 en consentimientos, cuya política de alta se lee a sí misma.
 -- suscripciones_push queda fuera: el soporte no ve los avisos.
 do $$
 declare t text;
@@ -81,19 +86,29 @@ begin
                            'consentimientos', 'galeria', 'senales', 'tarjetas_regalo'] loop
     execute format('drop policy "solo su estudio" on public.%I', t);
     execute format('create policy "solo su estudio" on public.%I as restrictive for all to authenticated
-                    using (estudio_id = public.mi_estudio() or public.soporte_vigente(estudio_id))
+                    using (estudio_id = public.mi_estudio() or (public.es_superadmin() and public.soporte_vigente(estudio_id)))
                     with check (estudio_id = public.mi_estudio())', t);
+    execute format('create policy "solo su estudio borra" on public.%I as restrictive for delete to authenticated
+                    using (estudio_id = public.mi_estudio())', t);
     execute format('create policy "soporte de Calco lee" on public.%I for select to authenticated
-                    using (public.soporte_vigente(estudio_id))', t);
+                    using (public.es_superadmin() and public.soporte_vigente(estudio_id))', t);
   end loop;
 end $$;
 
 -- Storage: <estudio_id>/<tatuador_id>/<archivo>. Se compara como texto, sin
 -- cast a uuid, para que una ruta rara no dé error.
 create policy "soporte: ver fotos" on storage.objects for select to authenticated
-  using (bucket_id in ('referencias', 'galeria') and public.es_superadmin()
+  using (bucket_id in ('referencias', 'galeria') and (select public.es_superadmin())
          and exists (select 1 from public.estudios e
                      where e.id::text = (storage.foldername(name))[1] and public.soporte_vigente(e.id)));
+
+-- ---------------------------------------------------------------- miembros --
+-- El superadmin no se da de alta (ni se cambia) en un estudio: se saltaría el
+-- permiso de soporte. Las altas van por la Edge Function «cuentas» (service_role).
+-- Quitar miembros sigue como en 0017.
+revoke insert, update on public.miembros from authenticated;
+drop policy "superadmin da de alta miembros" on public.miembros;
+drop policy "superadmin cambia miembros" on public.miembros;
 
 -- ------------------------------------------------------- panel de Calco --
 create or replace function public.admin_estudios(p_mes date)

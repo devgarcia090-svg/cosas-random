@@ -218,8 +218,10 @@ select prueba('M17 superadmin no ve reservas', pg_temp.ve('reservas', 'estudio_i
 select prueba('M17 superadmin no ve clientes', pg_temp.ve('clientes', 'estudio_id'), 'nada');
 select prueba('M17 superadmin da de alta un tatuador',
   intenta(format($$insert into tatuadores (estudio_id, slug, nombre) values (%L, 'm17', 'M17')$$, :otro)), '1');
-select prueba('M17 superadmin da de alta un miembro',
-  intenta(format($$insert into miembros (user_id, estudio_id, rol) values (%L, %L, 'recepcion')$$, :u_nuevo, :otro)), '1');
+select prueba('M17 superadmin no da de alta un miembro (0024: por la Edge Function)',
+  pg_temp.rechazada(intenta(format($$insert into miembros (user_id, estudio_id, rol) values (%L, %L, 'recepcion')$$, :u_nuevo, :otro))), 'rechazada');
+select prueba('M17 superadmin no se cambia de estudio a nadie',
+  pg_temp.rechazada(intenta(format($$update miembros set estudio_id = %L where user_id = %L$$, :otro, :u_ana))), 'rechazada');
 reset role;
 delete from miembros where user_id = :u_nuevo;
 delete from tatuadores where slug = 'm17';

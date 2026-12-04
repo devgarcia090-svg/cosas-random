@@ -327,6 +327,21 @@ select prueba('M73 soporte_vigente(demo) como Rita', valor(format('select soport
 reset role;
 select prueba('M73 una sola entrada', (select count(*) from soporte_entradas), 1::bigint);
 
+-- M73b: un superadmin que además es de otro estudio (recepción de «otro») no usa
+-- el soporte: ni lee demo ni borra nada de demo, aunque haya permiso y entrada.
+insert into miembros (user_id, estudio_id, rol) values (:u_super, :otro, 'recepcion');
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select prueba('M73b superadmin de «otro» con permiso de demo: ve ' || tabla, pg_temp.ve(tabla, filtro), 'nada') from casos;
+select prueba('M73b superadmin de «otro» con permiso de demo: delete ' || tabla,
+  pg_temp.rechazada(intenta(format('delete from %I where estudio_id = %L', tabla, '00000000-0000-4000-8000-000000000d01'))), 'rechazada')
+from casos;
+reset role;
+delete from miembros where user_id = :u_super;
+select prueba('M73b demo conserva sus filas: ' || tabla,
+  cuenta(format('select count(*) from %I where estudio_id = %L', tabla, '00000000-0000-4000-8000-000000000d01')) <> '0', true)
+from casos;
+
 -- M74: el permiso caduca con el panel abierto (Review Focus 1).
 update estudios set soporte_hasta = now() - interval '1 second' where id = :demo;
 set role authenticated;
