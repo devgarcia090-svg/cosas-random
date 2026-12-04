@@ -238,6 +238,8 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   // La cuenta de un tatuador que ya está de alta se crea desde «Editar».
   await demo.getByLabel('Correo', { exact: true }).fill('leo@test').catch(() => {});
   await demo.getByLabel('Rol').selectOption('tatuador').catch(() => {});
+  const conCuenta = await demo.locator('select[name=tatuador] option').allTextContents().catch(() => []);
+  ok('«Añadir cuenta → Tatuador» ofrece a Leo y no a Ana, que ya tiene cuenta', conCuenta.includes('Leo') && !conCuenta.includes('Ana'));
   await demo.locator('select[name=tatuador]').selectOption({ label: 'Leo' }).catch(() => {});
   await demo.getByRole('button', { name: 'Añadir cuenta' }).click().catch(() => {});
   await demo.getByText('Contraseña provisional de leo@test').waitFor({ timeout: 8000 }).catch(() => {});
@@ -255,6 +257,76 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   await p.getByRole('button', { name: 'Cerrar sesión' }).click().catch(() => {});
   await p.locator('#email').waitFor({ timeout: 8000 }).catch(() => {});
   ok('y «Cerrar sesión» vuelve al login', await p.locator('#email').isVisible());
+
+  // 13) Permiso de soporte: sin él, la administración de Calco no ve el panel; con él, lo ve sin poder escribir.
+  const entrar = async (email) => {
+    await p.fill('#email', email); await p.fill('#password', 'x'); await p.click('button[type=submit]');
+  };
+  const salir = async () => {
+    await p.getByRole('button', { name: 'Cerrar sesión' }).click().catch(() => {});
+    await p.locator('#email').waitFor({ timeout: 8000 }).catch(() => {});
+  };
+  const ajustes = async () => {
+    await p.getByRole('tab', { name: 'Ajustes' }).click({ timeout: 8000 }).catch(() => {});
+    await p.getByText('Acceso de soporte').waitFor({ timeout: 8000 }).catch(() => {});
+  };
+  const reservas = [];
+  const apuntaReservas = (q) => { if (q.url().includes('/rest/v1/reservas')) reservas.push(q.url()); };
+  p.on('request', apuntaReservas);
+  await entrar('super@test');
+  await p.getByText('no ha dado permiso de soporte').waitFor({ timeout: 8000 }).catch(() => {});
+  ok('super@test en demo sin permiso: «Estudio Demo no ha dado permiso de soporte»', (await texto(p)).includes('Estudio Demo no ha dado permiso de soporte'));
+  ok('y no se piden reservas', reservas.length === 0);
+  p.off('request', apuntaReservas);
+  await foto(p, 'soporte-sin-permiso');
+  await salir();
+  await entrar('resp@test');
+  await ajustes();
+  await p.getByRole('button', { name: 'Permitir acceso de soporte (48 h)' }).click().catch(() => {});
+  await p.getByText('Calco puede ver tu panel hasta').waitFor({ timeout: 8000 }).catch(() => {});
+  ok('«Permitir acceso de soporte» → «Calco puede ver tu panel hasta…»', (await texto(p)).includes('Calco puede ver tu panel hasta'));
+  const cuentas = p.getByRole('list', { name: 'Cuentas del estudio' });
+  await cuentas.getByText('recepcion@test').waitFor({ timeout: 8000 }).catch(() => {});
+  const conQuitar = await cuentas.getByRole('listitem').filter({ has: p.getByRole('button', { name: 'Quitar' }) }).allTextContents();
+  const filas = (await cuentas.getByRole('listitem').allTextContents()).join(' ');
+  ok('las cuentas de demo: resp, ana y recepcion', ['resp@test', 'ana@test', 'recepcion@test'].every((c) => filas.includes(c)));
+  ok('solo la fila de recepcion@test tiene «Quitar»', conQuitar.length === 1 && conQuitar[0].includes('recepcion@test'));
+  await p.fill('#cuenta-recepcion', 'nueva@test').catch(() => {});
+  await p.getByRole('button', { name: 'Añadir cuenta de recepción' }).click().catch(() => {});
+  await p.getByText('Contraseña provisional de nueva@test').waitFor({ timeout: 8000 }).catch(() => {});
+  reg = await registro();
+  ok('«Añadir cuenta de recepción»: CUENTAS con rol recepcion', reg.some((l) => l.startsWith('CUENTAS') && l.includes('"rol":"recepcion"') && l.includes('nueva@test')));
+  ok('y se ve su «Contraseña provisional»', (await texto(p)).includes('Contraseña provisional de nueva@test'));
+  await foto(p, 'ajustes-soporte-cuentas');
+  const nueva = cuentas.getByRole('listitem').filter({ hasText: 'nueva@test' });
+  await nueva.getByRole('button', { name: 'Quitar' }).click().catch(() => {});
+  await nueva.getByRole('button', { name: 'Sí, quitar' }).click().catch(() => {});
+  await p.waitForTimeout(800);
+  reg = await registro();
+  ok('«Quitar» nueva@test, con confirmación: CUENTAS quitar', reg.some((l) => l.startsWith('CUENTAS') && l.includes('"accion":"quitar"')));
+  ok('y ya no sale en la lista', (await cuentas.getByText('nueva@test').count()) === 0);
+  await salir();
+  await entrar('super@test');
+  await p.getByText('Modo soporte de Calco').waitFor({ timeout: 8000 }).catch(() => {});
+  await p.getByText('Agenda de Ana').waitFor({ timeout: 8000 }).catch(() => {});
+  t = await texto(p);
+  ok('super@test con permiso: «Modo soporte de Calco» y «Agenda de Ana»', t.includes('Modo soporte de Calco') && t.includes('Agenda de Ana'));
+  ok('en soporte no se puede dar cita a una solicitud', await p.getByRole('button', { name: 'Dar cita' }).isDisabled().catch(() => false));
+  await foto(p, 'soporte');
+  reg = await registro();
+  ok('el registro tiene un solo «SOPORTE ENTRA»', reg.filter((l) => l.startsWith('SOPORTE ENTRA')).length === 1);
+  await salir();
+  await entrar('resp@test');
+  await ajustes();
+  const entradas = p.getByRole('region', { name: 'Entradas de soporte' });
+  await entradas.getByText('super@test').waitFor({ timeout: 8000 }).catch(() => {});
+  ok('en «Entradas de soporte» sale super@test', (await entradas.getByText('super@test').count()) === 1);
+  await p.getByRole('button', { name: 'Retirar permiso' }).click().catch(() => {});
+  await p.getByRole('button', { name: 'Permitir acceso de soporte (48 h)' }).waitFor({ timeout: 8000 }).catch(() => {});
+  await salir();
+  await entrar('super@test');
+  await p.getByText('no ha dado permiso de soporte').waitFor({ timeout: 8000 }).catch(() => {});
+  ok('tras «Retirar permiso», super@test vuelve a ver «no ha dado permiso»', (await texto(p)).includes('no ha dado permiso de soporte'));
 
   // El 503 provocado en el paso 10 no cuenta.
   // Tampoco el 409 del subdominio repetido del paso 11b.

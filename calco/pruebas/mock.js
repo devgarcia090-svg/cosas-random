@@ -2,6 +2,8 @@
 // Dos estudios: «demo» (Ana y Leo) y «otro» (Rita). Usuarios: ana@test y resp@test (responsable) de demo, rita@test (otro),
 // baja@test (tatuador de demo dado de baja: mi_tatuador() da null) y super@test (superadmin, sin estudio).
 // Las tablas por estudio imitan la política restrictiva de 0017: con sesión solo se ve lo del propio estudio.
+// Permiso de soporte (solo demo): con él vigente y una entrada de super@test desde que se dio, super@test lee las filas de demo.
+// Cuentas de los estudios (cuentas_estudio); la función «cuentas» deja a resp@test crear y quitar las de recepción de demo.
 // GET /__registro devuelve lo que se ha escrito (solicitudes, subidas, firmas…) para comprobarlo en e2e.js.
 // POST /__fallar {"rpc":"mi_estudio"} hace que esa RPC responda 503 hasta otro POST /__fallar {}.
 const http=require('http'),fs=require('fs'),path=require('path');
@@ -69,7 +71,11 @@ const jwt=email=>b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:USUARIOS[email].id,em
 const quien=q=>{const a=(q.headers.authorization||'').replace('Bearer ','');const p=a.split('.');if(p.length!==3)return null;try{const e=JSON.parse(Buffer.from(p[1],'base64url')).email;return USUARIOS[e]?{email:e,...USUARIOS[e]}:null}catch{return null}};
 const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*','access-control-expose-headers':'*'};
 // Filtros eq.x de PostgREST y la política restrictiva «solo su estudio» para quien tiene sesión.
-const filtra=(filas,u,yo)=>{let x=filas;for(const[k,v]of u.searchParams)if(v.startsWith('eq.')&&k!=='select')x=x.filter(r=>r[k]===undefined||String(r[k])===v.slice(3));if(yo)x=x.filter(r=>r.estudio_id===yo.estudio);return x};
+const filtra=(filas,u,yo)=>{let x=filas;for(const[k,v]of u.searchParams)if(v.startsWith('eq.')&&k!=='select')x=x.filter(r=>r[k]===undefined||String(r[k])===v.slice(3));if(yo)x=x.filter(r=>r.estudio_id===yo.estudio||soporteVigente(yo,r.estudio_id));return x};
+const SOPORTE={desde:null,hasta:null,entradas:[]};
+const soporteVigente=(yo,e)=>Boolean(yo&&yo.superadmin&&e===D1&&SOPORTE.hasta&&new Date(SOPORTE.hasta)>new Date()&&SOPORTE.entradas.some(x=>x.email===yo.email&&x.entrada>=SOPORTE.desde));
+const CUENTAS={[D1]:[{user_id:'u4',email:'resp@test',rol:'responsable',tatuador:null},{user_id:'u1',email:'ana@test',rol:'tatuador',tatuador:'Ana'},{user_id:'u7',email:'recepcion@test',rol:'recepcion',tatuador:null}],
+ [D2]:[{user_id:'u3',email:'rita@test',rol:'tatuador',tatuador:'Rita'}]};
 http.createServer((q,r)=>{let body='';q.on('data',c=>body+=c);q.on('end',()=>{
  const u=new URL(q.url,'http://x');const j=(o,s=200)=>{r.writeHead(s,{...cors,'content-type':'application/json'});r.end(JSON.stringify(o))};
  if(q.method==='OPTIONS'){r.writeHead(204,cors);return r.end()}
@@ -96,14 +102,27 @@ http.createServer((q,r)=>{let body='';q.on('data',c=>body+=c);q.on('end',()=>{
  if(u.pathname==='/rest/v1/rpc/admin_telegram'){if(!yo||!yo.superadmin)return j({code:'42501',message:'Solo la administración de Calco'},403);return j(TG)}
  if(u.pathname==='/rest/v1/rpc/configurar_telegram'){if(!yo||!yo.superadmin)return j({code:'P0001',message:'Solo la administración de Calco puede configurar los avisos'},400);const b=JSON.parse(body);Object.assign(TG,{bot_usuario:String(b.p_usuario).trim().replace(/^@/,''),configurado:true});apunta('TELEGRAM',body);return j(null)}
  if(u.pathname.startsWith('/rest/v1/rpc/admin_')&&u.pathname!=='/rest/v1/rpc/admin_telegram'){if(!yo||!yo.superadmin)return j({code:'42501',message:'Solo la administración de Calco'},403);
-  const rpc=u.pathname.slice(13),b=JSON.parse(body||'{}');if(rpc==='admin_estudios')return j(AE);apunta('ADMIN',rpc,body);const e=AE.find(x=>x.id===(b.p_estudio));
+  const rpc=u.pathname.slice(13),b=JSON.parse(body||'{}');if(rpc==='admin_estudios'){AE[0].soporte_hasta=SOPORTE.hasta;return j(AE)}apunta('ADMIN',rpc,body);const e=AE.find(x=>x.id===(b.p_estudio));
   if(rpc==='admin_estudio_guardar'){if(AE.some(x=>x!==e&&x.subdominio===b.p_subdominio))return j({code:'23505',message:'duplicate key value violates unique constraint'},409);Object.assign(e,{subdominio:b.p_subdominio,activo:b.p_activo,notas:b.p_notas});return j(null)}
   if(rpc==='admin_crear_estudio'){const n={id:'e'+AE.length,...b.p_datos,activo:false,notas:null,created_at:new Date().toISOString(),soporte_hasta:null,tatuadores:[]};cuotaAE(n);AE.push(n);return j(n.id)}
   if(rpc==='admin_tatuador_alta'){const t={id:'t'+Date.now()+Math.random().toString(36).slice(2,6),nombre:b.p_nombre,slug:b.p_slug,alta:f(0),baja:null};e.tatuadores.push(t);cuotaAE(e);return j(t.id)}
   if(rpc==='admin_tatuador_baja'){for(const x of AE){const t=x.tatuadores.find(t=>t.id===b.p_tatuador);if(t){t.baja=b.p_baja;cuotaAE(x)}}return j(null)}
   return j(null)}
- if(u.pathname==='/functions/v1/cuentas'){if(!yo||!yo.superadmin)return j({error:'Inicia sesión'},401);apunta('CUENTAS',body);return j({email:JSON.parse(body).email,clave:'Provisional2345'})}
- if(u.pathname==='/rest/v1/estudios'){if(q.method==='PATCH'){const e=Object.values(ESTUDIOS).find(e=>'eq.'+e.id===u.searchParams.get('id'));if(!yo||!yo.responsable||!e||e.id!==yo.estudio)return j([]);Object.assign(e,JSON.parse(body));apunta('ESTUDIO',q.method,body);return j(null,204)}const x=Object.values(ESTUDIOS).filter(e=>yo&&e.id===yo.estudio);return j((q.headers.accept||'').includes('vnd.pgrst.object')?x[0]||null:x)}
+ if(u.pathname==='/functions/v1/cuentas'){if(!yo)return j({error:'Inicia sesión'},401);const b=JSON.parse(body);
+  const de=b.accion==='quitar'?Object.entries(CUENTAS).map(([e,l])=>[e,l.find(c=>c.user_id===b.user_id)]).find(x=>x[1]):[b.estudio_id,b];
+  if(!yo.superadmin&&!(yo.responsable&&de&&de[0]===yo.estudio&&de[1].rol==='recepcion'))return j({error:'Solo el responsable del estudio gestiona cuentas'},403);
+  apunta('CUENTAS',body);
+  if(b.accion==='quitar'){if(de)CUENTAS[de[0]].splice(CUENTAS[de[0]].indexOf(de[1]),1);return j({})}
+  const t=b.tatuador_id&&[...T,...AE.flatMap(e=>e.tatuadores)].find(x=>x.id===b.tatuador_id);
+  (CUENTAS[b.estudio_id]??=[]).push({user_id:'u'+Date.now(),email:b.email,rol:b.rol,tatuador:t?t.nombre:null});
+  return j({email:b.email,clave:'Provisional2345'})}
+ if(u.pathname==='/rest/v1/rpc/cuentas_estudio'){const e=JSON.parse(body).p_estudio;if(!yo||!(yo.superadmin||(yo.responsable&&yo.estudio===e)))return j({code:'42501',message:'Solo el responsable del estudio'},403);return j(CUENTAS[e]||[])}
+ if(u.pathname==='/rest/v1/rpc/soporte_permitir'){if(!yo||!yo.responsable)return j({code:'42501',message:'Solo el responsable del estudio'},403);const si=JSON.parse(body).p_activar;
+  SOPORTE.desde=si?new Date().toISOString():null;SOPORTE.hasta=si?new Date(Date.now()+48*3600e3).toISOString():null;apunta('SOPORTE PERMITE',body);return j(SOPORTE.hasta)}
+ if(u.pathname==='/rest/v1/rpc/soporte_entrar'){const e=JSON.parse(body).p_estudio;if(!yo||!yo.superadmin||e!==D1||!SOPORTE.hasta||new Date(SOPORTE.hasta)<=new Date())return j(null);
+  SOPORTE.entradas.push({id:SOPORTE.entradas.length+1,estudio_id:D1,email:yo.email,entrada:new Date().toISOString()});apunta('SOPORTE ENTRA',yo.email);return j(SOPORTE.hasta)}
+ if(u.pathname==='/rest/v1/soporte_entradas')return j(yo&&yo.responsable&&yo.estudio===D1?[...SOPORTE.entradas].reverse():[]);
+ if(u.pathname==='/rest/v1/estudios'){if(q.method==='PATCH'){const e=Object.values(ESTUDIOS).find(e=>'eq.'+e.id===u.searchParams.get('id'));if(!yo||!yo.responsable||!e||e.id!==yo.estudio)return j([]);Object.assign(e,JSON.parse(body));apunta('ESTUDIO',q.method,body);return j(null,204)}const x=Object.values(ESTUDIOS).filter(e=>yo&&e.id===yo.estudio).map(e=>({...e,soporte_desde:e.id===D1?SOPORTE.desde:null,soporte_hasta:e.id===D1?SOPORTE.hasta:null}));return j((q.headers.accept||'').includes('vnd.pgrst.object')?x[0]||null:x)}
  if(u.pathname==='/rest/v1/reservas'){if(q.method==='GET'){const fl=u.searchParams.get('falta_cents');const rr=filtra(R,u,yo).filter(x=>(!yo||!yo.tatuador||x.tatuador_id===yo.tatuador)&&(!fl||(x.falta_cents>0&&x.fecha<=f(0))));return j(rr.map(x=>({precio_cents:null,entregado_cents:0,...x})))};apunta('RESERVA',q.method,u.search,body);return j({id:'nueva'},201)}
  if(u.pathname==='/rest/v1/galeria'){if(q.method==='GET')return j(filtra(GAL,u,yo).sort((a,b)=>b.created_at.localeCompare(a.created_at)));if(q.method==='POST'){const b=JSON.parse(body);GAL.unshift({id:'g'+GAL.length,estudio_id:yo&&yo.estudio,created_at:new Date().toISOString(),...b});apunta('GALERIA',body);return j(null,201)}apunta('GALERIA',q.method,u.search);return j(null,204)}
  if(u.pathname==='/rest/v1/rpc/puede_publicar')return j(JSON.parse(body).p_reserva==='r9');
