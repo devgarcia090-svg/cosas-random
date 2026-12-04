@@ -1,8 +1,10 @@
 #!/bin/bash
 # Pruebas locales de SQL con Postgres 16 (sin Supabase). Sale con 1 si alguna línea contiene FALLO.
 # Marca FALLO: una migración o el seed que no se aplican, un fichero de pruebas que se para por un
-# error, y en 01_pruebas.sql cada línea «<etiqueta>: <obtenido>   (esperado <X>)» cuyo X (de una sola
-# palabra) no coincide con la primera palabra tras el último «: » (así «1 aviso(s)» se lee como 1).
+# error, y en los ficheros sin prueba() (01_pruebas.sql) cada línea «<etiqueta>: <obtenido>   (esperado <X>)»
+# en la que el texto tras el primer «: » no es X. Casos especiales: si X es una sola palabra basta la
+# primera («1 aviso(s)» vale por 1); «<algo>» en X vale por cualquier palabra; «N o más» pide un número ≥ N.
+# También es FALLO que falten o sobren líneas «(esperado» (un resultado NULL deja la línea vacía).
 cd "$(dirname "$0")/../.." || exit 1
 BIN=/usr/lib/postgresql/16/bin
 D=/tmp/pgcalco
@@ -30,16 +32,28 @@ for f in supabase/migrations/0*.sql; do sed -e "/create extension if not exists 
 $P -d calco -v ON_ERROR_STOP=1 -f supabase/seed.sql 2>&1 >/dev/null || echo FALLO supabase/seed.sql
 for t in supabase/tests/0*.sql; do
   [ "$(basename $t)" = 00_shim_postgres_local.sql ] && continue
-  $P -d calco -f $t 2>&1 || echo "FALLO $t (se ha parado por un error)"
+  OUT=$($P -d calco -f $t 2>&1) || OUT="$OUT
+FALLO $t (se ha parado por un error)"
+  echo "$OUT"
+  if ! grep -q "prueba(" $t; then
+    FUENTE=$(grep -c "(esperado " $t); SALEN=$(echo "$OUT" | grep -c "(esperado ")
+    [ "$FUENTE" = "$SALEN" ] || echo "FALLO $t: $SALEN líneas «(esperado» de $FUENTE"
+  fi
 done
 )
 COMPARADO=$(echo "$SALIDA" | awk '
+  function recorta(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
   /\(esperado / {
-    i = index($0, "(esperado "); esp = substr($0, i + 10); sub(/\).*$/, "", esp)
-    if (esp !~ /^[^ ]+$/) next
-    obt = substr($0, 1, i - 1); while ((j = index(obt, ": ")) > 0) obt = substr(obt, j + 2)
-    split(obt, a, " ")
-    if (a[1] != esp) print "FALLO" $0
+    i = index($0, "(esperado "); esp = substr($0, i + 10); sub(/\).*$/, "", esp); esp = recorta(esp)
+    obt = substr($0, 1, i - 1); obt = recorta(substr(obt, index(obt, ": ") + 2))
+    ok = (obt == esp)
+    n = split(obt, a, " "); m = split(esp, b, " ")
+    if (!ok && m == 1) ok = (a[1] == esp)
+    if (!ok && esp ~ /^[0-9]+ o más$/) ok = (a[1] ~ /^[0-9]+$/ && a[1] + 0 >= b[1] + 0)
+    if (!ok && esp ~ /<[a-z]+>/ && n == m) {
+      ok = 1; for (k = 1; k <= n; k++) if (b[k] !~ /^<[a-z]+>$/ && a[k] != b[k]) ok = 0
+    }
+    if (!ok) print "FALLO" $0
   }')
 SALIDA="$SALIDA${COMPARADO:+
 $COMPARADO}"

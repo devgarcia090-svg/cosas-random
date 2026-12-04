@@ -87,7 +87,7 @@ select 'T10 Sergio ve sus solicitudes: ' || count(*) || '   (esperado 1)' from s
 select 'T11 aceptar crea reserva: ' || (aceptar_solicitud(
   (select id from solicitudes limit 1), current_date + 5, '17:00', '19:00', '', 15000, 5000, 'efectivo') is not null) || '   (esperado true)';
 select 'T12 estado: ' || estado || ', cliente: ' || r.cliente || ', pago: ' || r.entregado_cents || '/' || r.precio_cents
-  || '   (esperado aceptada, Marta, pago: 5000/15000)'
+  || '   (esperado aceptada, cliente: Marta, pago: 5000/15000)'
   from solicitudes s join reservas r on r.id = s.reserva_id;
 
 -- La señal queda como pago; el resto se apunta como otro pago, con su forma.
@@ -121,12 +121,12 @@ set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 select 'T21 público ve el cierre: ' || count(*) || '   (esperado 1)' from (select id, desde, hasta from cierres) c;
 select motivo from cierres;
-select 'T22 abierto en vacaciones: ' || dia_abierto(:sergio, current_date + 11) || ' · Josan ese día: ' || dia_abierto(:josan, current_date + 11) || '   (esperado false · true)';
+select 'T22 abierto en vacaciones: ' || dia_abierto(:sergio, current_date + 11) || ' · Josan ese día: ' || dia_abierto(:josan, current_date + 11) || '   (esperado false · Josan ese día: true)';
 -- Pedir cita en un día cerrado: rechazada. En uno abierto: entra.
 insert into solicitudes (tatuador_id, nombre, contacto, idea, fecha_preferida, acepta_privacidad) values (:sergio, 'Vacas', '622000001', 'idea idea', current_date + 11, true);
 insert into solicitudes (tatuador_id, nombre, contacto, idea, fecha_preferida, acepta_privacidad) values (:josan, 'Josan', '622000002', 'idea idea', current_date + 11, true);
 reset role;
-select 'T23 solicitudes en vacaciones: Sergio ' || count(*) filter (where nombre = 'Vacas') || ', Josan ' || count(*) filter (where nombre = 'Josan') || '   (esperado 0, 1)' from solicitudes;
+select 'T23 solicitudes en vacaciones: Sergio ' || count(*) filter (where nombre = 'Vacas') || ', Josan ' || count(*) filter (where nombre = 'Josan') || '   (esperado Sergio 0, Josan 1)' from solicitudes;
 
 -- =================================================================== pagos ==
 set role authenticated;
@@ -272,7 +272,7 @@ reset role;
 select 'T51 anon ejecuta enviar_telegram: ' || has_function_privilege('anon', 'public.enviar_telegram(bigint,text)', 'execute')
   || ' · resumen_diario: ' || has_function_privilege('anon', 'public.resumen_diario(boolean)', 'execute')
   || ' · configurar_telegram: ' || has_function_privilege('anon', 'public.configurar_telegram(text,text)', 'execute')
-  || '   (esperado false · false · false)';
+  || '   (esperado false · resumen_diario: false · configurar_telegram: false)';
 select 'T52 anon puede ver la ocupación y firmar: ' || has_function_privilege('anon', 'public.ocupacion(date,date)', 'execute')
   || ' · ' || has_function_privilege('anon', 'public.consentimiento_firmar(text,jsonb,text)', 'execute') || '   (esperado true · true)';
 set role authenticated;
@@ -302,7 +302,7 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', :u_sergio, false);
 select guardar_bizum('600 123 456');
 select id as marta from reservas where cliente = 'Marta G.' order by fecha limit 1 \gset
-select 'T56 Bizum de Sergio: ' || bizum_de(:sergio) || ' · el de Josan: ' || coalesce(bizum_de(:josan), 'oculto') || '   (esperado 600 123 456 · oculto)';
+select 'T56 Bizum de Sergio: ' || bizum_de(:sergio) || ' · el de Josan: ' || coalesce(bizum_de(:josan), 'oculto') || '   (esperado 600 123 456 · el de Josan: oculto)';
 -- Un número raro: rechazado.
 select guardar_bizum('llámame');
 insert into senales (reserva_id, tatuador_id, importe_cents) select id, tatuador_id, 5000 from reservas where id = :'marta';
@@ -319,7 +319,7 @@ set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 select 'T59 el cliente ve: ' || (senal_ver(:'tks') ->> 'bizum') || ' · ' || (senal_ver(:'tks') ->> 'importe_cents') || ' · ' || (senal_ver(:'tks') ->> 'concepto')
   || '   (esperado 600 123 456 · 5000 · Señal Marta <fecha>)';
-select 'T60 avisa del Bizum: ' || senal_avisar(:'tks') || ' · otra vez: ' || senal_avisar(:'tks') || '   (esperado true · false)';
+select 'T60 avisa del Bizum: ' || senal_avisar(:'tks') || ' · otra vez: ' || senal_avisar(:'tks') || '   (esperado true · otra vez: false)';
 -- anon no lee el Bizum de los tatuadores ni las tarjetas, ni activa avisos.
 select bizum from tatuadores;
 select count(*) from tarjetas_regalo;
