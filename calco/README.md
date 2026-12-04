@@ -10,12 +10,30 @@ agenda de Origin Tattoo Studio (`agenda-tatuajes/`), que se describe abajo.
 (0016–0020), la web y el panel leen el estudio del subdominio, ajustes y módulos
 del estudio para su responsable, y el Worker de subdominios.
 
+**Hecho (plan 2, panel de Calco, cuota y soporte; 0021–0026):**
+
+- **Panel de Calco** en `calco.app/admin/`, solo para la superadministración (tabla
+  `superadmins`; nunca en el subdominio de un estudio): lista de estudios con su
+  cuota del mes, notas y avisos por Telegram de la plataforma.
+- **Cuota:** 19 € el primer tatuador + 10 € cada uno más, contando los tatuadores
+  de alta algún día del mes (`cuota_mes()`, `tatuadores_facturables()`).
+- **Alta de estudios:** datos, tatuadores y cuentas. Un estudio nuevo nace
+  inactivo y el alta lo activa al final. Un tatuador de baja (fecha, puede ser
+  futura) deja de salir en la web y su cuenta ya no entra en su agenda; la cuenta
+  se quita aparte con «Quitar».
+- **Permiso de soporte de 48 h:** lo da (y lo retira) la responsable en
+  «Ajustes». Con él, la superadministración entra en el panel del estudio en
+  **solo lectura**, y solo tras dejar su entrada en un registro que la responsable
+  ve. Si caduca o se retira, la siguiente consulta ya no devuelve nada.
+- **Exportar y borrar un estudio** (`/admin/exportar/?e=<id>`), solo desactivado:
+  tres CSV (citas, clientes, pagos), los consentimientos firmados para imprimir o
+  guardar en PDF, y el borrado de datos, fotos y cuentas tras escribir su
+  subdominio.
+- **Edge Function `cuentas`:** crea y quita cuentas de acceso (ver «Cuentas de
+  acceso»).
+
 **Falta:**
 
-- **Plan 2. Panel de Calco, cuota y soporte:** `calco.app/admin` para dar de alta
-  estudios y cuentas, activarlos o darlos de baja, la cuota (19 € el primer
-  tatuador + 10 € cada uno más), el permiso de soporte de 48 h, la exportación y
-  el borrado de un estudio.
 - **Plan 3. Marca y textos legales:** logo y colores del estudio, consentimiento
   por comunidad autónoma, piezas con su marca (cartel QR, tarjeta regalo, avisos)
   y pie «Hecho con Calco».
@@ -36,9 +54,18 @@ Todo sin servicios reales, desde `calco/`:
   (`NEXT_PUBLIC_SUPABASE_URL=http://localhost:4321 NEXT_PUBLIC_SUPABASE_ANON_KEY=dummy NEXT_PUBLIC_VAPID_KEY=BAbc npm run build`),
   `node pruebas/mock.js out &` (Supabase de mentira con los estudios «demo» y
   «otro», que sirve también `out/` en el 4321) y `node pruebas/e2e.js`.
+- **Panel de Calco**: `/admin/` con `super@test` (cualquier contraseña) contra el
+  mock; `resp@test` es la responsable de demo (da el permiso de soporte) y
+  `ana@test` una tatuadora.
+- **Lógica sin red**: `npm run test:unidad` (reglas del Worker, lógica de la
+  función `cuentas` y CSV).
 - **Worker**: `npm run test:worker` (reglas) y `wrangler dev` con el mock (ver
   «Worker de subdominios»).
-- `npx tsc --noEmit` y `npx eslint src`.
+- `npx tsc --noEmit` y `npx eslint src worker`.
+
+**Sin probar en local:** `supabase/functions/cuentas/index.ts` (la parte que
+habla con Supabase y el CORS) necesita Deno y un Supabase de verdad; aquí solo se
+prueba su lógica (`logica.ts`) con `npm run test:unidad`.
 
 ## Agenda de Origin Tattoo Studio (origen)
 
@@ -173,6 +200,24 @@ Solo admite peticiones (CORS) desde `https://calco.app` y `https://*.calco.app`:
 para probarla en local con `supabase functions serve` desde otro origen hay que
 añadirlo en `cors()` de `index.ts`.
 
+Al crear una cuenta, si el correo ya existe responde 409 «Ese correo ya tiene
+cuenta en Calco». Eso deja saber si un correo tiene cuenta, pero solo a la
+superadministración y a la responsable de un estudio con sesión: se decidió así
+en el plan 2 para que el mensaje sea claro.
+
+### Primer superadmin
+
+Crea su cuenta en **Authentication → Users → Add user** y, en el SQL Editor:
+
+```sql
+insert into public.superadmins (user_id) select id from auth.users where email = 'tu-correo@...';
+```
+
+Desde entonces entra en `calco.app/admin/`. El superadmin no se da de alta como
+miembro de un estudio (0024 le quita ese permiso; en 0017 aún se lee «Escribe:
+superadmin», pero desde 0024 solo puede quitar miembros): las altas van por la
+función `cuentas`.
+
 ## Otro estudio
 
 Cada estudio es una fila de la tabla `estudios` con su subdominio
@@ -243,6 +288,12 @@ datos. Su responsable cambia los datos, los textos legales y los módulos desde
    - `supabase/migrations/0018_publico_por_estudio.sql` (lo público y los avisos, por estudio)
    - `supabase/migrations/0019_token_con_estudio.sql` (los enlaces dicen de qué estudio son)
    - `supabase/migrations/0020_publico_por_funciones.sql` (el público no lee tablas, solo funciones por estudio)
+   - `supabase/migrations/0021_tatuador_de_baja.sql` (tatuador de baja; al quitar una cuenta se van sus avisos)
+   - `supabase/migrations/0022_cuota_y_superadmin.sql` (cuota del mes y funciones del panel de Calco)
+   - `supabase/migrations/0023_alta_de_estudios.sql` (alta de estudios, tatuadores y cuentas)
+   - `supabase/migrations/0024_permiso_de_soporte.sql` (permiso de soporte de 48 h con registro)
+   - `supabase/migrations/0025_baja_de_estudio.sql` (exportar y borrar un estudio)
+   - `supabase/migrations/0026_cuentas_con_tatuador_id.sql`
    - `supabase/seed.sql` (estudios de prueba: «demo» con Ana y Leo, y «otro» con Rita)
 3. En **Authentication → Sign In / Providers**, desactiva **Allow new users to
    sign up**. Las cuentas las creas tú: así nadie más puede registrarse.
@@ -326,7 +377,7 @@ no la real.
 
 ## Pendiente
 
-Los planes 2, 3 y 4 del diseño (`docs/superpowers/specs/2026-12-04-calco-design.md`;
+Los planes 3 y 4 del diseño (`docs/superpowers/specs/2026-12-04-calco-design.md`;
 sus planes irán en `docs/superpowers/plans/`), resumidos al principio en «Falta»:
-panel de Calco, cuota y soporte; marca y textos legales; web de venta y puesta en
-marcha.
+marca y textos legales; web de venta y puesta en marcha (con el despliegue real de
+la función `cuentas` y el primer superadmin).
