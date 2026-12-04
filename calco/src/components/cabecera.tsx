@@ -1,0 +1,18 @@
+import Link from 'next/link';
+import { ESTUDIO } from '@/lib/estudio';
+
+export function Cabecera({ derecha }: { derecha?: React.ReactNode }) {
+  return (
+    <header className="gutter mx-auto flex w-full max-w-6xl items-center justify-between gap-3 py-4 text-xs sm:text-sm">
+      <Link href="/" className="flex shrink-0 items-center gap-2.5">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo-96.webp" alt="" width={40} height={40} />
+        <span className="font-display text-[13px] max-[339px]:sr-only leading-tight tracking-wide whitespace-nowrap uppercase sm:text-sm">
+          {ESTUDIO.cabecera[0]}
+          <span className="block text-[0.65rem] tracking-[0.3em] text-tenue">{ESTUDIO.cabecera[1]}</span>
+        </span>
+      </Link>
+      {derecha}
+    </header>
+  );
+}
