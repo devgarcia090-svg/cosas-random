@@ -1,0 +1,10 @@
+# Worker de subdominios: <subdominio>.calco.app → web de Pages con los datos del estudio.
+# Despliegue: README de calco («Worker de subdominios»). SUPABASE_URL y SUPABASE_ANON_KEY van con
+# `wrangler secret put` (no se guardan aquí).
+name = "calco-subdominios"
+main = "index.ts"
+compatibility_date = "2026-11-01"
+routes = [{ pattern = "*.calco.app/*", zone_name = "calco.app" }]
+
+[vars]
+PAGES = "https://calco.pages.dev"
