@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { ESTUDIO } from '@/lib/estudio';
+import { useEstudio } from '@/components/estudio-contexto';
+import type { Estudio } from '@/lib/estudio';
 import { aCents, euros, FORMAS, nombreForma } from '@/lib/dinero';
 import { diaLargo, hoy } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
@@ -126,10 +127,10 @@ export function AccionesPago({ r, onHecho }: { r: Reserva; onHecho: () => void }
 }
 
 /** Texto del recibo para mandar al cliente. */
-function textoRecibo(r: Reserva, pagos: Pago[], tatuador: Tatuador) {
+function textoRecibo(estudio: Estudio, r: Reserva, pagos: Pago[], tatuador: Tatuador) {
   const falta = r.precio_cents === null ? null : r.precio_cents - r.entregado_cents;
   return [
-    `Hola${r.cliente ? ` ${r.cliente.split(' ')[0]}` : ''}, te mandamos el resumen de pagos de tu tatuaje en ${ESTUDIO.nombre}.`,
+    `Hola${r.cliente ? ` ${r.cliente.split(' ')[0]}` : ''}, te mandamos el resumen de pagos de tu tatuaje en ${estudio.nombre}.`,
     '',
     `Cita: ${diaLargo(r.fecha).toLowerCase()} con ${tatuador.nombre}`,
     r.precio_cents !== null ? `Precio: ${euros(r.precio_cents)}` : null,
@@ -137,12 +138,13 @@ function textoRecibo(r: Reserva, pagos: Pago[], tatuador: Tatuador) {
     `Total pagado: ${euros(r.entregado_cents)}`,
     falta === null ? null : falta > 0 ? `Pendiente: ${euros(falta)}` : 'Pagado entero. ¡Gracias!',
     '',
-    `${ESTUDIO.nombre} · ${ESTUDIO.direccion}`,
+    `${estudio.nombre} · ${estudio.direccion}`,
   ].filter((l) => l !== null).join('\n');
 }
 
 /** Pagos de una reserva (se cargan al abrirlo), con opción de borrar uno y de mandar el recibo. */
 export function HistorialPagos({ r, tatuador, soloLectura, onCambio }: { r: Reserva; tatuador: Tatuador; soloLectura: boolean; onCambio: () => void }) {
+  const estudio = useEstudio();
   const [pagos, setPagos] = useState<Pago[] | null>(null);
   const [borrar, setBorrar] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
@@ -168,7 +170,7 @@ export function HistorialPagos({ r, tatuador, soloLectura, onCambio }: { r: Rese
     );
   }
 
-  const recibo = textoRecibo(r, pagos, tatuador);
+  const recibo = textoRecibo(estudio, r, pagos, tatuador);
   const wa = numeroWhatsapp(r.contacto);
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-borde p-3 text-sm">
@@ -215,10 +217,11 @@ export function HistorialPagos({ r, tatuador, soloLectura, onCambio }: { r: Rese
 
 /** WhatsApp al cliente que debe dinero, con el mensaje ya escrito. */
 export function RecordarPago({ r, tatuador }: { r: Reserva; tatuador: Tatuador }) {
+  const estudio = useEstudio();
   const wa = numeroWhatsapp(r.contacto);
   if (!wa || r.precio_cents === null) return null;
   const texto =
-    `Hola${r.cliente ? ` ${r.cliente.split(' ')[0]}` : ''}, te escribimos de ${ESTUDIO.nombre}. ` +
+    `Hola${r.cliente ? ` ${r.cliente.split(' ')[0]}` : ''}, te escribimos de ${estudio.nombre}. ` +
     `Del tatuaje del ${diaLargo(r.fecha).toLowerCase()} con ${tatuador.nombre} quedan pendientes ${euros(r.precio_cents - r.entregado_cents)}. ` +
     'Puedes pagarlo en el estudio, por Bizum o por transferencia; si ya lo has hecho, avísanos y lo apuntamos. ¡Gracias!';
   return (

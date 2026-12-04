@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ESTUDIO } from '@/lib/estudio';
+import { useEstudio } from '@/components/estudio-contexto';
 import { supabase } from '@/lib/supabase';
 
 const OCULTO = 'origin-avisos-oculto';
@@ -36,6 +36,7 @@ async function leerEstado(): Promise<Estado> {
 
 /** Avisos en este dispositivo: solicitudes, consentimientos firmados, señales por Bizum y el resumen del día. */
 export function AvisosApp({ compacto = false }: { compacto?: boolean }) {
+  const estudio = useEstudio();
   const [estado, setEstado] = useState<Estado>('cargando');
   const [oculto, setOculto] = useState(true);
   const [ocupado, setOcupado] = useState(false);
@@ -109,7 +110,7 @@ export function AvisosApp({ compacto = false }: { compacto?: boolean }) {
       {estado === 'instalar' ? (
         <p className="text-sm">En el iPhone y el iPad los avisos llegan a la app: instálala primero (arriba lo explica) y actívalos desde ella.</p>
       ) : estado === 'bloqueados' ? (
-        <p className="text-sm">Los avisos están bloqueados. Actívalos en <b>Ajustes del móvil → Notificaciones → {ESTUDIO.nombreCorto}</b> y vuelve aquí.</p>
+        <p className="text-sm">Los avisos están bloqueados. Actívalos en <b>Ajustes del móvil → Notificaciones → {estudio.nombre_corto}</b> y vuelve aquí.</p>
       ) : estado === 'activos' ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
           <span className="font-semibold text-ok">✓ Activados en este dispositivo</span>

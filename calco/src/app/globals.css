@@ -14,8 +14,8 @@
   a.atardecer:hover, button.atardecer:not(:disabled):hover { filter: brightness(1.1) saturate(1.05); }
 }
 
-/* Origin Tattoo Studio: noche y el atardecer del logo (lavanda → rosa → naranja).
-   Un solo tema oscuro, a propósito: es la identidad del estudio. */
+/* Tema de partida: noche y un atardecer (lavanda → rosa → naranja). Un solo tema oscuro;
+   los colores de cada estudio llegan en el plan 3. */
 @theme {
   --color-noche: #0d0c11;
   --color-superficie: #17151d;
@@ -27,8 +27,12 @@
   --color-lavanda: #8f86d8;
   --color-rosa: #d07fa8;
   --color-naranja: #f4a35e;
-  --color-sergio: #a594ff;
-  --color-josan: #f6a560;
+  /* Tatuadores sin color propio, por orden (lib/estudio.ts). */
+  --color-t1: #a594ff;
+  --color-t2: #f6a560;
+  --color-t3: #7fc8d8;
+  --color-t4: #e58fb4;
+  --color-t5: #c3d97f;
   --color-ok: #7fd1a0;
   --color-aviso: #ff9b8a;
   --font-display: "Unbounded Variable", "Arial Black", sans-serif;

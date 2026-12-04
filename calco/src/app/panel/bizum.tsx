@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ESTUDIO } from '@/lib/estudio';
+import { useEstudio } from '@/components/estudio-contexto';
 import { aCents, euros } from '@/lib/dinero';
 import { diaLargo, hoy } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
@@ -49,6 +49,7 @@ export function AjusteBizum({ yo }: { yo: Tatuador }) {
 
 /** Señal por Bizum de una cita: pedirla con un enlace, ver si el cliente dice que la ha enviado y confirmarla al verla en el banco. */
 export function SenalBizum({ r, tatuador, onHecho }: { r: Reserva; tatuador: Tatuador; onHecho: () => void }) {
+  const estudio = useEstudio();
   const [s, setS] = useState<Senal | null | undefined>(undefined);
   const [bizum, setBizum] = useState<string | null>(null);
   const [pedir, setPedir] = useState(false);
@@ -116,7 +117,7 @@ export function SenalBizum({ r, tatuador, onHecho }: { r: Reserva; tatuador: Tat
   const wa = numeroWhatsapp(r.contacto);
   const texto =
     `Hola${r.cliente ? ` ${r.cliente.split(' ')[0]}` : ''}, para reservar tu cita del ${diaLargo(r.fecha).toLowerCase()} con ${tatuador.nombre} ` +
-    `necesitamos una señal de ${euros(s.importe_cents)} por Bizum. Aquí tienes el número y el concepto: ${enlace(s.token)} — ${ESTUDIO.nombre}`;
+    `necesitamos una señal de ${euros(s.importe_cents)} por Bizum. Aquí tienes el número y el concepto: ${enlace(s.token)} — ${estudio.nombre}`;
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-borde p-3 text-sm">
       <span className="font-semibold">

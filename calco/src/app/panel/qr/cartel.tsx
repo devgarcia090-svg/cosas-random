@@ -2,18 +2,18 @@
 
 import Link from 'next/link';
 import QRCode from 'qrcode';
-import { useEffect, useState } from 'react';
-import { ESTUDIO, TATUADORES } from '@/lib/estudio';
-
-const destinos: { ruta: string; nombre: string; slug?: string }[] = [
-  { ruta: '/', nombre: 'Agenda del estudio' },
-  ...TATUADORES.map((t) => ({ ruta: `/${t.slug}/`, nombre: t.nombre, slug: t.slug })),
-];
+import { useEffect, useMemo, useState } from 'react';
+import { useEstudio } from '@/components/estudio-contexto';
 
 const PASOS = ['Escanea el código con la cámara', 'Mira los huecos libres', 'Cuéntanos tu idea y te escribimos'];
 
 /** Cartel A4 para imprimir: un QR grande al estudio y uno por tatuador. */
 export function Cartel() {
+  const estudio = useEstudio();
+  const destinos: { ruta: string; nombre: string; slug?: string }[] = useMemo(() => [
+    { ruta: '/', nombre: 'Agenda del estudio' },
+    ...estudio.tatuadores.map((t) => ({ ruta: `/${t.slug}/`, nombre: t.nombre, slug: t.slug })),
+  ], [estudio.tatuadores]);
   const [qrs, setQrs] = useState<Record<string, string>>({});
   const [base, setBase] = useState('');
 
@@ -25,7 +25,7 @@ export function Cartel() {
       setBase(origen);
       setQrs(Object.fromEntries(pares));
     });
-  }, []);
+  }, [destinos]);
 
   const [principal, ...porTatuador] = destinos;
   const web = base.replace(/^https?:\/\//, '');
@@ -49,7 +49,7 @@ export function Cartel() {
             <div className="flex flex-col items-center gap-[3mm]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/logo-negro.png" alt="" className="h-[22mm] w-[22mm]" />
-              <p className="font-display text-[3.4mm] tracking-[0.42em] uppercase">{ESTUDIO.nombre}</p>
+              <p className="font-display text-[3.4mm] tracking-[0.42em] uppercase">{estudio.nombre}</p>
             </div>
 
             <h1 className="font-display text-[15mm] leading-[1.02] font-bold">
@@ -92,9 +92,9 @@ export function Cartel() {
           </div>
 
           <footer className="flex flex-wrap items-center justify-center gap-x-[6mm] gap-y-[1.5mm] bg-[#0d0c11] px-[12mm] py-[5mm] text-[3.3mm] text-white">
-            <span>{ESTUDIO.direccion}</span>
-            <span className="tabular-nums">{ESTUDIO.telefono}</span>
-            <span>@{ESTUDIO.instagram}</span>
+            <span>{estudio.direccion}</span>
+            <span className="tabular-nums">{estudio.telefono}</span>
+            <span>@{estudio.instagram}</span>
             {web ? <span className="font-semibold">{web}</span> : null}
           </footer>
         </section>

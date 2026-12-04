@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ESTUDIO } from '@/lib/estudio';
+import { useEstudio } from '@/components/estudio-contexto';
+import type { Estudio } from '@/lib/estudio';
 import { aCents, euros } from '@/lib/dinero';
 import { diaLargo, hoy } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
@@ -17,10 +18,10 @@ const fecha = (f: string) => f.split('-').reverse().join('/');
 const dentroDeUnAnio = () => { const d = new Date(); d.setFullYear(d.getFullYear() + 1); return d.toISOString().slice(0, 10); };
 const viva = (t: TarjetaRegalo) => !t.anulada && t.saldo_cents > 0 && t.caduca >= hoy();
 
-export function textoRegalo(t: TarjetaRegalo) {
-  return `${t.para ? `${t.para}, tienes` : 'Tienes'} una tarjeta regalo de ${euros(t.importe_cents)} para tatuarte en ${ESTUDIO.nombre}` +
+export function textoRegalo(estudio: Estudio, t: TarjetaRegalo) {
+  return `${t.para ? `${t.para}, tienes` : 'Tienes'} una tarjeta regalo de ${euros(t.importe_cents)} para tatuarte en ${estudio.nombre}` +
     `${t.comprador ? `, de parte de ${t.comprador}` : ''}. Código: ${t.codigo}. Válida hasta el ${fecha(t.caduca)} con cualquiera de nuestros tatuadores. ` +
-    `Pide cita en la web o escríbenos al ${ESTUDIO.telefono}. ${ESTUDIO.direccion}.`;
+    `Pide cita en la web o escríbenos al ${estudio.telefono}. ${estudio.direccion}.`;
 }
 
 /** Tarjetas regalo del estudio: venderlas, buscarlas por código, imprimirlas y anularlas. Se canjean al cobrar una cita. */
@@ -192,18 +193,19 @@ function Vender({ onHecha, onCancelar }: { onHecha: (id: string) => void; onCanc
 
 /** Recién vendida: el código y la tarjeta como foto, para mandarla por WhatsApp o imprimirla. */
 function Nueva({ t }: { t?: TarjetaRegalo }) {
+  const estudio = useEstudio();
   const [foto, setFoto] = useState<{ file: File; url: string } | null>(null);
   const [aviso, setAviso] = useState('');
 
   useEffect(() => {
     if (!t) return;
     let url = '';
-    fotoRegalo(t).then((file) => { url = URL.createObjectURL(file); setFoto({ file, url }); }).catch(() => {});
+    fotoRegalo(estudio, t).then((file) => { url = URL.createObjectURL(file); setFoto({ file, url }); }).catch(() => {});
     return () => { if (url) URL.revokeObjectURL(url); };
-  }, [t]);
+  }, [estudio, t]);
 
   if (!t) return null;
-  const texto = textoRegalo(t);
+  const texto = textoRegalo(estudio, t);
 
   async function enviar() {
     if (foto && navigator.canShare?.({ files: [foto.file] })) {

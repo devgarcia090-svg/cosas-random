@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { mensajeCuidados, mensajeSeguimiento } from '@/lib/cuidados';
-import { ESTUDIO } from '@/lib/estudio';
+import { useEstudio } from '@/components/estudio-contexto';
 import { deIso, hoy, iso } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 import type { Reserva, Tatuador } from '@/lib/types';
@@ -15,9 +15,10 @@ const marcar = (id: string, campo: 'cuidados_at' | 'seguimiento_at') =>
 
 /** En una cita de hoy o pasada: mandar los cuidados del tatuaje por WhatsApp (queda apuntado). */
 export function EnviarCuidados({ r, tatuador, onHecho }: { r: Reserva; tatuador: Tatuador; onHecho: () => void }) {
+  const estudio = useEstudio();
   const numero = numeroWhatsapp(r.contacto);
   if (!numero || r.fecha > hoy()) return null;
-  const enlace = wa(numero, mensajeCuidados(r.cliente, tatuador.nombre));
+  const enlace = wa(numero, mensajeCuidados(estudio, r.cliente, tatuador.nombre));
   if (r.cuidados_at) {
     return (
       <p className="text-sm text-tenue">
@@ -41,6 +42,7 @@ export function EnviarCuidados({ r, tatuador, onHecho }: { r: Reserva; tatuador:
 
 /** Clientes tatuados hace 1–3 semanas a los que aún no se ha preguntado por la curación. */
 export function Seguimiento({ yo, version, onCambio }: { yo: Tatuador; version: number; onCambio: () => void }) {
+  const estudio = useEstudio();
   const [lista, setLista] = useState<Reserva[]>([]);
 
   useEffect(() => {
@@ -56,7 +58,7 @@ export function Seguimiento({ yo, version, onCambio }: { yo: Tatuador; version: 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="t-seguimiento">
       <h2 id="t-seguimiento" className="flex items-center gap-2 text-xs font-semibold tracking-[0.3em] text-tenue uppercase">
-        {ESTUDIO.resenas ? 'Curación y reseña' : 'Preguntar por la curación'}
+        {estudio.resenas ? 'Curación y reseña' : 'Preguntar por la curación'}
         <span className="rounded-full bg-elevada px-2 py-0.5 tracking-normal text-texto">{lista.length}</span>
       </h2>
       <ul className="flex flex-col divide-y divide-borde rounded-2xl border border-borde bg-superficie text-sm">
@@ -69,7 +71,7 @@ export function Seguimiento({ yo, version, onCambio }: { yo: Tatuador; version: 
             <span className="flex shrink-0 items-center gap-3">
               <button type="button" onClick={() => hecho(r)} className="text-xs text-tenue underline underline-offset-2">Ya está</button>
               <a
-                href={wa(numeroWhatsapp(r.contacto)!, mensajeSeguimiento(r.cliente, yo.nombre))}
+                href={wa(numeroWhatsapp(r.contacto)!, mensajeSeguimiento(estudio, r.cliente, yo.nombre))}
                 target="_blank"
                 rel="noreferrer"
                 onClick={() => { hecho(r); }}
@@ -82,7 +84,7 @@ export function Seguimiento({ yo, version, onCambio }: { yo: Tatuador; version: 
         ))}
       </ul>
       <p className="text-xs text-tenue">
-        A la semana de tatuar: un mensaje para ver qué tal cicatriza{ESTUDIO.resenas ? ' y pedirle una reseña en Google' : ''}. Desaparece al enviarlo.
+        A la semana de tatuar: un mensaje para ver qué tal cicatriza{estudio.resenas ? ' y pedirle una reseña en Google' : ''}. Desaparece al enviarlo.
       </p>
     </section>
   );

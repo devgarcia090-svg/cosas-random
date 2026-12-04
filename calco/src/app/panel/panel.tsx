@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Calendario } from '@/components/calendario';
 import { Cabecera } from '@/components/cabecera';
 import { estadoDia, rangoVisible, useHorarios, useTatuadores } from '@/lib/datos';
-import { colorDe } from '@/lib/estudio';
 import { aCents, euros, estadoPago } from '@/lib/dinero';
 import { AccionesPago, CampoForma, ERROR_IMPORTE, HistorialPagos } from './pagos';
 import { Facturacion } from './facturacion';
@@ -21,7 +20,8 @@ import { supabase } from '@/lib/supabase';
 import type { Reserva, Solicitud, Tatuador } from '@/lib/types';
 import { EnlacesContacto, numeroWhatsapp } from './contacto';
 import { FotosReferencia } from './fotos';
-import { ESTUDIO } from '@/lib/estudio';
+import { useEstudio } from '@/components/estudio-contexto';
+import { colorDe } from '@/lib/estudio';
 import { AvisosTelegram, ConfigurarTelegram } from './avisos';
 import { EditorHorario } from './horario';
 import { CambiarClave } from './cambiar-clave';
@@ -121,7 +121,8 @@ function Escritorio({ yo, lectura, mostrador }: { yo: Tatuador; lectura?: React.
   const ahora = new Date();
   const [vista, setVista] = useState<'agenda' | 'clientes' | 'facturacion' | 'horario'>('agenda');
   const [ficha, setFicha] = useState<string | null>(null);
-  const { horarios, cierres, recargar: recargarHorario } = useHorarios(true);
+  const { id: estudioId } = useEstudio();
+  const { horarios, cierres, recargar: recargarHorario } = useHorarios(estudioId, true);
   const [anio, setAnio] = useState(ahora.getFullYear());
   const [mes, setMes] = useState(ahora.getMonth());
   const [dia, setDia] = useState(hoy());
@@ -728,12 +729,13 @@ function CamposPago({ prefijo, precio, entregado = 0, conSenal }: { prefijo: str
 
 /** Abre el WhatsApp del cliente con el recordatorio de la cita ya escrito. */
 function Recordatorio({ r, tatuador }: { r: Reserva; tatuador: Tatuador }) {
+  const estudio = useEstudio();
   const wa = numeroWhatsapp(r.contacto);
   if (!wa || r.fecha < hoy()) return null;
   const cuando = esTodoElDia(r) ? `el ${diaLargo(r.fecha).toLowerCase()}` : `el ${diaLargo(r.fecha).toLowerCase()} a las ${r.inicio.slice(0, 5)}`;
   const texto =
-    `Hola${r.cliente ? ` ${r.cliente.split(' ')[0]}` : ''}, te recordamos tu cita en ${ESTUDIO.nombre} ${cuando} con ${tatuador.nombre}. ` +
-    `Estamos en ${ESTUDIO.direccion.replace(' · ', ' (')}). Si necesitas cambiarla, avísanos por aquí; recuerda que si cancelas, la señal no se devuelve. ¡Te esperamos!`;
+    `Hola${r.cliente ? ` ${r.cliente.split(' ')[0]}` : ''}, te recordamos tu cita en ${estudio.nombre} ${cuando} con ${tatuador.nombre}. ` +
+    `${estudio.direccion ? `Estamos en ${estudio.direccion}. ` : ''}Si necesitas cambiarla, avísanos por aquí; recuerda que si cancelas, la señal no se devuelve. ¡Te esperamos!`;
   return (
     <a
       href={`https://wa.me/${wa}?text=${encodeURIComponent(texto)}`}

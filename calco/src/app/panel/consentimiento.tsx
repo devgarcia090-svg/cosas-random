@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ESTUDIO } from '@/lib/estudio';
+import { useEstudio } from '@/components/estudio-contexto';
 import { diaLargo } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 import type { Consentimiento, Reserva, Tatuador } from '@/lib/types';
@@ -13,6 +13,7 @@ export const fechaFirma = (iso: string) => new Date(iso).toLocaleDateString('es-
 
 /** Consentimiento informado de una cita: prepararlo, mandarlo o firmarlo aquí, y verlo una vez firmado. */
 export function ConsentimientoCita({ r, tatuador, soloLectura }: { r: Reserva; tatuador: Tatuador; soloLectura: boolean }) {
+  const estudio = useEstudio();
   const [c, setC] = useState<Consentimiento | null | undefined>(undefined);
   const [copiado, setCopiado] = useState(false);
   const [error, setError] = useState('');
@@ -85,7 +86,7 @@ export function ConsentimientoCita({ r, tatuador, soloLectura }: { r: Reserva; t
   const wa = numeroWhatsapp(r.contacto);
   const texto =
     `Hola${r.cliente ? ` ${r.cliente.split(' ')[0]}` : ''}, antes de tu cita del ${diaLargo(r.fecha).toLowerCase()} con ${tatuador.nombre} ` +
-    `necesitamos que rellenes y firmes el consentimiento informado. Son dos minutos desde el móvil: ${enlace(c.token)} — ${ESTUDIO.nombre}`;
+    `necesitamos que rellenes y firmes el consentimiento informado. Son dos minutos desde el móvil: ${enlace(c.token)} — ${estudio.nombre}`;
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-borde p-3 text-sm">
       <span className="font-semibold">Consentimiento <span className="font-normal text-naranja">· sin firmar</span></span>

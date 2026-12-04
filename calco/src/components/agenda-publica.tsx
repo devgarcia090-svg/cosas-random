@@ -29,7 +29,7 @@ export function AgendaPublica({ slug }: { slug?: string }) {
       <div className="flex min-w-0 flex-col gap-4">
         {!slug ? (
           <div className="flex flex-wrap gap-2" role="group" aria-label="Ver agenda de">
-            {[{ slug: 'todos', nombre: tatuadores.length === 2 ? 'Los dos' : 'Todos' }, ...tatuadores].map((t) => (
+            {[{ slug: 'todos', nombre: tatuadores.length === 2 ? 'Los dos' : 'Todos', color: '' }, ...tatuadores].map((t) => (
               <button
                 key={t.slug}
                 type="button"

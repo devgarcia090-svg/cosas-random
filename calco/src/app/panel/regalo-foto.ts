@@ -1,4 +1,4 @@
-import { ESTUDIO } from '@/lib/estudio';
+import type { Estudio } from '@/lib/estudio';
 import { euros } from '@/lib/dinero';
 import type { TarjetaRegalo } from '@/lib/types';
 
@@ -7,7 +7,7 @@ const DISPLAY = '"Unbounded Variable", "Arial Black", sans-serif';
 const SANS = '"Manrope Variable", system-ui, sans-serif';
 
 /** La tarjeta regalo como foto (PNG, mismo diseño que la impresa) para mandarla por WhatsApp. */
-export async function fotoRegalo(t: TarjetaRegalo): Promise<File> {
+export async function fotoRegalo(estudio: Estudio, t: TarjetaRegalo): Promise<File> {
   const W = 1480, H = 1050, P = 90;
   await Promise.all([document.fonts.load(`700 150px ${DISPLAY}`), document.fonts.load(`600 30px ${SANS}`)]);
   const logo = new Image();
@@ -41,7 +41,7 @@ export async function fotoRegalo(t: TarjetaRegalo): Promise<File> {
   g.globalAlpha = 1;
 
   if (logo.complete && logo.naturalWidth) g.drawImage(logo, P, P, 110, 110);
-  texto(ESTUDIO.nombre.toUpperCase(), P + 140, P + 70, `700 40px ${DISPLAY}`, '#f4eff6', { max: 760 });
+  texto(estudio.nombre.toUpperCase(), P + 140, P + 70, `700 40px ${DISPLAY}`, '#f4eff6', { max: 760 });
 
   texto('TARJETA REGALO', P, 400, `600 30px ${SANS}`, '#a89fb5', { espacio: '9px' });
   texto(euros(t.importe_cents), P - 6, 560, `700 150px ${DISPLAY}`, '#f4eff6');
@@ -51,8 +51,8 @@ export async function fotoRegalo(t: TarjetaRegalo): Promise<File> {
   texto('Código', P, 840, `500 28px ${SANS}`, '#a89fb5');
   texto(t.codigo, P, 905, `600 54px ui-monospace, Menlo, monospace`, '#f4eff6', { espacio: '8px' });
   texto(`Válida hasta el ${fecha(t.caduca)} · Enséñala al pagar tu tatuaje`, P, H - P, `500 28px ${SANS}`, '#a89fb5', { max: 760 });
-  texto(ESTUDIO.direccion, W - P, 850, `600 28px ${SANS}`, '#f4eff6', { align: 'right', max: 620 });
-  texto(`${ESTUDIO.telefono} · @${ESTUDIO.instagram}`, W - P, 905, `500 28px ${SANS}`, '#a89fb5', { align: 'right', max: 620 });
+  texto(estudio.direccion, W - P, 850, `600 28px ${SANS}`, '#f4eff6', { align: 'right', max: 620 });
+  texto(`${estudio.telefono} · @${estudio.instagram}`, W - P, 905, `500 28px ${SANS}`, '#a89fb5', { align: 'right', max: 620 });
 
   const blob = await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!), 'image/png'));
   return new File([blob], `tarjeta-regalo-${t.codigo}.png`, { type: 'image/png' });

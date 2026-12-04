@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ESTUDIO } from '@/lib/estudio';
+import { useEstudio } from '@/components/estudio-contexto';
 import { euros } from '@/lib/dinero';
 import { supabase } from '@/lib/supabase';
 import type { TarjetaRegalo } from '@/lib/types';
@@ -12,6 +12,7 @@ const fecha = (f: string) => f.split('-').reverse().join('/');
 
 /** Tarjeta regalo para imprimir: tamaño A6 apaisado (148 × 105 mm) arriba de un A4, con línea de corte. */
 export function Tarjeta() {
+  const estudio = useEstudio();
   const id = useSearchParams().get('id') ?? '';
   const [t, setT] = useState<TarjetaRegalo | null | 'no'>(null);
 
@@ -45,7 +46,7 @@ export function Tarjeta() {
             <header className="relative flex items-center gap-[3mm]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/logo-blanco.png" alt="" width={44} height={44} className="size-[11mm]" />
-              <div className="font-display text-[4mm] leading-tight uppercase">{ESTUDIO.nombre}</div>
+              <div className="font-display text-[4mm] leading-tight uppercase">{estudio.nombre}</div>
             </header>
             <div className="relative flex flex-col gap-[1.5mm]">
               <span className="text-[3mm] font-semibold tracking-[0.3em] text-tenue uppercase">Tarjeta regalo</span>
@@ -61,8 +62,8 @@ export function Tarjeta() {
                 <span className="text-tenue">Válida hasta el {fecha(vista.caduca)} con cualquier tatuador del estudio.</span>
               </div>
               <div className="shrink-0 text-right text-tenue">
-                <div className="font-semibold text-texto">{ESTUDIO.direccion}</div>
-                <div>{ESTUDIO.telefono} · @{ESTUDIO.instagram}</div>
+                <div className="font-semibold text-texto">{estudio.direccion}</div>
+                <div>{estudio.telefono} · @{estudio.instagram}</div>
               </div>
             </footer>
           </article>

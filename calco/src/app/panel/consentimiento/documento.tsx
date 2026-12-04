@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { CONSIENTO_SALUD, DECLARACIONES, PERMISO_FOTOS, PERMISO_FOTOS_V1, SALUD, type DatosConsentimiento } from '@/lib/consentimiento';
-import { ESTUDIO } from '@/lib/estudio';
+import { useEstudio } from '@/components/estudio-contexto';
 import { diaLargo } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 
@@ -21,6 +21,7 @@ const fecha = (f: string) => f.split('-').reverse().join('/');
 
 /** Copia del consentimiento firmado, en papel blanco, lista para imprimir o guardar en PDF. */
 export function Documento() {
+  const estudio = useEstudio();
   const id = useSearchParams().get('id') ?? '';
   const [doc, setDoc] = useState<Firmado | null | 'no'>(null);
 
@@ -54,7 +55,7 @@ export function Documento() {
         <header className="flex items-start justify-between gap-4 border-b border-neutral-300 pb-4 print:pb-2">
           <div>
             <h1 className="font-display text-xl">Consentimiento informado para tatuaje</h1>
-            <p className="text-neutral-600">{ESTUDIO.nombre} · {ESTUDIO.direccion} · {ESTUDIO.telefono}</p>
+            <p className="text-neutral-600">{estudio.nombre} · {estudio.direccion} · {estudio.telefono}</p>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo-negro.png" alt="" width={48} height={48} />
@@ -114,7 +115,7 @@ export function Documento() {
           </p>
         </section>
         <p className="mt-4 text-[11px] text-neutral-500 print:mt-2 print:text-[9px]">
-          Documento conservado por {ESTUDIO.nombre} conforme a {ESTUDIO.normativa}. Referencia {vista.id}.
+          Documento conservado por {estudio.nombre} conforme a {estudio.normativa}. Referencia {vista.id}.
         </p>
       </article>
     </main>
