@@ -69,6 +69,15 @@ con su propia cuenta para gestionar su agenda y contestar las solicitudes.
   base de datos.
 - `/panel/qr/`: cartel para imprimir con un QR grande del estudio y uno por tatuador.
 
+## App en el móvil y la tablet
+
+El panel se instala como app (PWA) sin tiendas: en iPhone o iPad, desde Safari,
+**Compartir → Añadir a pantalla de inicio**; en Android, el botón «Instalar la
+app» del panel. Se abre directamente en `/panel/`, a pantalla completa, con el
+icono del estudio, y se actualiza sola con cada despliegue. La primera vez hay
+que entrar con la cuenta dentro de la app (iOS no comparte la sesión con Safari).
+Manifiesto en `src/app/manifest.ts`, iconos en `public/iconos/`.
+
 ## Cómo está montado
 
 - **Next.js 16** como **web estática** (`output: 'export'`, carpeta `out/`) +

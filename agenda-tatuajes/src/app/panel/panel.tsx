@@ -12,6 +12,7 @@ import { Facturacion } from './facturacion';
 import { Clientes } from './clientes';
 import { ConsentimientoCita } from './consentimiento';
 import { EnviarCuidados, Seguimiento } from './seguimiento';
+import { InstalarApp } from './instalar';
 import { deIso, diaLargo, esTodoElDia, hoy, rango } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 import type { Reserva, Solicitud, Tatuador } from '@/lib/types';
@@ -228,6 +229,7 @@ function Escritorio({ yo, lectura, mostrador }: { yo: Tatuador; lectura?: React.
           <Clientes yo={yo} soloLectura={soloLectura} publicar={!esMostrador} abierto={ficha} onAbrir={setFicha} version={version} onCambio={recargar} />
         ) : vista === 'horario' ? (
           <div className="flex flex-col gap-8">
+            <InstalarApp />
             {soloLectura || esMostrador ? null : <AvisosTelegram />}
             <EditorHorario yo={yo} horarios={horarios} cierres={cierres} soloLectura={soloLectura} onCambio={recargarHorario} />
           </div>
@@ -238,6 +240,7 @@ function Escritorio({ yo, lectura, mostrador }: { yo: Tatuador; lectura?: React.
           />
         ) : (
           <>
+            <InstalarApp compacto />
             {soloLectura || esMostrador ? null : <AvisosTelegram compacto />}
             <Solicitudes solicitudes={solicitudes} onCambio={recargar} soloLectura={soloLectura} />
             {soloLectura ? null : <Seguimiento yo={yo} version={version} onCambio={recargar} />}
