@@ -1,13 +1,17 @@
-import { ESTUDIO, NOMBRES_TATUADORES } from '@/lib/estudio';
+'use client';
 
-const telefono = ESTUDIO.telefono.replace(/[^\d+]/g, '');
-const enlaceWhatsapp = (tatuador?: string) =>
+import { useEstudio } from '@/components/estudio-contexto';
+import { nombresTatuadores, type Estudio } from '@/lib/estudio';
+
+const enlaceWhatsapp = (estudio: Estudio, telefono: string, tatuador?: string) =>
   `https://wa.me/${telefono.replace('+', '')}?text=${encodeURIComponent(
-    `Hola, quiero cambiar o cancelar mi cita. Soy (tu nombre), con ${tatuador ?? `(${NOMBRES_TATUADORES.replace(/ y ([^ ]*)$/, ' o $1')})`}, el día (fecha).`,
+    `Hola, quiero cambiar o cancelar mi cita. Soy (tu nombre), con ${tatuador ?? `(${nombresTatuadores(estudio).replace(/ y ([^ ]*)$/, ' o $1')})`}, el día (fecha).`,
   )}`;
 
 /** Cómo cambiar o cancelar: siempre hablando con el estudio, que es quien gestiona la cita y la señal. */
 export function CambiarCita({ compacto = false, tatuador }: { compacto?: boolean; tatuador?: string }) {
+  const estudio = useEstudio();
+  const telefono = estudio.telefono.replace(/[^\d+]/g, '');
   return (
     <section
       aria-labelledby="t-cambiar"
@@ -23,20 +27,26 @@ export function CambiarCita({ compacto = false, tatuador }: { compacto?: boolean
         <p className="text-sm font-semibold text-naranja">Si cancelas, la señal no se devuelve.</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <a href={enlaceWhatsapp(tatuador)} target="_blank" rel="noreferrer" className="atardecer rounded-xl px-5 py-3 text-sm font-semibold text-noche">
-          Escribir por WhatsApp
-        </a>
-        <a
-          href={`https://instagram.com/${ESTUDIO.instagram}`}
-          target="_blank"
-          rel="noreferrer"
-          className="rounded-xl border border-borde px-5 py-3 text-sm font-semibold hover:border-tenue"
-        >
-          Instagram
-        </a>
-        <a href={`tel:${telefono}`} className="rounded-xl border border-borde px-5 py-3 text-sm font-semibold tabular-nums hover:border-tenue">
-          Llamar · {ESTUDIO.telefono}
-        </a>
+        {telefono ? (
+          <a href={enlaceWhatsapp(estudio, telefono, tatuador)} target="_blank" rel="noreferrer" className="atardecer rounded-xl px-5 py-3 text-sm font-semibold text-noche">
+            Escribir por WhatsApp
+          </a>
+        ) : null}
+        {estudio.instagram ? (
+          <a
+            href={`https://instagram.com/${estudio.instagram}`}
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-xl border border-borde px-5 py-3 text-sm font-semibold hover:border-tenue"
+          >
+            Instagram
+          </a>
+        ) : null}
+        {telefono ? (
+          <a href={`tel:${telefono}`} className="rounded-xl border border-borde px-5 py-3 text-sm font-semibold tabular-nums hover:border-tenue">
+            Llamar · {estudio.telefono}
+          </a>
+        ) : null}
       </div>
     </section>
   );

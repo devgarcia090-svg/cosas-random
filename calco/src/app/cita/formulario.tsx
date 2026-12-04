@@ -4,16 +4,18 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { subirFotos } from '@/lib/fotos';
-import { estadoDia, useHorarios, useTatuadores } from '@/lib/datos';
-import { colorDe, ESTUDIO } from '@/lib/estudio';
+import { useEstudio } from '@/components/estudio-contexto';
+import { estadoDia, useHorarios } from '@/lib/datos';
+import { colorDe } from '@/lib/estudio';
 import { diaLargo, hoy } from '@/lib/fechas';
-import { supabase } from '@/lib/supabase';
+import { publico } from '@/lib/supabase';
 import { CambiarCita } from '@/components/cambiar-cita';
 
 export function FormularioCita() {
   const params = useSearchParams();
-  const { tatuadores } = useTatuadores();
-  const { horarios, cierres } = useHorarios();
+  const estudio = useEstudio();
+  const { tatuadores } = estudio;
+  const { horarios, cierres } = useHorarios(estudio.id);
   const [slug, setSlug] = useState(params.get('t') ?? '');
   const fechaInicial = params.get('f') ?? '';
   const [estado, setEstado] = useState<'editando' | 'enviando' | 'enviada'>('editando');
@@ -39,12 +41,12 @@ export function FormularioCita() {
     setError('');
     let rutas: string[] = [];
     try {
-      rutas = await subirFotos(elegido.id, fotos);
+      rutas = await subirFotos(estudio.id, elegido.id, fotos, publico());
     } catch {
       setEstado('editando');
       return setError('No se pudieron subir las fotos. Prueba con otras o envía la solicitud sin fotos.');
     }
-    const { error } = await supabase()
+    const { error } = await publico()
       .from('solicitudes')
       .insert({
         fotos: rutas,
@@ -77,8 +79,8 @@ export function FormularioCita() {
         <span className="atardecer h-1 w-16 rounded-full" />
         <h2 className="font-display text-xl">Solicitud enviada</h2>
         <p className="text-tenue">
-          {elegido ? `${elegido.nombre} la verá` : 'La veremos'} en su panel y te escribirá para cerrar la cita. Si es
-          urgente, llama o escribe al <span className="text-texto tabular-nums">{ESTUDIO.telefono}</span>.
+          {elegido ? `${elegido.nombre} la verá` : 'La veremos'} en su panel y te escribirá para cerrar la cita.
+          {estudio.telefono ? <> Si es urgente, llama o escribe al <span className="text-texto tabular-nums">{estudio.telefono}</span>.</> : null}
         </p>
         <Link href={elegido ? `/${elegido.slug}/` : '/'} className="text-sm font-semibold underline underline-offset-4">
           Volver a la agenda
@@ -106,7 +108,7 @@ export function FormularioCita() {
                 onChange={() => setSlug(t.slug)}
                 className="sr-only"
               />
-              <span className="size-3 rounded-sm" style={{ background: colorDe(t.slug) }} />
+              <span className="size-3 rounded-sm" style={{ background: colorDe(t) }} />
               <span className="font-display">{t.nombre}</span>
             </label>
           ))}

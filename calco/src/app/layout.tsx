@@ -1,29 +1,24 @@
 import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/unbounded';
 import '@fontsource-variable/manrope';
-import { ESTUDIO, NOMBRES_TATUADORES } from '@/lib/estudio';
+import { EstudioProvider } from '@/components/estudio-contexto';
 import './globals.css';
 
-const SITIO = process.env.NEXT_PUBLIC_SITE_URL || ESTUDIO.web;
-const DESCRIPCION = `Consulta los huecos libres de ${NOMBRES_TATUADORES} y pide tu cita en ${ESTUDIO.nombre}, ${ESTUDIO.ciudad}.`;
-
+// Metadatos genéricos: el Worker pone los del estudio en cada subdominio (Task 7).
 export const metadata: Metadata = {
-  metadataBase: new URL(SITIO),
-  title: { default: `Agenda · ${ESTUDIO.nombre}`, template: `%s · ${ESTUDIO.nombre}` },
-  description: DESCRIPCION,
-  alternates: { canonical: './' },
-  // Vista previa al compartir el enlace (WhatsApp, Instagram, Telegram…).
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://calco.app'),
+  title: { default: 'Citas', template: '%s' },
+  description: 'Consulta los huecos libres y pide tu cita.',
   openGraph: {
     type: 'website',
     locale: 'es_ES',
-    siteName: ESTUDIO.nombre,
-    title: `${ESTUDIO.nombre} · Pide tu cita`,
-    description: DESCRIPCION,
-    images: [{ url: '/og.jpg', width: 1200, height: 630, alt: `${ESTUDIO.nombre}, ${ESTUDIO.ciudad}` }],
+    title: 'Pide tu cita',
+    description: 'Consulta los huecos libres y pide tu cita.',
+    images: [{ url: '/og.jpg', width: 1200, height: 630, alt: '' }],
   },
   twitter: { card: 'summary_large_image' },
-  // Instalada en la pantalla de inicio del iPhone o iPad: nombre corto y barra de estado oscura.
-  appleWebApp: { capable: true, title: ESTUDIO.nombreCorto, statusBarStyle: 'black' },
+  // Instalada en la pantalla de inicio del iPhone o iPad: barra de estado oscura.
+  appleWebApp: { capable: true, title: 'Citas', statusBarStyle: 'black' },
 };
 
 export const viewport: Viewport = {
@@ -36,7 +31,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es" className="h-full antialiased">
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        <EstudioProvider>{children}</EstudioProvider>
+      </body>
     </html>
   );
 }

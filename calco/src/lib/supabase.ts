@@ -3,6 +3,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 let cliente: SupabaseClient | null = null;
+let anonimo: SupabaseClient | null = null;
 
 const RECORDAR = 'origin-recordar';
 export const CORREO = 'origin-correo';
@@ -35,4 +36,15 @@ export function supabase() {
     },
   );
   return cliente;
+}
+
+/**
+ * Cliente anónimo para la web pública (portada, agenda, cita, galería, consentimiento y señal).
+ * Nunca lleva la sesión del panel: con la sesión de un estudio, las tablas de otro dan 0 filas.
+ */
+export function publico() {
+  anonimo ??= createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'calco-publico' },
+  });
+  return anonimo;
 }

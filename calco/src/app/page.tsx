@@ -1,42 +1,47 @@
+'use client';
+
 import { AgendaPublica } from '@/components/agenda-publica';
 import { Cabecera } from '@/components/cabecera';
 import { FaltaConfigurar } from '@/components/falta-configurar';
 import { Pie } from '@/components/pie';
-import { Artistas } from '@/components/trabajos';
+import { Artistas } from '@/components/galeria';
 import { CambiarCita } from '@/components/cambiar-cita';
+import { useEstudio } from '@/components/estudio-contexto';
 import { hasSupabaseEnv } from '@/lib/env';
-import { ESTUDIO, NOMBRES_TATUADORES } from '@/lib/estudio';
+import { nombresTatuadores, type Estudio } from '@/lib/estudio';
 
-const SITIO = process.env.NEXT_PUBLIC_SITE_URL || ESTUDIO.web;
-
-/** Ficha de negocio local para Google (datos fijos del estudio, sin nada que venga del usuario). */
-const NEGOCIO = {
-  '@context': 'https://schema.org',
-  '@type': 'TattooParlor',
-  name: ESTUDIO.nombre,
-  url: `${SITIO}/`,
-  image: `${SITIO}/og.jpg`,
-  logo: `${SITIO}/logo-negro.png`,
-  telephone: ESTUDIO.telefono.replace(/\s/g, ''),
-  address: { '@type': 'PostalAddress', streetAddress: ESTUDIO.direccion.split(' · ')[0], addressLocality: ESTUDIO.ciudad, addressRegion: ESTUDIO.region, addressCountry: 'ES' },
-  sameAs: [`https://instagram.com/${ESTUDIO.instagram}`],
-};
+/** Ficha de negocio local para Google (datos del estudio, sin nada que venga del visitante). */
+function negocio(e: Estudio) {
+  const sitio = location.origin;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'TattooParlor',
+    name: e.nombre,
+    url: `${sitio}/`,
+    image: `${sitio}/og.jpg`,
+    logo: `${sitio}/logo-negro.png`,
+    telephone: e.telefono.replace(/\s/g, ''),
+    address: { '@type': 'PostalAddress', streetAddress: e.direccion.split(' · ')[0], addressLocality: e.ciudad, addressRegion: e.region, addressCountry: 'ES' },
+    sameAs: e.instagram ? [`https://instagram.com/${e.instagram}`] : [],
+  };
+}
 
 export default function Inicio() {
+  const estudio = useEstudio();
   if (!hasSupabaseEnv()) return <FaltaConfigurar />;
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(NEGOCIO).replace(/</g, '\\u003c') }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(negocio(estudio)).replace(/</g, '\\u003c') }} />
       <Cabecera />
       <main className="gutter mx-auto flex w-full max-w-6xl flex-col gap-10 pt-4 pb-12">
         <section className="flex flex-col gap-5">
-          <p className="text-xs font-semibold tracking-[0.3em] text-tenue uppercase">{ESTUDIO.ciudad} · Agenda de citas</p>
+          <p className="text-xs font-semibold tracking-[0.3em] text-tenue uppercase">{estudio.ciudad ? `${estudio.ciudad} · ` : ''}Agenda de citas</p>
           <h1 className="font-display text-3xl leading-[1.05] text-balance sm:text-5xl">
             Mira los huecos libres y <span className="texto-atardecer">pide tu cita</span>
           </h1>
           <p className="max-w-xl text-tenue">
-            En {ESTUDIO.nombre} tatúan {NOMBRES_TATUADORES}. Abre la agenda de quien quieras, elige un día libre y
+            En {estudio.nombre} tatúan {nombresTatuadores(estudio)}. Abre la agenda de quien quieras, elige un día libre y
             cuéntanos tu idea: te escribimos para cerrarla.
           </p>
           <a href="#agenda" className="atardecer self-start rounded-xl px-5 py-3 font-semibold text-noche">Ver huecos libres</a>

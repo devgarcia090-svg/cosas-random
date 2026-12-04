@@ -1,63 +1,84 @@
-// Datos del estudio: todo lo que cambia para montar la app en otro estudio está
-// aquí (ver PLANTILLA.md). Los tatuadores tienen que coincidir con supabase/seed.sql
-// (el slug es la dirección de su agenda: /sergio, /josan).
+// Datos del estudio: salen de la base de datos (estudio_publico) según el subdominio.
+// En la web se leen con useEstudio() (components/estudio-contexto.tsx).
 
-export const ESTUDIO = {
-  nombre: 'Origin Tattoo Studio',
-  /** Cómo se parte el nombre en la cabecera (dos líneas) y nombre corto de la app en el móvil. */
-  cabecera: ['Origin Tattoo', 'Studio'],
-  nombreCorto: 'Origin',
-  /** Dirección de la web (sin barra final). La misma que la fila de la tabla «estudio» en Supabase. */
-  web: 'https://origin-tattoo.pages.dev',
-  ciudad: 'Cartagena',
-  region: 'Murcia',
+import { publico } from './supabase';
+
+export type TatuadorPublico = { id: string; slug: string; nombre: string; color: string; estilo: string; instagram: string };
+
+export type Estudio = {
+  id: string;
+  subdominio: string;
+  nombre: string;
+  /** Nombre corto de la app en el móvil. */
+  nombre_corto: string;
+  direccion: string;
+  ciudad: string;
+  region: string;
   /** Norma sanitaria de tatuaje que se cita en el consentimiento (cambia según la comunidad autónoma). */
-  normativa: 'la normativa higiénico-sanitaria de tatuaje de la Región de Murcia',
-  direccion: 'Calle Paz de Belgrado, 13 · Cartagena',
-  mapa: 'https://maps.google.com/?q=Calle+Paz+de+Belgrado+13+Cartagena',
-  telefono: '+34 690 314 229',
-  instagram: 'origintattoospain',
+  normativa: string;
+  telefono: string;
+  instagram: string;
+  mapa: string;
   /** Para la política de privacidad: nombre o razón social del titular y su NIF. */
-  titular: '',
-  nif: '',
-  /** Enlace para dejar una reseña en Google (Google Business Profile → «Pedir reseñas»). Vacío: no se pide reseña. */
-  resenas: '',
+  titular: string;
+  nif: string;
+  /** Enlace para dejar una reseña en Google. Vacío: no se pide reseña. */
+  resenas: string;
+  logo: string | null;
+  color_principal: string | null;
+  color_secundario: string | null;
+  fondo: 'oscuro' | 'claro';
+  modulos: Record<string, boolean>;
+  /** Los que están de alta hoy, en orden. */
+  tatuadores: TatuadorPublico[];
 };
 
-export const TATUADORES = [
-  { slug: 'sergio', nombre: 'Sergio', color: 'var(--color-sergio)' },
-  { slug: 'josan', nombre: 'Josan', color: 'var(--color-josan)' },
-] as const;
+/** Colores de los tatuadores que no tienen uno propio, por orden. */
+const PALETA = ['var(--color-t1)', 'var(--color-t2)', 'var(--color-t3)', 'var(--color-t4)', 'var(--color-t5)'];
 
-/** Presentación de cada tatuador y sus trabajos destacados (fotos en public/trabajos). */
-export const ARTISTAS: Record<string, { estilo: string; instagram: string; trabajos: { img: string; titulo: string; detalle: string; alt: string }[] }> = {
-  sergio: {
-    estilo: 'Anime y blackwork con puntillismo',
-    instagram: 'sergioescuderotattoo',
-    trabajos: [
-      { img: '/trabajos/sergio-jack.webp', titulo: 'Jack el Destripador', detalle: '1.er premio Anime · Ibiza Tattoo Convention', alt: 'Tatuaje en el muslo de Jack el Destripador estilo anime, junto al trofeo de primer premio' },
-      { img: '/trabajos/sergio-cell.webp', titulo: 'Perfect Cell', detalle: '2.º premio Anime · Sevilla Tattoo Convention 2026', alt: 'Tatuaje de Perfect Cell en el muslo, junto al trofeo de segundo premio de anime' },
-      { img: '/trabajos/sergio-roshi.webp', titulo: 'Muten Roshi', detalle: 'Categoría Anime · Jerez 2026', alt: 'Tatuaje de Muten Roshi en el muslo, en puntillismo, junto a un trofeo' },
-    ],
-  },
-  josan: {
-    estilo: 'Realismo en negro y gris',
-    instagram: 'josanalbaladejotattoo',
-    trabajos: [
-      { img: '/trabajos/josan-egipcia.webp', titulo: 'Manga egipcia', detalle: 'Manga completa, ya curada', alt: 'Manga completa de realismo con una reina egipcia y Anubis' },
-      { img: '/trabajos/josan-angel.webp', titulo: 'Ángel', detalle: '10 horas de trabajo', alt: 'Tatuaje realista de un ángel rezando en el antebrazo' },
-      { img: '/trabajos/josan-mono.webp', titulo: 'Mono', detalle: 'Propuesta para Almería Tattoo Convention', alt: 'Tatuaje realista de un mono con puro en la pierna' },
-    ],
-  },
-};
+/** Pone a cada tatuador su color, o el de la paleta según su posición (la lista ya viene en orden). */
+export function conColores<T extends { color?: string | null }>(lista: T[]): (T & { color: string })[] {
+  return lista.map((t, i) => ({ ...t, color: t.color || PALETA[i % PALETA.length] }));
+}
 
-/** «Sergio y Josan», «Ana, Luis y Marta»… */
-export const NOMBRES_TATUADORES = TATUADORES.map((t) => t.nombre).join(', ').replace(/, ([^,]*)$/, ' y $1');
+export function colorDe(t: { color?: string | null } | undefined) {
+  return t?.color || 'var(--color-tenue)';
+}
 
-export type Slug = (typeof TATUADORES)[number]['slug'];
+/** Datos públicos de un estudio activo; null si no existe o está de baja. */
+export async function cargarEstudio(subdominio: string): Promise<Estudio | null> {
+  const { data, error } = await publico().rpc('estudio_publico', { p_subdominio: subdominio });
+  if (error) throw error;
+  if (!data) return null;
+  const e = data as Record<string, unknown> & { tatuadores: (TatuadorPublico & Record<string, string | null>)[] };
+  const s = (k: string) => (typeof e[k] === 'string' ? (e[k] as string) : '');
+  return {
+    id: s('id'),
+    subdominio: s('subdominio'),
+    nombre: s('nombre'),
+    nombre_corto: s('nombre_corto') || s('nombre'),
+    direccion: s('direccion'),
+    ciudad: s('ciudad'),
+    region: s('region'),
+    normativa: s('normativa') || 'la normativa higiénico-sanitaria de tatuaje de su comunidad autónoma',
+    telefono: s('telefono'),
+    instagram: s('instagram'),
+    mapa: s('mapa'),
+    titular: s('titular'),
+    nif: s('nif'),
+    resenas: s('resenas'),
+    logo: s('logo') || null,
+    color_principal: s('color_principal') || null,
+    color_secundario: s('color_secundario') || null,
+    fondo: s('fondo') === 'claro' ? 'claro' : 'oscuro',
+    modulos: (e.modulos as Record<string, boolean> | null) ?? {},
+    tatuadores: conColores(e.tatuadores.map((t) => ({ ...t, estilo: t.estilo ?? '', instagram: t.instagram ?? '' }))),
+  };
+}
 
-export function colorDe(slug: string) {
-  return TATUADORES.find((t) => t.slug === slug)?.color ?? 'var(--color-tenue)';
+/** «Ana y Leo», «Ana, Luis y Marta»… */
+export function nombresTatuadores(e: Estudio): string {
+  return e.tatuadores.map((t) => t.nombre).join(', ').replace(/, ([^,]*)$/, ' y $1');
 }
 
 /** Jornada que dibuja cada franja del calendario. */

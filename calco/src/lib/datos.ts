@@ -1,19 +1,21 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { conColores } from '@/lib/estudio';
+import { publico, supabase } from '@/lib/supabase';
 import { deIso, diasDelMes, hoy } from '@/lib/fechas';
 import type { Cierre, Horario, Ocupacion, Tatuador } from '@/lib/types';
 
+/** Tatuadores del estudio de la sesión (panel). La web pública usa useEstudio().tatuadores. */
 export function useTatuadores() {
   const [tatuadores, setTatuadores] = useState<Tatuador[]>([]);
   const [error, setError] = useState(false);
   useEffect(() => {
     supabase()
       .from('tatuadores')
-      .select('id, slug, nombre, orden')
+      .select('id, slug, nombre, orden, color')
       .order('orden')
-      .then(({ data, error }) => (error ? setError(true) : setTatuadores(data ?? [])));
+      .then(({ data, error }) => (error ? setError(true) : setTatuadores(conColores(data ?? []))));
   }, []);
   return { tatuadores, error };
 }
@@ -24,37 +26,40 @@ export function rangoVisible(anio: number, mes: number) {
   return { desde: dias[0].fecha, hasta: dias[dias.length - 1].fecha };
 }
 
-/** Horas ocupadas del mes visible (sin datos de clientes). */
-export function useOcupacion(anio: number, mes: number) {
+/** Horas ocupadas del mes visible en un estudio (sin datos de clientes). */
+export function useOcupacion(estudioId: string, anio: number, mes: number) {
   const [res, setRes] = useState<{ clave: string; datos: Ocupacion[]; error: boolean } | null>(null);
   const clave = `${anio}-${mes}`;
   useEffect(() => {
     const { desde, hasta } = rangoVisible(anio, mes);
     let vivo = true;
-    supabase()
-      .rpc('ocupacion', { desde, hasta })
+    publico()
+      .rpc('ocupacion', { p_estudio: estudioId, desde, hasta })
       .then(({ data, error }) => {
         if (vivo) setRes({ clave, datos: (data as Ocupacion[]) ?? [], error: Boolean(error) });
       });
     return () => {
       vivo = false;
     };
-  }, [anio, mes, clave]);
+  }, [estudioId, anio, mes, clave]);
   const actual = res?.clave === clave ? res : null;
   return { ocupado: actual?.datos ?? [], cargando: !actual, error: actual?.error ?? false };
 }
 
-/** Horario semanal y días cerrados de todos los tatuadores (públicos, sin el motivo). */
-export function useHorarios(conMotivo = false) {
+/**
+ * Horario semanal y días cerrados de los tatuadores de un estudio. En la web, públicos y sin el motivo
+ * (cliente anónimo); con el motivo, en el panel, con la sesión.
+ */
+export function useHorarios(estudioId: string, conMotivo = false) {
   const [horarios, setHorarios] = useState<Horario[]>([]);
   const [cierres, setCierres] = useState<Cierre[]>([]);
   const [version, setVersion] = useState(0);
   useEffect(() => {
-    const sb = supabase();
-    sb.from('horarios').select('*').then(({ data }) => setHorarios((data as Horario[]) ?? []));
-    sb.from('cierres').select(conMotivo ? '*' : 'id, tatuador_id, desde, hasta').gte('hasta', hoy()).order('desde')
+    const sb = conMotivo ? supabase() : publico();
+    sb.from('horarios').select('*').eq('estudio_id', estudioId).then(({ data }) => setHorarios((data as Horario[]) ?? []));
+    sb.from('cierres').select(conMotivo ? '*' : 'id, tatuador_id, desde, hasta').eq('estudio_id', estudioId).gte('hasta', hoy()).order('desde')
       .then(({ data }) => setCierres((data as unknown as Cierre[]) ?? []));
-  }, [conMotivo, version]);
+  }, [estudioId, conMotivo, version]);
   return { horarios, cierres, recargar: () => setVersion((v) => v + 1) };
 }
 

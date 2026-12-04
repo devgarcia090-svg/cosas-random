@@ -5,17 +5,21 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Firma } from '@/components/firma';
 import { CONSIENTO_SALUD, DECLARACIONES, edad, PERMISO_FOTOS, SALUD, VERSION_CONSENTIMIENTO, type DatosConsentimiento } from '@/lib/consentimiento';
-import { ESTUDIO } from '@/lib/estudio';
+import { useEstudio } from '@/components/estudio-contexto';
 import { diaLargo, hoy } from '@/lib/fechas';
-import { supabase } from '@/lib/supabase';
+import { publico } from '@/lib/supabase';
 
 /** Datos de la última vez. El DNI no viaja entero (solo sus 4 últimos caracteres, como pista): se vuelve a escribir. */
 type Previo = { nombre?: string; dni_final?: string; nacimiento?: string; telefono?: string; tutor?: { nombre: string; relacion: string } | null };
 type Info = { tatuador: string; fecha: string | null; cliente: string; firmado: boolean; previo?: Previo | null };
 
+/** Respuesta de la base de datos cuando el estudio está dado de baja. */
+const noDisponible = (d: unknown) => typeof d === 'object' && d !== null && (d as { error?: string }).error === 'no_disponible';
+
 export function FormularioConsentimiento() {
+  const estudio = useEstudio();
   const token = useSearchParams().get('t') ?? '';
-  const [cargada, setInfo] = useState<Info | null | 'no'>(null);
+  const [cargada, setInfo] = useState<Info | null | 'no' | 'no_disponible'>(null);
   const info = token ? cargada : 'no';
   const [menor, setMenor] = useState(false);
   const [firma, setFirma] = useState<string | null>(null);
@@ -24,7 +28,8 @@ export function FormularioConsentimiento() {
 
   useEffect(() => {
     if (!token) return;
-    supabase().rpc('consentimiento_ver', { p_token: token }).then(({ data }) => {
+    publico().rpc('consentimiento_ver', { p_token: token }).then(({ data }) => {
+      if (noDisponible(data)) return setInfo('no_disponible');
       const i = (data as Info | null) ?? null;
       setInfo(i ?? 'no');
       // Si ya firmó antes con un tutor, la casilla de menor sale marcada (puede quitarla).
@@ -56,8 +61,9 @@ export function FormularioConsentimiento() {
     };
     setEstado('enviando');
     setError('');
-    const { data, error } = await supabase().rpc('consentimiento_firmar', { p_token: token, p_datos: datos, p_firma: firma });
-    if (error || data === false) {
+    const { data, error } = await publico().rpc('consentimiento_firmar', { p_token: token, p_datos: datos, p_firma: firma });
+    if (!error && noDisponible(data)) return setInfo('no_disponible');
+    if (error || data !== true) {
       setEstado('editando');
       return setError(data === false ? 'Este consentimiento ya estaba firmado.' : 'No se pudo enviar. Revisa la conexión y vuelve a intentarlo.');
     }
@@ -66,6 +72,13 @@ export function FormularioConsentimiento() {
   }
 
   if (info === null) return <p className="text-tenue">Cargando…</p>;
+  if (info === 'no_disponible') {
+    return (
+      <Aviso titulo="Enlace no disponible">
+        Este estudio ya no está disponible en la web, así que no se puede firmar aquí. Habla directamente con el estudio.
+      </Aviso>
+    );
+  }
   if (info === 'no') {
     return (
       <Aviso titulo="Enlace no válido">
@@ -186,7 +199,7 @@ export function FormularioConsentimiento() {
       <Seccion titulo="Firma">
         <Firma onCambio={setFirma} etiqueta={menor ? 'Firma de la madre, el padre o el tutor' : 'Tu firma'} />
         <p className="text-xs text-tenue">
-          {ESTUDIO.nombre} guarda este documento como exige la normativa sanitaria. Solo lo ve tu tatuador. Más información en la{' '}
+          {estudio.nombre} guarda este documento como exige la normativa sanitaria. Solo lo ve tu tatuador. Más información en la{' '}
           <Link href="/privacidad/" target="_blank" className="underline underline-offset-2">política de privacidad</Link>.
         </p>
       </Seccion>

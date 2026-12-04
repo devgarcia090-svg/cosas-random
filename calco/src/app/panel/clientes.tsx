@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { euros } from '@/lib/dinero';
 import { deIso, diaLargo, rango } from '@/lib/fechas';
+import { useEstudio } from '@/components/estudio-contexto';
 import { subirFotos } from '@/lib/fotos';
 import { supabase } from '@/lib/supabase';
 import type { Cliente, Consentimiento, Reserva, Tatuador } from '@/lib/types';
@@ -232,6 +233,7 @@ function Dato({ titulo, valor, tono = '' }: { titulo: string; valor: string; ton
 function FotosTrabajo({ r, soloLectura, publicar, onCambio }: { r: Reserva; soloLectura: boolean; publicar: boolean; onCambio: () => void }) {
   const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState('');
+  const { id: estudioId } = useEstudio();
   const fotos = r.fotos_final ?? [];
   if (soloLectura && !fotos.length) return null;
 
@@ -239,7 +241,7 @@ function FotosTrabajo({ r, soloLectura, publicar, onCambio }: { r: Reserva; solo
     setSubiendo(true);
     setError('');
     try {
-      const rutas = await subirFotos(r.tatuador_id, archivos.slice(0, 6 - fotos.length));
+      const rutas = await subirFotos(estudioId, r.tatuador_id, archivos.slice(0, 6 - fotos.length));
       const { error } = await supabase().from('reservas').update({ fotos_final: [...fotos, ...rutas] }).eq('id', r.id);
       if (error) throw error;
       onCambio();

@@ -74,7 +74,7 @@ function Administracion({ tatuadores }: { tatuadores: Tatuador[] }) {
           onClick={() => setSlug(t.slug)}
           className="flex items-center gap-2 rounded-full border border-borde px-4 py-1.5 text-sm font-semibold aria-pressed:border-texto aria-pressed:bg-elevada"
         >
-          <span className="size-2.5 rounded-sm" style={{ background: colorDe(t.slug) }} />
+          <span className="size-2.5 rounded-sm" style={{ background: colorDe(t) }} />
           {t.nombre}
         </button>
       ))}
@@ -98,7 +98,7 @@ function Mostrador({ tatuadores }: { tatuadores: Tatuador[] }) {
           onClick={() => setSlug(t.slug)}
           className="flex items-center gap-2 rounded-full border border-borde px-4 py-2 text-sm font-semibold aria-pressed:border-texto aria-pressed:bg-elevada"
         >
-          <span className="size-2.5 rounded-sm" style={{ background: colorDe(t.slug) }} />
+          <span className="size-2.5 rounded-sm" style={{ background: colorDe(t) }} />
           {t.nombre}
         </button>
       ))}
@@ -197,7 +197,7 @@ function Escritorio({ yo, lectura, mostrador }: { yo: Tatuador; lectura?: React.
       <main className="gutter mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-8 pt-2 pb-12">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h1 className="flex items-center gap-3 font-display text-3xl">
-            <span className="size-3.5 rounded" style={{ background: colorDe(yo.slug) }} />
+            <span className="size-3.5 rounded" style={{ background: colorDe(yo) }} />
             {soloLectura || esMostrador ? `Agenda de ${yo.nombre}` : `Hola, ${yo.nombre}`}
           </h1>
           <span className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-tenue">
@@ -491,17 +491,17 @@ function ReservasDelDia({ tatuador, mia, soloLectura, reservas, onCambio, onMove
   return (
     <div className="flex flex-col gap-2">
       <h3 className="flex items-center gap-2 font-semibold">
-        <span className="size-2.5 rounded-sm" style={{ background: colorDe(tatuador.slug) }} />
+        <span className="size-2.5 rounded-sm" style={{ background: colorDe(tatuador) }} />
         {tatuador.nombre}
       </h3>
       {reservas.length ? (
         <ul className="flex flex-col gap-2">
           {reservas.map((r) => editar === r.id ? (
-            <li key={r.id} className="rounded-lg bg-noche p-3" style={{ borderLeft: `3px solid ${colorDe(tatuador.slug)}` }}>
+            <li key={r.id} className="rounded-lg bg-noche p-3" style={{ borderLeft: `3px solid ${colorDe(tatuador)}` }}>
               <EditarReserva r={r} onHecho={(fecha) => { setEditar(null); if (fecha) onCambio(fecha); }} />
             </li>
           ) : (
-            <li key={r.id} className="flex flex-col gap-1.5 rounded-lg bg-noche px-3 py-2.5 text-sm" style={{ borderLeft: `3px solid ${colorDe(tatuador.slug)}` }}>
+            <li key={r.id} className="flex flex-col gap-1.5 rounded-lg bg-noche px-3 py-2.5 text-sm" style={{ borderLeft: `3px solid ${colorDe(tatuador)}` }}>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold tabular-nums">{rango(r)}</span>
                 {mia && !soloLectura ? (

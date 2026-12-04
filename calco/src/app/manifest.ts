@@ -1,14 +1,16 @@
 import type { MetadataRoute } from 'next';
-import { ESTUDIO } from '@/lib/estudio';
 
 export const dynamic = 'force-static';
 
-/** App instalable (iPhone, iPad y Android): se abre directamente en el panel, a pantalla completa. */
+/**
+ * App instalable (iPhone, iPad y Android): se abre directamente en el panel, a pantalla completa.
+ * Nombre genérico: el Worker sirve el de cada estudio (Task 7).
+ */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/panel/',
-    name: `${ESTUDIO.nombre} · Panel`,
-    short_name: ESTUDIO.nombreCorto,
+    name: 'Panel del estudio',
+    short_name: 'Estudio',
     description: 'Agenda, clientes, consentimientos y cobros del estudio.',
     lang: 'es',
     start_url: '/panel/',

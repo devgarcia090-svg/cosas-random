@@ -1,5 +1,6 @@
 'use client';
 
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 
 /** Reduce la foto en el propio móvil (máx. 1600 px, JPEG) para que suba rápido. */
@@ -23,13 +24,16 @@ export async function comprimir(archivo: File): Promise<Blob> {
   }
 }
 
-/** Sube las fotos a la carpeta privada del tatuador y devuelve sus rutas. */
-export async function subirFotos(tatuadorId: string, archivos: File[]): Promise<string[]> {
+/**
+ * Sube las fotos a la carpeta privada del tatuador (<estudio>/<tatuador>/) y devuelve sus rutas.
+ * La web pública sube con el cliente anónimo; el panel, con la sesión.
+ */
+export async function subirFotos(estudioId: string, tatuadorId: string, archivos: File[], sb: SupabaseClient = supabase()): Promise<string[]> {
   const rutas: string[] = [];
   for (const archivo of archivos) {
     const blob = await comprimir(archivo);
-    const ruta = `${tatuadorId}/${crypto.randomUUID()}.jpg`;
-    const { error } = await supabase().storage.from('referencias').upload(ruta, blob, { contentType: 'image/jpeg', upsert: false });
+    const ruta = `${estudioId}/${tatuadorId}/${crypto.randomUUID()}.jpg`;
+    const { error } = await sb.storage.from('referencias').upload(ruta, blob, { contentType: 'image/jpeg', upsert: false });
     if (error) throw error;
     rutas.push(ruta);
   }

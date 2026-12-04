@@ -1,4 +1,4 @@
-export type Tatuador = { id: string; slug: string; nombre: string; orden: number };
+export type Tatuador = { id: string; slug: string; nombre: string; orden?: number; color?: string };
 
 /** Hueco ocupado: lo único que ve el público. */
 export type Ocupacion = { tatuador_id: string; fecha: string; inicio: string; fin: string };

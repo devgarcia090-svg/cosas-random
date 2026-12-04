@@ -117,7 +117,7 @@ export function Calendario({ anio, mes, onMes, tatuadores, ocupado, dia, onDia, 
                           style={{
                             top: `${((ini - JORNADA.desde * 60) / span) * 100}%`,
                             height: `${((fin - ini) / span) * 100}%`,
-                            background: colorDe(t.slug),
+                            background: colorDe(t),
                           }}
                         />
                       );
@@ -164,7 +164,7 @@ export function Leyenda({ tatuadores }: { tatuadores: Tatuador[] }) {
     <span className="flex flex-wrap gap-3 text-sm">
       {tatuadores.map((t) => (
         <span key={t.id} className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm" style={{ background: colorDe(t.slug) }} />
+          <span className="size-2.5 rounded-sm" style={{ background: colorDe(t) }} />
           {t.nombre}
         </span>
       ))}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useEstudio } from '@/components/estudio-contexto';
 import { supabase } from '@/lib/supabase';
 import type { FotoGaleria, Reserva } from '@/lib/types';
 
@@ -12,6 +13,7 @@ export function PublicarFotos({ r, soloLectura }: { r: Reserva; soloLectura: boo
   const [version, setVersion] = useState(0);
   const [ocupada, setOcupada] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const { id: estudioId } = useEstudio();
   const hayFotos = fotos.length > 0 && !soloLectura;
 
   useEffect(() => {
@@ -33,7 +35,7 @@ export function PublicarFotos({ r, soloLectura }: { r: Reserva; soloLectura: boo
       const sb = supabase();
       const { data: firmada } = await sb.storage.from('referencias').createSignedUrl(origen, 60);
       const blob = await (await fetch(firmada!.signedUrl)).blob();
-      const ruta = `${r.tatuador_id}/${crypto.randomUUID()}.jpg`;
+      const ruta = `${estudioId}/${r.tatuador_id}/${crypto.randomUUID()}.jpg`;
       const titulo = (r.nota.split('\n')[0] ?? '').slice(0, 60);
       // Primero la fila (ahí la base de datos comprueba el permiso de fotos) y luego el archivo público.
       const { error } = await sb.from('galeria').insert({ tatuador_id: r.tatuador_id, reserva_id: r.id, origen, ruta, titulo });

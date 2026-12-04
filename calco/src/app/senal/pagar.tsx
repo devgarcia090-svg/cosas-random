@@ -2,37 +2,45 @@
 
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ESTUDIO } from '@/lib/estudio';
+import { useEstudio } from '@/components/estudio-contexto';
 import { euros } from '@/lib/dinero';
 import { diaLargo } from '@/lib/fechas';
-import { supabase } from '@/lib/supabase';
+import { publico } from '@/lib/supabase';
 
 type Info = { tatuador: string; bizum: string | null; importe_cents: number; fecha: string; inicio: string; fin: string; concepto: string; avisada: boolean; pagada: boolean };
 
 /** Lo que ve el cliente con el enlace de la señal: a qué número, cuánto y con qué concepto, y el botón para avisar. */
+/** Respuesta de la base de datos cuando el estudio está dado de baja. */
+const noDisponible = (d: unknown) => typeof d === 'object' && d !== null && (d as { error?: string }).error === 'no_disponible';
+
 export function PagarSenal() {
+  const estudio = useEstudio();
   const token = useSearchParams().get('t') ?? '';
-  const [cargada, setInfo] = useState<Info | null | 'no'>(null);
+  const [cargada, setInfo] = useState<Info | null | 'no' | 'no_disponible'>(null);
   const info = token ? cargada : 'no';
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (!token) return;
-    supabase().rpc('senal_ver', { p_token: token }).then(({ data }) => setInfo((data as Info | null) ?? 'no'));
+    publico().rpc('senal_ver', { p_token: token }).then(({ data }) => setInfo(noDisponible(data) ? 'no_disponible' : ((data as Info | null) ?? 'no')));
   }, [token]);
 
   async function avisar() {
     setEnviando(true);
     setError('');
-    const { error } = await supabase().rpc('senal_avisar', { p_token: token });
+    const { data, error } = await publico().rpc('senal_avisar', { p_token: token });
     setEnviando(false);
     if (error) return setError('No se pudo avisar. Revisa la conexión y vuelve a intentarlo.');
-    setInfo((i) => (i && i !== 'no' ? { ...i, avisada: true } : i));
+    if (noDisponible(data)) return setInfo('no_disponible');
+    setInfo((i) => (i && typeof i === 'object' ? { ...i, avisada: true } : i));
     window.scrollTo({ top: 0 });
   }
 
   if (info === null) return <p className="text-tenue">Cargando…</p>;
+  if (info === 'no_disponible') {
+    return <Aviso titulo="Enlace no disponible">Este estudio ya no está disponible en la web. Habla directamente con el estudio.</Aviso>;
+  }
   if (info === 'no' || !info.bizum) {
     return <Aviso titulo="Enlace no válido">Este enlace no existe o está incompleto. Pide al estudio que te lo vuelva a enviar.</Aviso>;
   }
@@ -41,7 +49,7 @@ export function PagarSenal() {
   if (info.avisada) {
     return (
       <Aviso titulo="¡Gracias!">
-        Ya hemos avisado a {info.tatuador}. Lo comprobará en su banco y te confirmará la cita del {cuando}. Si tienes cualquier duda, escríbenos al {ESTUDIO.telefono}.
+        Ya hemos avisado a {info.tatuador}. Lo comprobará en su banco y te confirmará la cita del {cuando}. {estudio.telefono ? `Si tienes cualquier duda, escríbenos al ${estudio.telefono}.` : null}
       </Aviso>
     );
   }
@@ -70,7 +78,7 @@ export function PagarSenal() {
       <button type="button" onClick={avisar} disabled={enviando} className="atardecer rounded-xl px-5 py-3.5 font-semibold text-noche disabled:opacity-60">
         {enviando ? 'Avisando…' : 'Ya he hecho el Bizum'}
       </button>
-      <p className="text-xs text-tenue">{ESTUDIO.nombre} · {ESTUDIO.direccion} · {ESTUDIO.telefono}</p>
+      <p className="text-xs text-tenue">{[estudio.nombre, estudio.direccion, estudio.telefono].filter(Boolean).join(' · ')}</p>
     </div>
   );
 }
