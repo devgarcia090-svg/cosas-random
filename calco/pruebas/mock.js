@@ -1,5 +1,5 @@
 // Supabase de mentira para probar la web estática (out/) en local: `node pruebas/mock.js out`.
-// Dos estudios: «demo» (Ana y Leo) y «otro» (Rita). Usuarios: ana@test (demo) y rita@test (otro).
+// Dos estudios: «demo» (Ana y Leo) y «otro» (Rita). Usuarios: ana@test y resp@test (responsable) de demo, y rita@test (otro).
 // Las tablas por estudio imitan la política restrictiva de 0017: con sesión solo se ve lo del propio estudio.
 // GET /__registro devuelve lo que se ha escrito (solicitudes, subidas, firmas…) para comprobarlo en e2e.js.
 const http=require('http'),fs=require('fs'),path=require('path');
@@ -49,7 +49,7 @@ const NO={error:'no_disponible'};
 const REG=[];const apunta=(...a)=>{REG.push(a.join(' '));console.log(...a)};
 const b64=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
 const exp=Math.floor(Date.now()/1000)+3600;
-const USUARIOS={'ana@test':{id:'u1',estudio:D1,tatuador:'a'},'rita@test':{id:'u3',estudio:D2,tatuador:'c'}};
+const USUARIOS={'ana@test':{id:'u1',estudio:D1,tatuador:'a'},'rita@test':{id:'u3',estudio:D2,tatuador:'c'},'resp@test':{id:'u4',estudio:D1,tatuador:null,responsable:true}};
 const usuario=email=>({id:USUARIOS[email].id,email,aud:'authenticated',role:'authenticated'});
 const jwt=email=>b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:USUARIOS[email].id,email,exp,role:'authenticated',aud:'authenticated'})+'.x';
 // ¿Quién llama? null = anónimo (clave anónima).
@@ -71,8 +71,9 @@ http.createServer((q,r)=>{let body='';q.on('data',c=>body+=c);q.on('end',()=>{
  if(u.pathname==='/rest/v1/rpc/mi_tatuador')return j(yo?yo.tatuador:null);
  if(u.pathname==='/rest/v1/rpc/mi_estudio')return j(yo?yo.estudio:null);
  if(u.pathname==='/rest/v1/rpc/es_recepcion')return j(false);
- if(u.pathname==='/rest/v1/rpc/es_admin')return j(false); // (se borra en Task 6)
- if(u.pathname==='/rest/v1/reservas'){if(q.method==='GET'){const fl=u.searchParams.get('falta_cents');const rr=filtra(R,u,yo).filter(x=>x.tatuador_id===(yo&&yo.tatuador)&&(!fl||(x.falta_cents>0&&x.fecha<=f(0))));return j(rr.map(x=>({precio_cents:null,entregado_cents:0,...x})))};apunta('RESERVA',q.method,u.search,body);return j({id:'nueva'},201)}
+ if(u.pathname==='/rest/v1/rpc/es_responsable')return j(Boolean(yo&&yo.responsable));
+ if(u.pathname==='/rest/v1/estudios'){if(q.method==='PATCH'){const e=Object.values(ESTUDIOS).find(e=>'eq.'+e.id===u.searchParams.get('id'));if(!yo||!yo.responsable||!e||e.id!==yo.estudio)return j([]);Object.assign(e,JSON.parse(body));apunta('ESTUDIO',q.method,body);return j(null,204)}return j(Object.values(ESTUDIOS).filter(e=>yo&&e.id===yo.estudio))}
+ if(u.pathname==='/rest/v1/reservas'){if(q.method==='GET'){const fl=u.searchParams.get('falta_cents');const rr=filtra(R,u,yo).filter(x=>(!yo||!yo.tatuador||x.tatuador_id===yo.tatuador)&&(!fl||(x.falta_cents>0&&x.fecha<=f(0))));return j(rr.map(x=>({precio_cents:null,entregado_cents:0,...x})))};apunta('RESERVA',q.method,u.search,body);return j({id:'nueva'},201)}
  if(u.pathname==='/rest/v1/galeria'){if(q.method==='GET')return j(filtra(GAL,u,yo).sort((a,b)=>b.created_at.localeCompare(a.created_at)));if(q.method==='POST'){const b=JSON.parse(body);GAL.unshift({id:'g'+GAL.length,estudio_id:yo&&yo.estudio,created_at:new Date().toISOString(),...b});apunta('GALERIA',body);return j(null,201)}apunta('GALERIA',q.method,u.search);return j(null,204)}
  if(u.pathname==='/rest/v1/rpc/puede_publicar')return j(JSON.parse(body).p_reserva==='r9');
  if(u.pathname.startsWith('/storage/v1/object/sign/')){const b=JSON.parse(body||'{}');if(b.paths)return j(b.paths.map(p=>({path:p,signedURL:'/object/public/referencias/'+p,error:null})));return j({signedURL:'/object/public/referencias/x.jpg'})}
@@ -80,7 +81,7 @@ http.createServer((q,r)=>{let body='';q.on('data',c=>body+=c);q.on('end',()=>{
  if(u.pathname.startsWith('/storage/v1/object/')){apunta('STORAGE',q.method,u.pathname,yo?yo.email:'anon');return j({Key:u.pathname},200)}
  if(u.pathname==='/rest/v1/clientes'){if(q.method==='GET')return j(filtra(C,u,yo));apunta('CLIENTE',q.method,body);return j(null,204)}
  if(u.pathname==='/rest/v1/consentimientos'){if(q.method==='GET'){const p=Object.fromEntries(u.searchParams);let x=filtra(CONS,u,yo);if(p.firmado_at)x=x.filter(c=>c.firmado_at);if((q.headers.accept||'').includes('vnd.pgrst.object'))return j(x[0]||null);return j(x)}apunta('CONSENT',q.method,body);const nb=JSON.parse(body||'{}');CONS.push({id:'k'+(CONS.length+1),estudio_id:D1,tatuador_id:'a',cliente_id:(R.find(x=>x.id===nb.reserva_id)||{}).cliente_id,...nb,token:'nuevo',firmado_at:null});return j(null,201)}
- if(u.pathname==='/rest/v1/rpc/consentimiento_ver'){const t=JSON.parse(body).p_token;if(t==='baja')return j(NO);const c=CONS.find(c=>c.token===t);const k1=CONS[0].datos;return j(t==='abc'||t==='cierra'||c?{tatuador:'Ana',fecha:f(0),cliente:'Lucía',firmado:!!(c&&c.firmado_at),previo:{nombre:k1.nombre,dni_final:'678Z',nacimiento:k1.nacimiento,telefono:k1.telefono,tutor:null}}:null)}
+ if(u.pathname==='/rest/v1/rpc/consentimiento_ver'){const t=JSON.parse(body).p_token;if(t==='baja')return j(NO);const c=CONS.find(c=>c.token===t);const k1=CONS[0].datos;return j(t==='abc'||t==='cierra'||c?{subdominio:'demo',tatuador:'Ana',fecha:f(0),cliente:'Lucía',firmado:!!(c&&c.firmado_at),previo:{nombre:k1.nombre,dni_final:'678Z',nacimiento:k1.nacimiento,telefono:k1.telefono,tutor:null}}:null)}
  if(u.pathname==='/rest/v1/rpc/consentimiento_firmar'){const b=JSON.parse(body);apunta('FIRMA',b.p_token,JSON.stringify(b.p_datos),'firma',b.p_firma.length,'bytes');return j(b.p_token==='cierra'?NO:true)}
  if(u.pathname==='/rest/v1/pagos'){if(q.method==='GET')return j(filtra(P,u,yo));apunta('PAGO',q.method,u.search,body);return j(null,201)}
  if(u.pathname==='/rest/v1/solicitudes'){if(q.method==='GET')return j(filtra(SOL,u,yo));apunta('SOLICITUD',q.method,yo?yo.email:'anon',body);return j(null,201)}
@@ -91,7 +92,7 @@ http.createServer((q,r)=>{let body='';q.on('data',c=>body+=c);q.on('end',()=>{
  if(u.pathname==='/rest/v1/rpc/guardar_bizum'){BIZ.n=JSON.parse(body).p_numero;apunta('BIZUM',body);return j(null)}
  if(u.pathname==='/rest/v1/senales'){if(q.method==='GET'){const rid=u.searchParams.get('reserva_id');const x=SEN.find(s=>'eq.'+s.reserva_id===rid)||null;return j(x)}if(q.method==='POST'){const b=JSON.parse(body);SEN.push({id:'sn'+SEN.length,token:'tok'+SEN.length,avisada_at:null,pago_id:null,...b});apunta('SENAL',body);return j(null,201)}apunta('SENAL',q.method,u.search);SEN.length=0;return j(null,204)}
  if(u.pathname==='/rest/v1/rpc/senal_confirmar'){const s=SEN.find(s=>s.id===JSON.parse(body).p_senal);s.pago_id='px';apunta('CONFIRMA',body);return j(null)}
- if(u.pathname==='/rest/v1/rpc/senal_ver'){const t=JSON.parse(body).p_token;if(t==='baja')return j(NO);return j(t==='tok'||t==='cierra'?{tatuador:'Ana',bizum:'600 123 456',importe_cents:5000,fecha:f(3),inicio:'10:00:00',fin:'13:00:00',concepto:'Señal Ana '+f(3).slice(8)+'/'+f(3).slice(5,7),avisada:false,pagada:false}:null)}
+ if(u.pathname==='/rest/v1/rpc/senal_ver'){const t=JSON.parse(body).p_token;if(t==='baja')return j(NO);return j(t==='tok'||t==='cierra'?{subdominio:'demo',tatuador:'Ana',bizum:'600 123 456',importe_cents:5000,fecha:f(3),inicio:'10:00:00',fin:'13:00:00',concepto:'Señal Ana '+f(3).slice(8)+'/'+f(3).slice(5,7),avisada:false,pagada:false}:null)}
  if(u.pathname==='/rest/v1/rpc/senal_avisar'){const t=JSON.parse(body).p_token;apunta('AVISA',body);return j(t==='cierra'?NO:true)}
  if(u.pathname==='/rest/v1/tarjetas_regalo'){if(q.method==='GET'){const p=Object.fromEntries(u.searchParams);let x=filtra(TAR,u,yo);if(p.codigo)x=x.filter(t=>'eq.'+t.codigo===p.codigo);if((q.headers.accept||'').includes('vnd.pgrst.object'))return j(x[0]||null);return j(x)}if(q.method==='POST'){const b=JSON.parse(body);const t={id:'t'+TAR.length,estudio_id:D1,codigo:'NUEV-A234',saldo_cents:b.importe_cents,anulada:false,created_at:new Date().toISOString(),...b};TAR.unshift(t);apunta('TARJETA',body);return j({id:t.id},201)}apunta('TARJETA',q.method,u.search,body);return j(null,204)}
  if(u.pathname==='/rest/v1/rpc/push_activo')return j(false);

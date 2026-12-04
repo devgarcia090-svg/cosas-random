@@ -89,6 +89,64 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   ok('con sesión de otro estudio: la agenda carga', !t.includes('No se pudo cargar la agenda'));
   await foto(p, 'portada-con-sesion');
 
+  // 6) Agenda de un tatuador: /<slug>/ (el mock sirve /tatuador/, como el Worker).
+  await p.goto(W + '/ana/?estudio=demo');
+  await p.getByText('Agenda de Ana').first().waitFor({ timeout: 8000 }).catch(() => {});
+  t = await texto(p);
+  ok('/ana/ muestra «Agenda de Ana»', t.includes('Agenda de Ana'));
+  ok('y enlaza a la agenda de Leo', (await p.locator('a[href="/leo/"]').count()) > 0);
+  await foto(p, 'agenda-ana');
+  await p.goto(W + '/rita/?estudio=demo'); await p.waitForTimeout(1200);
+  t = await texto(p);
+  ok('/rita/ en demo no existe', t.includes('Esta página no existe') && !t.includes('Agenda de Rita'));
+
+  // 7) Enlaces de demo abiertos en la web de otro estudio.
+  await p.goto(W + '/senal/?estudio=otro&t=tok'); await p.waitForTimeout(1200);
+  t = await texto(p);
+  ok('señal de demo abierta en «otro»: «no disponible»', t.includes('no disponible') && !t.includes('Ya he hecho el Bizum'));
+  await p.goto(W + '/consentimiento/?estudio=otro&t=abc'); await p.waitForTimeout(1200);
+  ok('consentimiento de demo abierto en «otro»: «no disponible»', (await texto(p)).includes('no disponible'));
+  await p.goto(W + '/senal/?estudio=demo&t=tok');
+  await p.getByRole('button', { name: 'Ya he hecho el Bizum' }).waitFor({ timeout: 8000 }).catch(() => {});
+  ok('control: la señal en demo sí se ve', await p.getByRole('button', { name: 'Ya he hecho el Bizum' }).isVisible());
+
+  // 8) Panel de demo con la sesión de rita@test (de «otro»): bloqueado y sin pedir datos.
+  const pedidas = [];
+  const apuntaPedida = (q) => { if (/\/rest\/v1\/(reservas|solicitudes|tatuadores|clientes|pagos)/.test(q.url())) pedidas.push(q.url()); };
+  p.on('request', apuntaPedida);
+  await p.goto(W + '/panel/?estudio=demo');
+  await p.getByText('Esta cuenta es de otro estudio').waitFor({ timeout: 8000 }).catch(() => {});
+  await p.waitForTimeout(800);
+  ok('rita@test en demo: «Esta cuenta es de otro estudio»', (await texto(p)).includes('Esta cuenta es de otro estudio'));
+  ok('y no se piden datos del panel', pedidas.length === 0);
+  p.off('request', apuntaPedida);
+  await foto(p, 'panel-otro-estudio');
+  await p.getByRole('button', { name: 'Cerrar sesión' }).click().catch(() => {});
+  await p.locator('#email').waitFor({ timeout: 8000 }).catch(() => {});
+  ok('«Cerrar sesión» vuelve al login', await p.locator('#email').isVisible());
+
+  // 9) La responsable de demo: selector de tatuadores, ajustes del estudio y módulos.
+  await p.fill('#email', 'resp@test'); await p.fill('#password', 'x'); await p.click('button[type=submit]');
+  const selector = p.getByRole('group', { name: 'Agenda de' });
+  await selector.waitFor({ timeout: 8000 }).catch(() => {});
+  ok('resp@test ve un selector con Ana y Leo',
+    (await selector.getByRole('button', { name: 'Ana' }).count()) === 1 && (await selector.getByRole('button', { name: 'Leo' }).count()) === 1);
+  await p.getByRole('tab', { name: 'Clientes' }).click().catch(() => {}); await p.waitForTimeout(800);
+  ok('control: con regalos encendido, «Tarjetas regalo» en Clientes', (await texto(p)).includes('Tarjetas regalo'));
+  await p.getByRole('tab', { name: 'Ajustes' }).click().catch(() => {});
+  await p.getByText('Datos del estudio').waitFor({ timeout: 8000 }).catch(() => {});
+  ok('en Ajustes, «Datos del estudio»', (await texto(p)).includes('Datos del estudio'));
+  await foto(p, 'ajustes-estudio');
+  await p.getByLabel('Tarjetas regalo').uncheck().catch(() => {});
+  await p.getByRole('button', { name: 'Guardar los datos del estudio' }).click().catch(() => {});
+  await p.waitForTimeout(800);
+  reg = await registro();
+  ok('se guardan los módulos del estudio', reg.some((l) => l.startsWith('ESTUDIO PATCH') && l.includes('"regalos":false')));
+  await p.goto(W + '/panel/?estudio=demo');
+  await p.getByRole('tab', { name: 'Clientes' }).click({ timeout: 8000 }).catch(() => {}); await p.waitForTimeout(800);
+  t = await texto(p);
+  ok('con regalos apagado, no aparece «Tarjetas regalo» en Clientes', t.includes('Clientes') && !t.includes('Tarjetas regalo'));
+
   ok('0 errores en la consola', errs.length === 0);
   if (errs.length) console.log(errs);
   await b.close();
