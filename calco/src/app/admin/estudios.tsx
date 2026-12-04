@@ -296,7 +296,14 @@ function NuevaCuenta({ e, onClave }: { e: EstudioAdmin; onClave: (c: Clave) => v
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [rol, setRol] = useState('responsable');
-  const activos = e.tatuadores.filter((t) => !t.baja || t.baja > hoy());
+  // Tatuadores que ya tienen cuenta (cuentas_estudio da su nombre): no se ofrecen.
+  const [conCuenta, setConCuenta] = useState<string[]>([]);
+  const cargarCuentas = useCallback(() => {
+    supabase().rpc('cuentas_estudio', { p_estudio: e.id })
+      .then(({ data }) => setConCuenta(((data as { tatuador: string | null }[] | null) ?? []).flatMap((c) => (c.tatuador ? [c.tatuador] : []))));
+  }, [e.id]);
+  useEffect(cargarCuentas, [cargarCuentas]);
+  const activos = e.tatuadores.filter((t) => (!t.baja || t.baja > hoy()) && !conCuenta.includes(t.nombre));
 
   async function crear(ev: React.FormEvent<HTMLFormElement>) {
     ev.preventDefault();
@@ -311,6 +318,7 @@ function NuevaCuenta({ e, onClave }: { e: EstudioAdmin; onClave: (c: Clave) => v
     form.reset();
     setRol('responsable');
     onClave(r);
+    cargarCuentas();
   }
 
   return (

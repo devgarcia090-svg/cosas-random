@@ -7,6 +7,8 @@
   input[type="checkbox"], input[type="radio"], input[type="file"],
   label:has(> input[type="checkbox"], > input[type="radio"], > input[type="file"]) { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
+  /* Modo soporte (solo lectura): lo que no se puede pulsar se ve apagado. */
+  fieldset:disabled :is(button, input, select, textarea, label:has(> input)) { opacity: 0.45; cursor: not-allowed; }
   /* Opciones con el control oculto (tatuador, forma de pago, añadir foto): el foco del teclado se ve en su caja. */
   label:has(> input.sr-only:focus-visible) { outline: 2px solid var(--color-rosa); outline-offset: 2px; }
 }

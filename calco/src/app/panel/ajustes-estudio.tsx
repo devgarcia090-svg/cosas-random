@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { useEstudio } from '@/components/estudio-contexto';
 import { MODULOS, type Modulo } from '@/lib/estudio';
 import { supabase } from '@/lib/supabase';
+import { CuentasEstudio } from './cuentas';
+import { PermisoSoporte } from './soporte';
 
 /** Campos que cambia la responsable (el logo y los colores llegarán más adelante). */
 const DATOS = [
@@ -25,8 +27,19 @@ const LEGALES = [
 type Campo = (typeof DATOS)[number][0] | (typeof LEGALES)[number][0];
 type Fila = Record<Campo, string | null> & { modulos: Partial<Record<Modulo, boolean>> | null };
 
-/** Responsable: datos del estudio, textos legales y módulos. Se guardan en su fila de `estudios`. */
+/** Ajustes de la responsable: los datos del estudio, el permiso de soporte y las cuentas. */
 export function AjustesEstudio() {
+  return (
+    <>
+      <DatosEstudio />
+      <PermisoSoporte />
+      <CuentasEstudio />
+    </>
+  );
+}
+
+/** Datos del estudio, textos legales y módulos. Se guardan en su fila de `estudios`. */
+function DatosEstudio() {
   const { id } = useEstudio();
   const [fila, setFila] = useState<Fila | null>(null);
   const [estado, setEstado] = useState('');

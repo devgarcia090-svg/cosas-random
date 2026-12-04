@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { euros } from '@/lib/dinero';
 import { deIso, diaLargo, rango } from '@/lib/fechas';
 import { useEstudio } from '@/components/estudio-contexto';
@@ -13,6 +13,7 @@ import { EnlacesContacto } from './contacto';
 import { FotosReferencia } from './fotos';
 import { PublicarFotos } from './galeria';
 import { AccionesPago, HistorialPagos } from './pagos';
+import { SoloLectura } from './soporte';
 
 type Props = {
   yo: Tatuador;
@@ -107,6 +108,7 @@ function Ficha({ c, citas, yo, publicar, onVolver, onCambio }: {
   const [firmados, setFirmados] = useState<Consentimiento[]>([]);
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState('');
+  const soloLectura = useContext(SoloLectura);
 
   useEffect(() => {
     supabase().from('consentimientos').select('*').eq('cliente_id', c.id).not('firmado_at', 'is', null).order('firmado_at', { ascending: false })
@@ -144,6 +146,8 @@ function Ficha({ c, citas, yo, publicar, onVolver, onCambio }: {
         <Dato titulo="Debe" valor={euros(debe)} tono={debe ? 'text-naranja' : ''} />
       </div>
 
+      {/* En soporte se ve la ficha sin poder cambiarla. */}
+      <fieldset disabled={soloLectura} className="contents">
       <form key={c.id + c.notas} onSubmit={guardar} className="flex flex-col gap-3 rounded-2xl border border-borde bg-superficie p-4">
         <label className="flex flex-col gap-1 text-sm font-semibold">
           Notas
@@ -200,6 +204,7 @@ function Ficha({ c, citas, yo, publicar, onVolver, onCambio }: {
           ))}
         </ul>
       </div>
+      </fieldset>
 
       {firmados.some((f) => !citas.some((r) => r.id === f.reserva_id)) ? (
         <div className="flex flex-col gap-2">

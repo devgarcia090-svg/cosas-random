@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useEstudio } from '@/components/estudio-contexto';
 import { conModulo, type Estudio } from '@/lib/estudio';
 import { aCents, euros } from '@/lib/dinero';
@@ -10,6 +10,7 @@ import { supabase } from '@/lib/supabase';
 import type { TarjetaRegalo } from '@/lib/types';
 import { CampoForma, normalizarCodigo } from './pagos';
 import { fotoRegalo } from './regalo-foto';
+import { SoloLectura } from './soporte';
 
 /** Importes a la venta (€). */
 const IMPORTES = [50, 60, 70, 80, 90, 100, 120, 150, 180, 200, 250, 300, 350];
@@ -35,6 +36,7 @@ export function TarjetasRegalo() {
   const [nueva, setNueva] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const cargar = () => setVersion((v) => v + 1);
+  const soloLectura = useContext(SoloLectura);
 
   useEffect(() => {
     if (!abierto) return;
@@ -55,9 +57,11 @@ export function TarjetasRegalo() {
           <p className="text-sm text-tenue">Del estudio: valen con cualquier tatuador y se canjean al cobrar la cita.</p>
         </div>
         <span className="flex gap-2">
-          <button type="button" onClick={() => { setAbierto(true); setVender(true); setNueva(null); }} className="atardecer rounded-xl px-4 py-2.5 text-sm font-semibold text-noche">
-            + Vender tarjeta
-          </button>
+          {soloLectura ? null : (
+            <button type="button" onClick={() => { setAbierto(true); setVender(true); setNueva(null); }} className="atardecer rounded-xl px-4 py-2.5 text-sm font-semibold text-noche">
+              + Vender tarjeta
+            </button>
+          )}
           {abierto ? null : (
             <button type="button" onClick={() => setAbierto(true)} className="rounded-xl border border-borde px-4 py-2.5 text-sm font-semibold hover:border-tenue">Ver</button>
           )}
@@ -95,6 +99,7 @@ export function TarjetasRegalo() {
 
 function Fila({ t, onCambio }: { t: TarjetaRegalo; onCambio: () => void }) {
   const [anular, setAnular] = useState(false);
+  const soloLectura = useContext(SoloLectura);
   const estado = t.anulada ? 'Anulada' : t.saldo_cents <= 0 ? 'Gastada' : t.caduca < hoy() ? 'Caducada' : null;
 
   async function confirmarAnulacion() {
@@ -116,7 +121,7 @@ function Fila({ t, onCambio }: { t: TarjetaRegalo; onCambio: () => void }) {
       </span>
       <span className="flex gap-4 text-xs">
         <Link href={`/panel/regalo/?id=${t.id}`} className="font-semibold underline underline-offset-2">Imprimir</Link>
-        {estado ? null : anular ? (
+        {estado || soloLectura ? null : anular ? (
           <>
             <button type="button" onClick={confirmarAnulacion} className="font-semibold text-aviso">Sí, anular</button>
             <button type="button" onClick={() => setAnular(false)} className="text-tenue">No</button>

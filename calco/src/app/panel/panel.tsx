@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Calendario } from '@/components/calendario';
 import { Cabecera } from '@/components/cabecera';
 import { estadoDia, rangoVisible, useHorarios, useTatuadores } from '@/lib/datos';
@@ -28,6 +28,7 @@ import { EditorHorario } from './horario';
 import { CambiarClave } from './cambiar-clave';
 import { Login } from './login';
 import { useSesion } from './sesion';
+import { BandaSoporte, SoloLectura, useEntradaSoporte } from './soporte';
 
 export function Panel() {
   const sesion = useSesion();
@@ -36,8 +37,9 @@ export function Panel() {
   if (sesion.cargando) return <p className="gutter py-10 text-tenue">Cargando…</p>;
   if (!sesion.sesion) return <Login />;
   if (sesion.error) return <SinComprobar />;
-  // Una cuenta solo entra en el panel de su estudio: en otro no se carga nada.
+  // Una cuenta solo entra en el panel de su estudio: en otro no se carga nada (salvo Calco con permiso de soporte).
   if (sesion.estudioId !== estudio.id) {
+    if (sesion.superadmin) return <Soporte />;
     return (
       <>
         <Cabecera derecha={<Salir />} />
@@ -53,6 +55,37 @@ export function Panel() {
   }
   if (sesion.debeCambiarClave) return <CambiarClave email={sesion.sesion.user.email ?? ''} />;
   return <PanelEstudio tatuadorId={sesion.tatuadorId} responsable={sesion.responsable} recepcion={sesion.recepcion} />;
+}
+
+/** Calco en el panel de un estudio: con permiso de soporte, el del mostrador sin poder escribir; sin él, nada. */
+function Soporte() {
+  const estudio = useEstudio();
+  const hasta = useEntradaSoporte(estudio.id);
+  if (hasta === undefined) return <p className="gutter py-10 text-tenue">Cargando…</p>;
+  if (hasta === 'error') return <SinComprobar />;
+  if (!hasta) {
+    return (
+      <>
+        <Cabecera derecha={<Salir />} />
+        <main className="gutter mx-auto flex max-w-lg flex-col gap-3 py-10">
+          <h1 className="font-display text-2xl">{estudio.nombre} no ha dado permiso de soporte</h1>
+          <p className="text-tenue">El responsable lo activa en Ajustes durante 48 h.</p>
+        </main>
+      </>
+    );
+  }
+  return (
+    <SoloLectura.Provider value>
+      <BandaSoporte hasta={hasta} />
+      <MostradorSoporte />
+    </SoloLectura.Provider>
+  );
+}
+
+function MostradorSoporte() {
+  const { id } = useEstudio();
+  const { tatuadores } = useTatuadores(id);
+  return <Mostrador tatuadores={tatuadores} responsable={false} />;
 }
 
 function PanelEstudio({ tatuadorId, responsable, recepcion }: { tatuadorId: string | null; responsable: boolean; recepcion: boolean }) {
@@ -129,6 +162,7 @@ export function Salir() {
 
 function Escritorio({ yo, mostrador, responsable = false }: { yo: Tatuador; mostrador?: React.ReactNode; responsable?: boolean }) {
   const esMostrador = Boolean(mostrador);
+  const soloLectura = useContext(SoloLectura);
   const ahora = new Date();
   const [vista, setVista] = useState<'agenda' | 'clientes' | 'facturacion' | 'horario'>('agenda');
   const [ficha, setFicha] = useState<string | null>(null);
@@ -221,7 +255,9 @@ function Escritorio({ yo, mostrador, responsable = false }: { yo: Tatuador; most
         </div>
         {esMostrador ? (
           <div className="flex flex-col gap-2 rounded-2xl border border-borde bg-superficie p-4">
-            {responsable ? (
+            {soloLectura ? (
+              <p className="text-sm"><b>Soporte de Calco.</b> <span className="text-tenue">Ves el panel como el mostrador, sin poder cambiar nada.</span></p>
+            ) : responsable ? (
               <p className="text-sm"><b>Responsable.</b> <span className="text-tenue">Gestionas la agenda de cada tatuador y, en «Ajustes», los datos del estudio.</span></p>
             ) : (
               <p className="text-sm"><b>Mostrador.</b> <span className="text-tenue">Gestionas citas, clientes, consentimientos y cobros de cada tatuador. Su facturación es solo suya.</span></p>
@@ -256,11 +292,13 @@ function Escritorio({ yo, mostrador, responsable = false }: { yo: Tatuador; most
         ) : vista === 'horario' ? (
           <div className="flex flex-col gap-8">
             {responsable ? <AjustesEstudio /> : null}
-            <InstalarApp />
-            <AvisosApp />
+            {soloLectura ? null : <InstalarApp />}
+            {soloLectura ? null : <AvisosApp />}
             {esMostrador ? null : <AjusteBizum yo={yo} />}
             {esMostrador ? null : <AvisosTelegram />}
-            <EditorHorario yo={yo} horarios={horarios} cierres={cierres} onCambio={recargarHorario} />
+            <fieldset disabled={soloLectura} className="contents">
+              <EditorHorario yo={yo} horarios={horarios} cierres={cierres} onCambio={recargarHorario} />
+            </fieldset>
           </div>
         ) : vista === 'facturacion' ? (
           <Facturacion
@@ -269,11 +307,13 @@ function Escritorio({ yo, mostrador, responsable = false }: { yo: Tatuador; most
           />
         ) : (
           <>
-            <InstalarApp compacto />
-            <AvisosApp compacto />
+            {soloLectura ? null : <InstalarApp compacto />}
+            {soloLectura ? null : <AvisosApp compacto />}
             {esMostrador ? null : <AvisosTelegram compacto />}
-            <Solicitudes solicitudes={solicitudes} onCambio={recargar} />
-            <Seguimiento yo={yo} version={version} onCambio={recargar} />
+            <fieldset disabled={soloLectura} className="contents">
+              <Solicitudes solicitudes={solicitudes} onCambio={recargar} />
+              <Seguimiento yo={yo} version={version} onCambio={recargar} />
+            </fieldset>
 
             <section className="flex flex-col gap-4">
               {mover ? (
@@ -300,7 +340,7 @@ function Escritorio({ yo, mostrador, responsable = false }: { yo: Tatuador; most
                   setAnadir(false);
                   setHoja(true);
                 }}
-                puedeMover={(o) => o.tatuador_id === yo.id}
+                puedeMover={(o) => !soloLectura && o.tatuador_id === yo.id}
                 cerrado={(id, f) => estadoDia(horarios, cierres, id, f).cerrado}
                 onSoltar={(id, f) => {
                   const r = mias.find((x) => x.id === id);
@@ -316,7 +356,7 @@ function Escritorio({ yo, mostrador, responsable = false }: { yo: Tatuador; most
                     Este día lo tienes cerrado: los clientes no pueden pedir cita. Tú sí puedes apuntar una si quieres.
                   </p>
                 ) : null}
-                {anadir ? (
+                {soloLectura ? null : anadir ? (
                   <div className="rounded-2xl border border-borde bg-noche p-4">
                     <NuevaReserva key={`${dia}-${version}`} yo={yo} dia={dia} onCreada={(f) => { setHoja(false); setAviso('Cita añadida.'); irA(f); }} />
                   </div>
@@ -325,14 +365,16 @@ function Escritorio({ yo, mostrador, responsable = false }: { yo: Tatuador; most
                     + Añadir cita este día
                   </button>
                 )}
-                <ReservasDelDia
-                  tatuador={yo}
-                  mia
-                  reservas={todas.filter((r) => r.fecha === dia)}
-                  onCambio={irA}
-                  onMover={(r) => { setHoja(false); setMover(r); }}
-                  onFicha={(id) => { setHoja(false); setFicha(id); setVista('clientes'); window.scrollTo({ top: 0 }); }}
-                />
+                <fieldset disabled={soloLectura} className="contents">
+                  <ReservasDelDia
+                    tatuador={yo}
+                    mia
+                    reservas={todas.filter((r) => r.fecha === dia)}
+                    onCambio={irA}
+                    onMover={(r) => { setHoja(false); setMover(r); }}
+                    onFicha={(id) => { setHoja(false); setFicha(id); setVista('clientes'); window.scrollTo({ top: 0 }); }}
+                  />
+                </fieldset>
               </HojaDia>
             ) : null}
 
