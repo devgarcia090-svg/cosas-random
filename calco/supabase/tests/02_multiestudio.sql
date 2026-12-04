@@ -356,6 +356,13 @@ select prueba('M26 el consentimiento sigue sin firmar', (select firmado_at from 
 select prueba('M24 la señal no queda avisada', (select avisada_at from senales where token = :'tk_senal'), null::timestamptz);
 update estudios set activo = true where id = :demo;
 
+-- M33 (0019): los enlaces dicen de qué estudio son, para no abrirlos con la web de otro.
+set role anon;
+select prueba('M33 senal_ver lleva el subdominio', valor(format($$select senal_ver(%L) ->> 'subdominio'$$, :'tk_senal')), 'demo');
+select prueba('M33 consentimiento_ver lleva el subdominio', valor(format($$select consentimiento_ver(%L) ->> 'subdominio'$$, :'tk_cons')), 'demo');
+select prueba('M33 control: y lo de siempre', valor(format($$select consentimiento_ver(%L) ->> 'tatuador'$$, :'tk_cons')), 'Ana');
+reset role;
+
 -- ============================================================ avisos ==
 -- net.http_post apunta lo que se enviaría.
 create table net.enviados (url text, body jsonb);
