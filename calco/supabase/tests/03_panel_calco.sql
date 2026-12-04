@@ -265,6 +265,10 @@ create or replace function pg_temp.ve(p_tabla text, p_filtro text) returns text 
   select case when x in ('0', 'error 42501') then 'nada' else x end
   from public.cuenta(format('select count(*) from public.%I where %I = %L', p_tabla, p_filtro, '00000000-0000-4000-8000-000000000d01')) x
 $$;
+-- Una escritura rechazada: error de permiso/política/trigger o 0 filas.
+create or replace function pg_temp.rechazada(r text) returns text language sql as $$
+  select case when r in ('0', 'error 42501', 'error P0001') then 'rechazada' else r end
+$$;
 \set galeria_demo '$$select count(*) from storage.objects where bucket_id = ''galeria'' and name like ''00000000-0000-4000-8000-000000000d01/%''$$'
 
 -- M70: sin permiso, el superadmin no ve nada de demo ni puede entrar.
@@ -310,8 +314,8 @@ select prueba('M73 con permiso y entrada: reservas', pg_temp.ve('reservas', 'est
 select prueba('M73 con permiso y entrada: clientes', pg_temp.ve('clientes', 'estudio_id') <> 'nada', true);
 select prueba('M73 con permiso y entrada: consentimientos', pg_temp.ve('consentimientos', 'estudio_id') <> 'nada', true);
 select prueba('M73 update reservas', intenta('update reservas set nota = ''x'''), '0');
-select prueba('M73 update ' || tabla, intenta(cambia), '0') from casos;
-select prueba('M73 delete ' || tabla, intenta(format('delete from %I', tabla)), '0') from casos;
+select prueba('M73 update ' || tabla, pg_temp.rechazada(intenta(cambia)), 'rechazada') from casos;
+select prueba('M73 delete ' || tabla, pg_temp.rechazada(intenta(format('delete from %I', tabla))), 'rechazada') from casos;
 select prueba('M73 insert de una reserva para Ana',
   intenta(format($$insert into reservas (tatuador_id, fecha, inicio, fin, cliente) values (%L, current_date + 330, '10:00', '11:00', 'M73')$$, :ana)), 'error 42501');
 select prueba('M73 reservas de «otro»', cuenta(format('select count(*) from reservas where estudio_id = %L', :otro)), '0');
