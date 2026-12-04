@@ -34,7 +34,7 @@ export function AgendaTatuador() {
         derecha={otros.length ? (
           <nav aria-label="Otros tatuadores" className="flex flex-wrap justify-end gap-x-4 gap-y-1">
             {otros.map((o) => (
-              <Link key={o.slug} href={`/${o.slug}/`} className="text-sm text-tenue hover:text-texto">Agenda de {o.nombre} →</Link>
+              <a key={o.slug} href={`/${o.slug}/`} className="text-sm text-tenue hover:text-texto">Agenda de {o.nombre} →</a>
             ))}
           </nav>
         ) : null}

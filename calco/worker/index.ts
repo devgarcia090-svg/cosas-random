@@ -57,6 +57,7 @@ export default {
     // Solo las carpetas de los tatuadores de este estudio no existen en out/ (los slugs no pueden
     // ser rutas de la app: 0016). Un slug de otro estudio no cambia y Pages da 404.
     const tatuadores = new Set(e.tatuadores.map((t) => `/${t.slug}/index.html`));
+    if (tatuadores.has(`${url.pathname}/index.html`)) return Response.redirect(new URL(`${url.pathname}/${url.search}`, url).href, 308);
     const real = rutaReal(url.pathname, (p) => !tatuadores.has(p));
     const r = await fetch(new Request(new URL(real + url.search, env.PAGES), request));
     if (!r.headers.get('content-type')?.includes('text/html')) return r;

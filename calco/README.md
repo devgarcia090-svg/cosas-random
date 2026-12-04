@@ -217,6 +217,35 @@ datos. Su responsable cambia los datos, los textos legales y los módulos desde
 4. Despliega. Si después le pones un dominio propio, cambia
    `NEXT_PUBLIC_SITE_URL`, vuelve a desplegar y **reimprime el cartel QR**.
 
+### Worker de subdominios
+
+Cada `<subdominio>.calco.app` pasa por un Worker (`worker/`) con la ruta
+`*.calco.app/*`: busca el estudio (`estudio_publico`, guardado 60 s), sirve la
+web de Pages, pone en el HTML el título, la descripción y la imagen del estudio
+o del tatuador (vistas previas de WhatsApp e Instagram), sirve
+`/<slug>/` con la página `/tatuador/` (un slug que no es del estudio da 404) y
+`/manifest.webmanifest` con el nombre del estudio. Un estudio que no existe o
+está de baja da 404 «Este estudio no está disponible». `www.` y `calco.app`
+pasan sin tocar.
+
+1. En Cloudflare, la zona `calco.app` con un registro DNS `*` con proxy (nube
+   naranja; vale `AAAA 100::`).
+2. En `worker/wrangler.toml`, `PAGES` es la dirección de la web en Pages
+   (`https://<proyecto>.pages.dev`).
+3. Desde `calco/`:
+
+   ```bash
+   npx wrangler login
+   npx wrangler secret put SUPABASE_URL --config worker/wrangler.toml       # https://<ref>.supabase.co
+   npx wrangler secret put SUPABASE_ANON_KEY --config worker/wrangler.toml  # la clave anónima
+   npx wrangler deploy --config worker/wrangler.toml
+   ```
+
+Pruebas de las reglas: `npm run test:worker`. En local:
+`npx wrangler dev --config worker/wrangler.toml --local-upstream demo.calco.app --var PAGES:http://localhost:4400 --var SUPABASE_URL:http://localhost:4321 --var SUPABASE_ANON_KEY:x`
+con el mock (`node pruebas/mock.js out`) y `out/` servida en el 4400 (p. ej.
+`cd out && python3 -m http.server 4400`).
+
 ### 3. Imprimir el QR
 
 Entra en `/panel/qr/` y pulsa **Imprimir cartel** (sale en blanco y negro con el

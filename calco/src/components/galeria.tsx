@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useEstudio } from '@/components/estudio-contexto';
 import { colorDe, conModulo, type TatuadorPublico } from '@/lib/estudio';
@@ -57,9 +56,9 @@ export function Artistas() {
               </h3>
               <Estilo tatuador={t} />
             </div>
-            <Link href={`/${t.slug}/`} className="rounded-full border border-borde px-4 py-2 text-sm font-semibold hover:border-tenue">
+            <a href={`/${t.slug}/`} className="rounded-full border border-borde px-4 py-2 text-sm font-semibold hover:border-tenue">
               Ver agenda de {t.nombre} →
-            </Link>
+            </a>
           </div>
           <Trabajos tatuador={t} />
         </article>

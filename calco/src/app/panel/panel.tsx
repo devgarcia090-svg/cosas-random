@@ -184,9 +184,9 @@ function Escritorio({ yo, mostrador, responsable = false }: { yo: Tatuador; most
             {esMostrador ? `Agenda de ${yo.nombre}` : `Hola, ${yo.nombre}`}
           </h1>
           <span className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-tenue">
-            <Link href={`/${yo.slug}/`} className="hover:text-texto">
+            <a href={`/${yo.slug}/`} className="hover:text-texto">
               {esMostrador ? 'Ver su agenda pública →' : 'Ver mi agenda pública →'}
-            </Link>
+            </a>
             <Link href="/panel/qr/" className="hover:text-texto">Cartel QR →</Link>
           </span>
         </div>

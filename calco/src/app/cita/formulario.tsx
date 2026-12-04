@@ -82,9 +82,9 @@ export function FormularioCita() {
           {elegido ? `${elegido.nombre} la verá` : 'La veremos'} en su panel y te escribirá para cerrar la cita.
           {estudio.telefono ? <> Si es urgente, llama o escribe al <span className="text-texto tabular-nums">{estudio.telefono}</span>.</> : null}
         </p>
-        <Link href={elegido ? `/${elegido.slug}/` : '/'} className="text-sm font-semibold underline underline-offset-4">
+        <a href={elegido ? `/${elegido.slug}/` : '/'} className="text-sm font-semibold underline underline-offset-4">
           Volver a la agenda
-        </Link>
+        </a>
         <CambiarCita compacto tatuador={elegido?.nombre} />
       </div>
     );
