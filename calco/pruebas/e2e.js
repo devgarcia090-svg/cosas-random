@@ -160,9 +160,9 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   await foto(p, 'panel-sin-comprobar');
   await fallar({});
   await p.getByRole('button', { name: 'Reintentar' }).click().catch(() => {});
-  await p.getByText('Agenda').first().waitFor({ timeout: 8000 }).catch(() => {});
-  t = await texto(p);
-  ok('«Reintentar» con la red de vuelta abre el panel de Ana', !t.includes('No se pudo comprobar') && t.includes('Ana'));
+  await p.getByRole('tab', { name: 'Agenda' }).waitFor({ timeout: 8000 }).catch(() => {});
+  ok('«Reintentar» con la red de vuelta abre el panel (pestaña «Agenda»)',
+    !(await texto(p)).includes('No se pudo comprobar') && (await p.getByRole('tab', { name: 'Agenda' }).count()) === 1);
 
   // 11) /admin/: solo la administración de Calco, y nunca en el subdominio de un estudio.
   const admin = [];
@@ -180,6 +180,8 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   await p.getByRole('button', { name: 'Cerrar sesión' }).click().catch(() => {});
   await p.locator('#email').waitFor({ timeout: 8000 }).catch(() => {});
   ok('/admin/ sin sesión: el login', await p.locator('#email').isVisible());
+  t = await texto(p);
+  ok('y dice «Administración de Calco», no «Panel del estudio»', t.includes('Administración de Calco') && !t.includes('Panel del estudio'));
   await p.fill('#email', 'super@test'); await p.fill('#password', 'x'); await p.click('button[type=submit]');
   await p.getByText('Avisos por Telegram').waitFor({ timeout: 8000 }).catch(() => {});
   t = await texto(p);
@@ -191,6 +193,13 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   ok('guardar el bot llama a configurar_telegram', reg.some((l) => l.startsWith('TELEGRAM') && l.includes('"p_usuario"')));
   ok('y se ve el bot configurado', (await texto(p)).includes('@CalcoAvisosBot'));
   await foto(p, 'admin');
+  const fallosPagina = [];
+  const apuntaFallo = (e) => fallosPagina.push(e.message);
+  p.on('pageerror', apuntaFallo);
+  await p.locator('header a').first().click().catch(() => {});
+  await p.waitForTimeout(1000);
+  p.off('pageerror', apuntaFallo);
+  ok('pulsar el logo en /admin/ se queda en /admin/ y sin errores', fallosPagina.length === 0 && new URL(p.url()).pathname === '/admin/' && (await texto(p)).includes('Avisos por Telegram'));
 
   // 12) Un tatuador dado de baja con la sesión abierta no se queda en «Cargando…».
   await p.getByRole('button', { name: 'Cerrar sesión' }).click().catch(() => {});

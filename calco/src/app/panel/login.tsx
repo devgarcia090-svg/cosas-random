@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Cabecera } from '@/components/cabecera';
 import { CORREO, recordarSesion, supabase } from '@/lib/supabase';
 
-export function Login() {
+export function Login({ titulo = 'Panel del estudio', texto = 'Entra con tu cuenta para gestionar tu agenda.' }: { titulo?: string; texto?: string }) {
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [guardado] = useState(() => {
@@ -38,8 +38,8 @@ export function Login() {
       <Cabecera />
       <main className="gutter mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 py-10">
         <div className="flex flex-col gap-1">
-          <h1 className="font-display text-2xl">Panel del estudio</h1>
-          <p className="text-tenue">Entra con tu cuenta para gestionar tu agenda.</p>
+          <h1 className="font-display text-2xl">{titulo}</h1>
+          <p className="text-tenue">{texto}</p>
         </div>
         <form onSubmit={entrar} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5 text-sm font-semibold">

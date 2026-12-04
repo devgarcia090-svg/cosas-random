@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Cabecera } from '@/components/cabecera';
 import { subdominioDe } from '@/lib/subdominio';
 import { supabase } from '@/lib/supabase';
+import { CambiarClave } from '../panel/cambiar-clave';
 import { Login } from '../panel/login';
 import { Salir, SinComprobar } from '../panel/panel';
 import { useSesion } from '../panel/sesion';
@@ -25,7 +26,7 @@ export function Admin() {
 function AdminCalco() {
   const sesion = useSesion();
   if (sesion.cargando) return <p className="gutter py-10 text-tenue">Cargando…</p>;
-  if (!sesion.sesion) return <Login />;
+  if (!sesion.sesion) return <Login titulo="Administración de Calco" texto="Entra con tu cuenta de la administración." />;
   if (sesion.error) return <SinComprobar />;
   if (!sesion.superadmin) {
     return (
@@ -40,6 +41,7 @@ function AdminCalco() {
       </>
     );
   }
+  if (sesion.debeCambiarClave) return <CambiarClave email={sesion.sesion.user.email ?? ''} />;
   return (
     <>
       <Cabecera derecha={<Salir />} />
@@ -59,9 +61,10 @@ type Bot = { bot_usuario: string | null; configurado: boolean };
 function BotTelegram() {
   const [bot, setBot] = useState<Bot | null>(null);
   const [error, setError] = useState('');
+  const [sinCargar, setSinCargar] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const cargar = useCallback(() => {
-    supabase().rpc('admin_telegram').then(({ data, error }) => (error ? setError('No se pudo cargar el bot. Recarga la página.') : setBot(data as Bot)));
+    supabase().rpc('admin_telegram').then(({ data, error }) => (error ? setSinCargar(true) : setBot(data as Bot)));
   }, []);
   useEffect(cargar, [cargar]);
 
@@ -73,7 +76,8 @@ function BotTelegram() {
     setError('');
     const { error } = await supabase().rpc('configurar_telegram', { p_token: String(f.get('clave')), p_usuario: String(f.get('usuario')) });
     setGuardando(false);
-    if (error) return setError('No se pudo guardar. Revisa la conexión y vuelve a intentarlo.');
+    // Con código, lo rechazó la base de datos; sin él, no llegó (red).
+    if (error) return setError(error.code ? `No se pudo guardar: ${error.message}` : 'No se pudo guardar. Revisa la conexión y vuelve a intentarlo.');
     form.reset();
     cargar();
   }
@@ -83,7 +87,9 @@ function BotTelegram() {
       <div className="flex flex-col gap-1">
         <h2 id="t-telegram" className="font-display text-lg">Avisos por Telegram</h2>
         <p className="text-sm text-tenue">
-          {!bot
+          {sinCargar
+            ? 'No se pudo comprobar si están activados. Revisa la conexión y recarga la página.'
+            : !bot
             ? 'Cargando…'
             : bot.configurado
               ? `Activados con el bot @${bot.bot_usuario}. Cada tatuador lo conecta desde su panel.`

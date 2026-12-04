@@ -12,7 +12,7 @@ export function EstudioProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     // /admin/ es de la administración de Calco: no es de ningún estudio.
-    if (location.pathname.startsWith('/admin')) return void Promise.resolve().then(() => setEstudio('admin'));
+    if (location.pathname === '/admin' || location.pathname.startsWith('/admin/')) return void Promise.resolve().then(() => setEstudio('admin'));
     const sub = subdominioDe(location.hostname);
     if (!sub) return void Promise.resolve().then(() => setEstudio('no'));
     cargarEstudio(sub).then((e) => setEstudio(e ?? 'no'), () => setEstudio('error'));
