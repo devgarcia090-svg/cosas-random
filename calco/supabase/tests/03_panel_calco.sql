@@ -187,3 +187,47 @@ select prueba('M58 admin_telegram sin bot_token', valor($$select admin_telegram(
 select set_config('request.jwt.claim.sub', :u_ana, false) \g /dev/null
 select prueba('M58 admin_telegram como Ana', valor('select admin_telegram()'), 'error 42501');
 reset role;
+
+-- ================================================= alta de estudios (0023) ==
+\set u_rita '''00000000-0000-4000-8000-0000000000e3'''
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select admin_crear_estudio('{"subdominio":"nuevo","nombre":"Nuevo"}') as nuevo \gset
+select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
+select prueba('M60 crear estudio como responsable',
+  valor($$select admin_crear_estudio('{"subdominio":"nuevo2","nombre":"Nuevo 2"}')$$), 'error 42501');
+reset role;
+select prueba('M60 «nuevo» creado e inactivo',
+  (select subdominio || ' ' || nombre || ' ' || activo from estudios where id = :'nuevo'), 'nuevo Nuevo false');
+select prueba('M60 «nuevo2» no existe', (select count(*) from estudios where subdominio = 'nuevo2'), 0::bigint);
+
+set role authenticated;
+select prueba('M61 alta de tatuador como responsable',
+  valor(format($$select admin_tatuador_alta(%L, 'Bea', 'bea')$$, :'nuevo')), 'error 42501');
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select admin_tatuador_alta(:'nuevo', 'Bea', 'bea') as bea \gset
+select prueba('M61 slug «panel»', valor(format($$select admin_tatuador_alta(%L, 'Panel', 'panel')$$, :'nuevo')), 'error 23514');
+select prueba('M61 slug «bea» repetido', valor(format($$select admin_tatuador_alta(%L, 'Bea', 'bea')$$, :'nuevo')), 'error 23505');
+reset role;
+select prueba('M61 Bea de alta hoy en «nuevo»',
+  (select nombre || ' ' || slug || ' ' || (alta = current_date) || ' ' || coalesce(baja::text, '-')
+   from tatuadores where id = :'bea' and estudio_id = :'nuevo'), 'Bea bea true -');
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
+select prueba('M62 cuentas_estudio(demo) como responsable: resp, ana y recepción',
+  cuenta(format($$select count(*) from cuentas_estudio(%L) where (email, rol, coalesce(tatuador, '-')) in
+    (('resp@test', 'responsable', '-'), ('ana@test', 'tatuador', 'Ana'), ('recepcion@test', 'recepcion', '-'))$$, :demo)), '3');
+select prueba('M62 cuentas_estudio(demo) como responsable: sin rita',
+  cuenta(format($$select count(*) from cuentas_estudio(%L) where email = 'rita@test'$$, :demo)), '0');
+select count(*) as n_cuentas_demo from cuentas_estudio(:demo) \gset
+select prueba('M62 cuentas_estudio(otro) como responsable de demo',
+  cuenta(format('select count(*) from cuentas_estudio(%L)', :otro)), 'error 42501');
+select set_config('request.jwt.claim.sub', :u_rita, false) \g /dev/null
+select prueba('M62 cuentas_estudio(demo) como Rita', cuenta(format('select count(*) from cuentas_estudio(%L)', :demo)), 'error 42501');
+select set_config('request.jwt.claim.sub', :u_ana, false) \g /dev/null
+select prueba('M62 cuentas_estudio(demo) como Ana', cuenta(format('select count(*) from cuentas_estudio(%L)', :demo)), 'error 42501');
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select prueba('M62 cuentas_estudio(demo) como superadmin',
+  cuenta(format('select count(*) from cuentas_estudio(%L)', :demo)), :'n_cuentas_demo');
+reset role;

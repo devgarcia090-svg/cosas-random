@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build && node scripts/cabeceras.mjs",
     "lint": "eslint",
-    "test:worker": "node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON --test --experimental-strip-types worker/reglas.test.ts"
+    "test:worker": "node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON --test --experimental-strip-types worker/reglas.test.ts",
+    "test:unidad": "node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON --test --experimental-strip-types worker/reglas.test.ts supabase/functions/cuentas/logica.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.0",

@@ -157,6 +157,19 @@ values ('https://<ref del proyecto>.supabase.co/functions/v1/avisar', '<AVISO_SE
 
 La clave pública va también en Cloudflare como `NEXT_PUBLIC_VAPID_KEY`.
 
+### Cuentas de acceso
+
+Las crea y las quita la función de Supabase `supabase/functions/cuentas` (el panel
+de Calco y, para las cuentas de recepción, el responsable del estudio). Usa
+`SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY`, que pone
+Supabase: no hay secretos que configurar. Se despliega una vez (y tras cada cambio):
+
+```bash
+npx supabase functions deploy cuentas
+```
+
+Su lógica se prueba sin red con `npm run test:unidad`.
+
 ## Otro estudio
 
 Cada estudio es una fila de la tabla `estudios` con su subdominio
