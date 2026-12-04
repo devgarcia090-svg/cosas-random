@@ -320,3 +320,12 @@ calco/                         copia de agenda-tatuajes/ (sin node_modules, .nex
   - Infraestructura: proyecto de Supabase Pro nuevo, Pages y Worker en `*.calco.app`, dominio, SMTP (Resend), clave VAPID nueva, bot de Telegram de Calco y estudio de demostración.
   - Comprobaciones en vivo.
   - Este plan necesita cuentas y compras del usuario.
+
+---
+
+## Pendientes que deja el plan 1 (de las revisiones)
+
+- **Plan 2:** tatuador de baja sigue recibiendo solicitudes y saliendo en galeria_publica/horarios_publicos/cierres_publicos y dia_abierto/carpeta_valida (filtrar alta/baja); borrar suscripciones push al quitar un miembro; fotos de la galería de un estudio dado de baja (las borra el borrado en cascada); reponer la configuración de Telegram en el panel de superadmin; funciones de superadmin para activo/subdominio/notas; mensaje «cuenta de otro estudio» cuando falla la red.
+- **Plan 3:** título de la pestaña vuelve al genérico al hidratar (debe salir el del estudio); check `^https://` en mapa y logo; foto de tarjeta regalo con teléfono o Instagram vacíos; ficha muestra consentimientos con el módulo apagado; cabecera de /tatuador/ con muchos tatuadores en móvil.
+- **Plan 4:** `(select mi_estudio())` en las políticas por rendimiento; telegram_buscar sin offset con muchos estudios; nombre real del proyecto de Pages en el Worker (`PAGES`); 404 limpio para `www.<estudio>.calco.app`.
+- **Migración de Origin a Calco:** mover las rutas de Storage antiguas (`<tatuador>/…`) a `<estudio>/<tatuador>/…`.
