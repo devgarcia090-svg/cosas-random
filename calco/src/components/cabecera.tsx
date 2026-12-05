@@ -6,7 +6,7 @@ import { useEstudioSiHay } from '@/components/estudio-contexto';
 export function Cabecera({ derecha }: { derecha?: React.ReactNode }) {
   const estudio = useEstudioSiHay();
   return (
-    <header className="gutter mx-auto flex w-full max-w-6xl items-center justify-between gap-3 py-4 text-xs sm:text-sm">
+    <header className="gutter mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 py-4 text-xs sm:text-sm">
       {/* Fuera de un estudio (/admin/) no hay portada a la que volver. */}
       <Link href={estudio ? '/' : '/admin/'} className="flex min-w-0 items-center gap-2.5">
         {/* eslint-disable-next-line @next/next/no-img-element */}

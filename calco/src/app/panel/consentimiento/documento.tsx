@@ -105,7 +105,7 @@ export function HojaConsentimiento({ doc, estudio }: { doc: Firmado; estudio: Es
 
       <Apartado titulo="Declara que">
         <ul className="col-span-2 flex flex-col gap-1 print:gap-0.5">
-          {DECLARACIONES.map((t) => <li key={t}>☑ {t}</li>)}
+          {(d.declaraciones ?? DECLARACIONES).map((t) => <li key={t}>☑ {t}</li>)}
           {d.version >= 2 ? <li>☑ {CONSIENTO_SALUD}</li> : null}
           <li>{d.fotos ? '☑' : '☐'} {d.version >= 2 ? PERMISO_FOTOS : PERMISO_FOTOS_V1}</li>
         </ul>
@@ -123,7 +123,7 @@ export function HojaConsentimiento({ doc, estudio }: { doc: Firmado; estudio: Es
         </p>
       </section>
       <p className="mt-4 text-[11px] text-neutral-500 print:mt-2 print:text-[9px]">
-        Documento conservado por {estudio.nombre} conforme a {estudio.normativa}. Referencia {doc.id}.
+        Documento conservado por {estudio.nombre} conforme a {d.normativa ?? estudio.normativa}. Referencia {doc.id}.
       </p>
     </article>
   );

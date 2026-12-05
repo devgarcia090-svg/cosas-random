@@ -10,6 +10,19 @@ agenda de Origin Tattoo Studio (`agenda-tatuajes/`), que se describe abajo.
 (0016–0020), la web y el panel leen el estudio del subdominio, ajustes y módulos
 del estudio para su responsable, y el Worker de subdominios.
 
+**Hecho (plan 3, textos legales y pulido; 0028–0029):**
+
+- **Texto del consentimiento por comunidad:** plantillas globales (`plantillas_consentimiento`:
+  genérica y Región de Murcia; añadir una comunidad es insertar una fila con su norma).
+  La responsable puede dejar su propio texto en Ajustes (solo las declaraciones; las
+  preguntas de salud y el consentimiento RGPD no se editan) con el aviso de que el
+  texto final es responsabilidad del estudio. Al firmar, el consentimiento guarda el
+  texto firmado: cambiarlo después no toca lo ya firmado.
+- Enlaces del estudio (mapa, reseñas, logo) solo `https://`; el título de la pestaña
+  es el del estudio; la tarjeta regalo aguanta teléfono o Instagram vacíos; la ficha
+  del cliente oculta los consentimientos con ese módulo apagado; la cabecera del
+  tatuador aguanta muchos compañeros en móvil.
+
 **Hecho (plan 2, panel de Calco, cuota y soporte; 0021–0027):**
 
 - **Panel de Calco** en `calco.app/admin/`, solo para la superadministración (tabla
@@ -302,6 +315,8 @@ datos. Su responsable cambia los datos, los textos legales y los módulos desde
    - `supabase/migrations/0025_baja_de_estudio.sql` (exportar y borrar un estudio)
    - `supabase/migrations/0026_cuentas_con_tatuador_id.sql`
    - `supabase/migrations/0027_arreglos_revision_plan2.sql` (soporte sin enlaces vivos, exportación apuntada)
+   - `supabase/migrations/0028_texto_consentimiento.sql` (plantillas y texto propio del consentimiento)
+   - `supabase/migrations/0029_enlaces_https.sql`
    - `supabase/seed.sql` (estudios de prueba: «demo» con Ana y Leo, y «otro» con Rita)
 3. En **Authentication → Sign In / Providers**, desactiva **Allow new users to
    sign up**. Las cuentas las creas tú: así nadie más puede registrarse.

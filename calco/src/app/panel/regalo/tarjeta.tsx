@@ -62,8 +62,8 @@ export function Tarjeta() {
                 <span className="text-tenue">Válida hasta el {fecha(vista.caduca)} con cualquier tatuador del estudio.</span>
               </div>
               <div className="shrink-0 text-right text-tenue">
-                <div className="font-semibold text-texto">{estudio.direccion}</div>
-                <div>{estudio.telefono} · @{estudio.instagram}</div>
+                {estudio.direccion ? <div className="font-semibold text-texto">{estudio.direccion}</div> : null}
+                <div>{[estudio.telefono, estudio.instagram && `@${estudio.instagram}`].filter(Boolean).join(' · ')}</div>
               </div>
             </footer>
           </article>

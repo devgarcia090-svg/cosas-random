@@ -46,6 +46,9 @@ export type DatosConsentimiento = {
   salud: string[];
   salud_detalle: string;
   fotos: boolean;
+  /** Texto que se firmó (lo guarda el servidor al firmar; en los consentimientos antiguos no está). */
+  declaraciones?: string[];
+  normativa?: string;
 };
 
 export function edad(nacimiento: string, hoy = new Date()) {

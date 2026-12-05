@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useEstudio } from '@/components/estudio-contexto';
+import { DECLARACIONES } from '@/lib/consentimiento';
 import { MODULOS, type Modulo } from '@/lib/estudio';
 import { supabase } from '@/lib/supabase';
 import { CuentasEstudio } from './cuentas';
@@ -32,6 +33,7 @@ export function AjustesEstudio() {
   return (
     <>
       <DatosEstudio />
+      <TextoConsentimiento />
       <PermisoSoporte />
       <CuentasEstudio />
     </>
@@ -62,7 +64,7 @@ function DatosEstudio() {
     setEstado('');
     const { error } = await supabase().from('estudios').update({ ...cambios, modulos }).eq('id', id);
     setEnviando(false);
-    if (error) return setEstado('No se pudo guardar. Revisa la conexión y vuelve a intentarlo.');
+    if (error) return setEstado('No se pudo guardar. Los enlaces (mapa, reseñas) tienen que empezar por https://; si no, revisa la conexión y vuelve a intentarlo.');
     // La web y el panel leen el estudio al cargar: se recarga para que todo salga ya con lo nuevo.
     window.location.reload();
   }
@@ -101,6 +103,61 @@ function DatosEstudio() {
         <button type="submit" disabled={enviando} aria-label="Guardar los datos del estudio" className="atardecer self-start rounded-xl px-5 py-2.5 font-semibold text-noche disabled:opacity-60">
           {enviando ? 'Guardando…' : 'Guardar'}
         </button>
+      </form>
+    </section>
+  );
+}
+
+/** Declaraciones del consentimiento: el modelo de Calco o el texto propio del estudio. */
+function TextoConsentimiento() {
+  const { id } = useEstudio();
+  const [propio, setPropio] = useState<string[] | null | undefined>();
+  const [estado, setEstado] = useState('');
+  const [enviando, setEnviando] = useState(false);
+
+  useEffect(() => {
+    supabase().from('estudios').select('consentimiento_declaraciones').eq('id', id).single()
+      .then(({ data }) => setPropio((data as { consentimiento_declaraciones: string[] | null } | null)?.consentimiento_declaraciones ?? null));
+  }, [id]);
+
+  async function guardar(declaraciones: string[] | null) {
+    setEnviando(true);
+    setEstado('');
+    const { error } = await supabase().from('estudios').update({ consentimiento_declaraciones: declaraciones }).eq('id', id);
+    setEnviando(false);
+    if (error) return setEstado('No se pudo guardar. Quita las líneas vacías (máximo 12) y revisa la conexión.');
+    setPropio(declaraciones);
+    setEstado(declaraciones ? 'Guardado. Los consentimientos nuevos usan este texto.' : 'Vuelves al modelo de Calco.');
+  }
+
+  function enviar(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const lineas = String(new FormData(e.currentTarget).get('declaraciones') ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+    guardar(lineas.length ? lineas : null);
+  }
+
+  if (propio === undefined) return null;
+  return (
+    <section aria-labelledby="t-consentimiento" className="flex flex-col gap-4 rounded-2xl border border-borde bg-superficie p-4 sm:p-5">
+      <div className="flex flex-col gap-1">
+        <h2 id="t-consentimiento" className="font-display text-lg">Texto del consentimiento</h2>
+        <p className="text-sm text-tenue">
+          {propio ? 'Usas tu propio texto.' : 'Usas el modelo de Calco para tu comunidad autónoma.'} Una declaración por línea (máximo 12).
+          Las preguntas de salud y el consentimiento de datos no se cambian. Los consentimientos ya firmados conservan el texto que firmaron.
+        </p>
+        <p className="text-sm text-aviso">El texto final es responsabilidad del estudio: revísalo con tu asesor antes de usarlo.</p>
+      </div>
+      <form onSubmit={enviar} className="flex flex-col gap-3">
+        <textarea name="declaraciones" rows={8} maxLength={5000} defaultValue={(propio ?? [...DECLARACIONES]).join('\n')} aria-label="Declaraciones del consentimiento" className="campo" />
+        {estado ? <p role="status" className="text-sm text-tenue">{estado}</p> : null}
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" disabled={enviando} className="atardecer rounded-xl px-5 py-2.5 font-semibold text-noche disabled:opacity-60">Guardar texto</button>
+          {propio ? (
+            <button type="button" disabled={enviando} onClick={() => guardar(null).then(() => window.location.reload())} className="rounded-xl border border-borde px-4 py-2.5 text-sm font-semibold hover:border-tenue disabled:opacity-60">
+              Volver al modelo de Calco
+            </button>
+          ) : null}
+        </div>
       </form>
     </section>
   );

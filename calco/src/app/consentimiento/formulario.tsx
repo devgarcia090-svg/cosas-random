@@ -12,7 +12,7 @@ import { publico } from '@/lib/supabase';
 
 /** Datos de la última vez. El DNI no viaja entero (solo sus 4 últimos caracteres, como pista): se vuelve a escribir. */
 type Previo = { nombre?: string; dni_final?: string; nacimiento?: string; telefono?: string; tutor?: { nombre: string; relacion: string } | null };
-type Info = { tatuador: string; fecha: string | null; cliente: string; firmado: boolean; previo?: Previo | null };
+type Info = { tatuador: string; fecha: string | null; cliente: string; firmado: boolean; previo?: Previo | null; texto?: { declaraciones: string[] } };
 
 /** Respuesta de la base de datos cuando el estudio está dado de baja, o un enlace de otro estudio (no del de esta web). */
 const noDisponible = (d: unknown, subdominio: string) =>
@@ -182,7 +182,7 @@ export function FormularioConsentimiento() {
 
       <Seccion titulo="Declaro que">
         <div className="flex flex-col gap-3">
-          {DECLARACIONES.map((d, i) => (
+          {(info.texto?.declaraciones ?? DECLARACIONES).map((d, i) => (
             <label key={i} className="flex items-start gap-3 text-sm">
               <input id={`declaro-${i}`} type="checkbox" required className="mt-0.5 size-5 shrink-0 accent-[var(--color-rosa)]" />
               {d}

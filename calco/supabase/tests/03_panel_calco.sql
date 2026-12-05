@@ -519,3 +519,57 @@ select prueba('M89 baja antes del alta', valor(format('select admin_tatuador_baj
 reset role;
 select prueba('M89 Leo sin baja', (select baja from tatuadores where id = :leo), null::date);
 update estudios set soporte_desde = null, soporte_hasta = null where id = :demo;
+
+-- ============================================ texto del consentimiento (0028) ==
+reset role;
+select set_config('request.jwt.claim.sub', '', false) \g /dev/null
+update estudios set region = null, normativa = null, consentimiento_declaraciones = null where id = :demo;
+select token as tok from consentimientos where estudio_id = :demo and firmado_at is null and reutiliza is null
+  order by created_at desc limit 1 \gset
+set role anon;
+select valor(format('select consentimiento_ver(%L) -> ''texto'' ->> ''normativa''', :'tok')) as n1 \gset
+select prueba('M90 sin región: plantilla genérica', :'n1'::text, 'la normativa higiénico-sanitaria de tatuaje de su comunidad autónoma'::text);
+reset role;
+update estudios set region = ' Región de Murcia ' where id = :demo;
+set role anon;
+select prueba('M90 región de Murcia: su plantilla',
+  valor(format('select consentimiento_ver(%L) -> ''texto'' ->> ''normativa''', :'tok')), 'el Decreto 17/2003 de la Región de Murcia (tatuaje y piercing)');
+select prueba('M90 región desconocida es genérica',
+  (select valor(format('select consentimiento_ver(%L) -> ''texto'' -> ''declaraciones'' ->> 0', :'tok'))) like 'Me han explicado%', true);
+select prueba('M94 anon no lee las plantillas', intenta('select * from plantillas_consentimiento'), 'error 42501');
+select prueba('M94 anon no llama a consentimiento_texto', intenta(format('select consentimiento_texto(%L)', :demo)), 'error 42501');
+reset role;
+-- La normativa propia del estudio manda sobre la de la plantilla.
+update estudios set normativa = 'su norma' where id = :demo;
+select prueba('M91 normativa propia', (select consentimiento_texto(:demo) ->> 'normativa'), 'su norma'::text);
+-- Declaraciones propias: la responsable de demo las cambia; la de «otro» no toca las de demo.
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
+select prueba('M92 responsable cambia las declaraciones (1 fila)',
+  intenta($$update estudios set consentimiento_declaraciones = '["Una", "Dos"]' where id = (select mi_estudio())$$), '1');
+select prueba('M92 vacías no valen', intenta($$update estudios set consentimiento_declaraciones = '[]' where id = (select mi_estudio())$$), 'error 23514');
+select prueba('M92 no texto no vale', intenta($$update estudios set consentimiento_declaraciones = '[1]' where id = (select mi_estudio())$$), 'error 23514');
+select prueba('M92 más de 12 no valen',
+  intenta($$update estudios set consentimiento_declaraciones = (select jsonb_agg('x'::text) from generate_series(1, 13)) where id = (select mi_estudio())$$), 'error 23514');
+reset role;
+select prueba('M92 texto propio en la vista', (select consentimiento_texto(:demo) -> 'declaraciones'), '["Una", "Dos"]'::jsonb);
+-- Firmar guarda el texto vigente; cambiarlo después no toca lo firmado.
+set role anon;
+select prueba('M93 firmar', valor(format($$select consentimiento_firmar(%L, '{"version":2,"nombre":"Texto","dni":"1"}', 'data:image/png;base64,AAAA')$$, :'tok')), 'true');
+reset role;
+update estudios set consentimiento_declaraciones = '["Tres"]' where id = :demo;
+select prueba('M93 guarda las declaraciones firmadas', (select datos -> 'declaraciones' from consentimientos where token = :'tok'), '["Una", "Dos"]'::jsonb);
+select prueba('M93 guarda la normativa firmada', (select datos ->> 'normativa' from consentimientos where token = :'tok'), 'su norma'::text);
+update estudios set region = null, normativa = null, consentimiento_declaraciones = null where id = :demo;
+
+-- ============================================ enlaces https (0029) ==
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
+select prueba('M95 mapa https', intenta($$update estudios set mapa = 'https://maps.google.com/x' where id = (select mi_estudio())$$), '1');
+select prueba('M95 mapa vacío', intenta($$update estudios set mapa = '' where id = (select mi_estudio())$$), '1');
+select prueba('M95 mapa javascript:', intenta($$update estudios set mapa = 'javascript:alert(1)' where id = (select mi_estudio())$$), 'error 23514');
+select prueba('M95 reseñas http', intenta($$update estudios set resenas = 'http://g.page/r/x' where id = (select mi_estudio())$$), 'error 23514');
+select prueba('M95 logo sin esquema', intenta($$update estudios set logo = '/logo.png' where id = (select mi_estudio())$$), 'error 23514');
+select prueba('M95 logo https', intenta($$update estudios set logo = 'https://cdn.x/logo.png' where id = (select mi_estudio())$$), '1');
+reset role;
+update estudios set mapa = null, logo = null where id = :demo;

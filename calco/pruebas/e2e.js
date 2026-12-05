@@ -64,6 +64,7 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   ok('avisar de la señal con el estudio ya de baja: «no disponible», no «¡Gracias!»', t.includes('no disponible') && !t.includes('¡Gracias!'));
   await p.goto(W + '/consentimiento/?estudio=demo&t=cierra');
   await p.locator('#dni').waitFor({ timeout: 8000 });
+  ok('el formulario muestra las declaraciones del estudio', (await texto(p)).includes('Primera declaración') && (await p.locator('input[id^="declaro-"]').count()) === 2);
   await p.fill('#dni', '12345678Z'); await p.fill('#zona', 'Antebrazo');
   for (const c of await p.locator('input[id^="declaro-"], #consiento-salud').all()) await c.check();
   await p.locator('canvas').scrollIntoViewIfNeeded();
@@ -138,6 +139,13 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   await p.getByText('Datos del estudio').waitFor({ timeout: 8000 }).catch(() => {});
   ok('en Ajustes, «Datos del estudio»', (await texto(p)).includes('Datos del estudio'));
   await foto(p, 'ajustes-estudio');
+  // Texto propio del consentimiento: se guarda como líneas y se limpia al volver al modelo.
+  await p.getByLabel('Declaraciones del consentimiento').fill('Línea propia uno\n\nLínea propia dos').catch(() => {});
+  await p.getByRole('button', { name: 'Guardar texto' }).click().catch(() => {});
+  await p.waitForTimeout(800);
+  reg = await registro();
+  ok('se guarda el texto propio del consentimiento, sin líneas vacías',
+    reg.some((l) => l.startsWith('ESTUDIO PATCH') && l.includes('"consentimiento_declaraciones":["Línea propia uno","Línea propia dos"]')));
   await p.getByLabel('Tarjetas regalo').uncheck().catch(() => {});
   await p.getByRole('button', { name: 'Guardar los datos del estudio' }).click().catch(() => {});
   await p.waitForTimeout(800);

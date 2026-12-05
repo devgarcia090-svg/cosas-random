@@ -5,6 +5,7 @@ import { useContext, useEffect, useState } from 'react';
 import { euros } from '@/lib/dinero';
 import { deIso, diaLargo, rango } from '@/lib/fechas';
 import { useEstudio } from '@/components/estudio-contexto';
+import { conModulo } from '@/lib/estudio';
 import { subirFotos } from '@/lib/fotos';
 import { supabase } from '@/lib/supabase';
 import type { Cliente, Consentimiento, Reserva, Tatuador } from '@/lib/types';
@@ -110,10 +111,14 @@ function Ficha({ c, citas, yo, publicar, onVolver, onCambio }: {
   const [aviso, setAviso] = useState('');
   const soloLectura = useContext(SoloLectura);
 
+  const estudio = useEstudio();
+  const conConsentimientos = conModulo(estudio, 'consentimientos');
+
   useEffect(() => {
+    if (!conConsentimientos) return;
     supabase().from('consentimientos').select('*').eq('cliente_id', c.id).not('firmado_at', 'is', null).order('firmado_at', { ascending: false })
       .then(({ data }) => setFirmados((data as Consentimiento[]) ?? []));
-  }, [c.id, citas]);
+  }, [c.id, citas, conConsentimientos]);
 
   const pagado = citas.reduce((t, r) => t + r.entregado_cents, 0);
   const debe = citas.reduce((t, r) => t + (r.falta_cents ?? 0), 0);

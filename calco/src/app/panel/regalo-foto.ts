@@ -51,8 +51,9 @@ export async function fotoRegalo(estudio: Estudio, t: TarjetaRegalo): Promise<Fi
   texto('Código', P, 840, `500 28px ${SANS}`, '#a89fb5');
   texto(t.codigo, P, 905, `600 54px ui-monospace, Menlo, monospace`, '#f4eff6', { espacio: '8px' });
   texto(`Válida hasta el ${fecha(t.caduca)} · Enséñala al pagar tu tatuaje`, P, H - P, `500 28px ${SANS}`, '#a89fb5', { max: 760 });
-  texto(estudio.direccion, W - P, 850, `600 28px ${SANS}`, '#f4eff6', { align: 'right', max: 620 });
-  texto(`${estudio.telefono} · @${estudio.instagram}`, W - P, 905, `500 28px ${SANS}`, '#a89fb5', { align: 'right', max: 620 });
+  if (estudio.direccion) texto(estudio.direccion, W - P, 850, `600 28px ${SANS}`, '#f4eff6', { align: 'right', max: 620 });
+  const contacto = [estudio.telefono, estudio.instagram && `@${estudio.instagram}`].filter(Boolean).join(' · ');
+  if (contacto) texto(contacto, W - P, 905, `500 28px ${SANS}`, '#a89fb5', { align: 'right', max: 620 });
 
   const blob = await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!), 'image/png'));
   return new File([blob], `tarjeta-regalo-${t.codigo}.png`, { type: 'image/png' });

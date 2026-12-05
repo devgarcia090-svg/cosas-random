@@ -32,7 +32,20 @@ export function EstudioProvider({ children }: { children: React.ReactNode }) {
       </main>
     );
   }
-  return <Contexto.Provider value={estudio}>{children}</Contexto.Provider>;
+  return (
+    <Contexto.Provider value={estudio}>
+      <TituloDelEstudio nombre={estudio.nombre} />
+      {children}
+    </Contexto.Provider>
+  );
+}
+
+/** Al hidratar la pestaña vuelve al título genérico del layout: se le pone el del estudio (el de cada página se respeta). */
+function TituloDelEstudio({ nombre }: { nombre: string }) {
+  useEffect(() => {
+    if (document.title === 'Citas') document.title = nombre;
+  }, [nombre]);
+  return null;
 }
 
 /** El estudio, o null fuera de él (en /admin/). */
