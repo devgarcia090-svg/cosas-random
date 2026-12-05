@@ -468,6 +468,9 @@ select prueba('M82 exportar: reservas', jsonb_array_length(:'exportado'::jsonb -
 select prueba('M82 exportar: clientes', jsonb_array_length(:'exportado'::jsonb -> 'clientes'), 1);
 select prueba('M82 exportar: pagos', jsonb_array_length(:'exportado'::jsonb -> 'pagos'), 1);
 select prueba('M82 exportar: consentimientos (solo el firmado)', jsonb_array_length(:'exportado'::jsonb -> 'consentimientos'), 1);
+reset role;
+select prueba('M86 la exportación queda apuntada', (select count(*) from soporte_entradas where estudio_id = :'adios' and tipo = 'exportacion' and user_id = :u_super), 1::bigint);
+set role authenticated;
 select prueba('M82 exportar: subdominio', :'exportado'::jsonb -> 'estudio' ->> 'subdominio', 'adios');
 select prueba('M82 exportar: tatuadora (aunque el estudio está inactivo)',
   :'exportado'::jsonb -> 'estudio' -> 'tatuadores' -> 0 ->> 'nombre', 'Eva');
@@ -496,3 +499,23 @@ select prueba('M85 demo y «otro» con las mismas filas en ' || a.tabla,
 from antes a;
 select prueba('M85 demo y «otro» siguen', (select count(*) from estudios where id in (:demo, :otro)), 2::bigint);
 delete from auth.users where id in (:u_adios, :u_super2);
+
+-- ============================================ arreglos de la revisión (0027) ==
+-- M87: en soporte no se ven tokens vivos (se podría firmar o avisar con ellos).
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_resp, false) \g /dev/null
+select soporte_permitir(true) \g /dev/null
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select prueba('M87 control: sin entrada no ve nada', pg_temp.ve('reservas', 'estudio_id'), 'nada');
+select soporte_entrar(:demo) \g /dev/null
+select prueba('M87 control: el soporte ve consentimientos firmados', cuenta('select count(*) from consentimientos') <> '0', true);
+select prueba('M87 consentimientos sin firmar', cuenta('select count(*) from consentimientos where firmado_at is null'), '0');
+select prueba('M87 señales sin avisar', cuenta('select count(*) from senales where avisada_at is null and pago_id is null'), '0');
+-- M88: el superadmin no cambia tatuadores ni quita miembros a mano.
+select prueba('M88 update tatuadores', cuenta('with u as (update tatuadores set baja = current_date - 400 returning 1) select count(*) from u'), '0');
+select prueba('M88 delete miembros', cuenta('with d as (delete from miembros where rol = ''responsable'' returning 1) select count(*) from d'), '0');
+-- M89: la baja no puede ser anterior al alta.
+select prueba('M89 baja antes del alta', valor(format('select admin_tatuador_baja(%L, current_date - 400)', :leo)), 'error 22023');
+reset role;
+select prueba('M89 Leo sin baja', (select baja from tatuadores where id = :leo), null::date);
+update estudios set soporte_desde = null, soporte_hasta = null where id = :demo;

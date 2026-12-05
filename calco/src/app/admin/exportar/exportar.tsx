@@ -118,6 +118,7 @@ export function Exportar() {
               </button>
             ) : null}
           </div>
+          <p className="text-xs text-tenue">Cada exportación queda apuntada en el registro de soporte del estudio. No incluye las fotos ni las tarjetas regalo.</p>
           {hojas.length ? <p className="text-xs text-tenue">Salen debajo, una por página. En la ventana de impresión, elige «Guardar como PDF».</p> : null}
         </section>
 

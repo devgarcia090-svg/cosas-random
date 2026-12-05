@@ -10,7 +10,7 @@ agenda de Origin Tattoo Studio (`agenda-tatuajes/`), que se describe abajo.
 (0016–0020), la web y el panel leen el estudio del subdominio, ajustes y módulos
 del estudio para su responsable, y el Worker de subdominios.
 
-**Hecho (plan 2, panel de Calco, cuota y soporte; 0021–0026):**
+**Hecho (plan 2, panel de Calco, cuota y soporte; 0021–0027):**
 
 - **Panel de Calco** en `calco.app/admin/`, solo para la superadministración (tabla
   `superadmins`; nunca en el subdominio de un estudio): lista de estudios con su
@@ -24,11 +24,18 @@ del estudio para su responsable, y el Worker de subdominios.
 - **Permiso de soporte de 48 h:** lo da (y lo retira) la responsable en
   «Ajustes». Con él, la superadministración entra en el panel del estudio en
   **solo lectura**, y solo tras dejar su entrada en un registro que la responsable
-  ve. Si caduca o se retira, la siguiente consulta ya no devuelve nada.
+  ve. Si caduca o se retira, la siguiente consulta ya no devuelve nada. En
+  soporte no se ven los consentimientos sin firmar ni las señales sin avisar
+  (con su enlace se podría firmar o avisar).
 - **Exportar y borrar un estudio** (`/admin/exportar/?e=<id>`), solo desactivado:
   tres CSV (citas, clientes, pagos), los consentimientos firmados para imprimir o
   guardar en PDF, y el borrado de datos, fotos y cuentas tras escribir su
-  subdominio.
+  subdominio. Cada exportación queda apuntada en el registro de soporte del
+  estudio. No incluye fotos ni tarjetas regalo.
+- **Lo que la superadministración puede hacer sin permiso de soporte:** crear
+  estudios, tatuadores y cuentas (también en un estudio activo; la cuenta sale en
+  «Cuentas del estudio»), dar de baja tatuadores, desactivar, exportar y borrar
+  estudios. No escribe a mano en tablas de un estudio: todo va por funciones.
 - **Edge Function `cuentas`:** crea y quita cuentas de acceso (ver «Cuentas de
   acceso»).
 
@@ -294,6 +301,7 @@ datos. Su responsable cambia los datos, los textos legales y los módulos desde
    - `supabase/migrations/0024_permiso_de_soporte.sql` (permiso de soporte de 48 h con registro)
    - `supabase/migrations/0025_baja_de_estudio.sql` (exportar y borrar un estudio)
    - `supabase/migrations/0026_cuentas_con_tatuador_id.sql`
+   - `supabase/migrations/0027_arreglos_revision_plan2.sql` (soporte sin enlaces vivos, exportación apuntada)
    - `supabase/seed.sql` (estudios de prueba: «demo» con Ana y Leo, y «otro» con Rita)
 3. En **Authentication → Sign In / Providers**, desactiva **Allow new users to
    sign up**. Las cuentas las creas tú: así nadie más puede registrarse.

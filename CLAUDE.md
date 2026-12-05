@@ -24,6 +24,16 @@ Responde siempre en español.
 - Para explorar mucho código o investigar, usa un subagente y quédate con la conclusión.
 - No leas archivos enteros si basta con una parte; no repitas lo ya comprobado.
 
+## Ahorro de tokens (subagentes)
+
+- Subagentes con Sonnet para programar y revisar; Opus solo para lo delicado de
+  seguridad (permisos entre estudios, modo soporte, RLS).
+- Una sola revisión por tarea. Los arreglos los comprueba el agente principal con
+  las pruebas; se vuelve a revisar con subagente solo si hubo algo grave.
+- Varias tareas pequeñas en un mismo subagente.
+- Los cambios pequeños, directamente, sin subagentes.
+- Revisión final corta, centrada en aislamiento y soporte.
+
 ## Herramientas instaladas (`.claude/`)
 
 **Desarrollo** (obra/superpowers): `brainstorming` → `writing-plans` →

@@ -55,7 +55,7 @@ export function BandaSoporte({ hasta }: { hasta: string }) {
   );
 }
 
-type Entrada = { id: number; email: string; entrada: string };
+type Entrada = { id: number; email: string; entrada: string; tipo: 'soporte' | 'exportacion' };
 
 /** Responsable: da (48 h) o retira el permiso de soporte, y ve quién de Calco ha entrado. */
 export function PermisoSoporte() {
@@ -69,7 +69,7 @@ export function PermisoSoporte() {
     const sb = supabase();
     sb.from('estudios').select('soporte_hasta').eq('id', id).single()
       .then(({ data }) => setHasta((data as { soporte_hasta: string | null } | null)?.soporte_hasta ?? null));
-    sb.from('soporte_entradas').select('id, email, entrada').eq('estudio_id', id).order('entrada', { ascending: false })
+    sb.from('soporte_entradas').select('id, email, entrada, tipo').eq('estudio_id', id).order('entrada', { ascending: false })
       .then(({ data }) => setEntradas((data as Entrada[] | null) ?? []));
   }, [id]);
 
@@ -118,7 +118,7 @@ export function PermisoSoporte() {
           <ul className="flex flex-col divide-y divide-borde rounded-xl border border-borde text-sm">
             {entradas.map((e) => (
               <li key={e.id} className="flex flex-wrap justify-between gap-x-3 px-4 py-2.5">
-                <span className="min-w-0 break-all">{e.email}</span>
+                <span className="min-w-0 break-all">{e.email}{e.tipo === 'exportacion' ? ' · exportó los datos' : ''}</span>
                 <span className="text-tenue tabular-nums">
                   {new Date(e.entrada).toLocaleString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                 </span>

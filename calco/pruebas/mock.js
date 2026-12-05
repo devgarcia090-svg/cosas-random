@@ -133,7 +133,7 @@ http.createServer((q,r)=>{let body='';q.on('data',c=>body+=c);q.on('end',()=>{
  if(u.pathname==='/rest/v1/rpc/soporte_permitir'){if(!yo||!yo.responsable)return j({code:'42501',message:'Solo el responsable del estudio'},403);const si=JSON.parse(body).p_activar;
   SOPORTE.desde=si?new Date().toISOString():null;SOPORTE.hasta=si?new Date(Date.now()+48*3600e3).toISOString():null;apunta('SOPORTE PERMITE',body);return j(SOPORTE.hasta)}
  if(u.pathname==='/rest/v1/rpc/soporte_entrar'){const e=JSON.parse(body).p_estudio;if(!yo||!yo.superadmin||e!==D1||!SOPORTE.hasta||new Date(SOPORTE.hasta)<=new Date())return j(null);
-  SOPORTE.entradas.push({id:SOPORTE.entradas.length+1,estudio_id:D1,email:yo.email,entrada:new Date().toISOString()});apunta('SOPORTE ENTRA',yo.email);return j(SOPORTE.hasta)}
+  SOPORTE.entradas.push({id:SOPORTE.entradas.length+1,estudio_id:D1,email:yo.email,tipo:'soporte',entrada:new Date().toISOString()});apunta('SOPORTE ENTRA',yo.email);return j(SOPORTE.hasta)}
  if(u.pathname==='/rest/v1/rpc/soporte_vigente')return j(soporteVigente(yo,JSON.parse(body).p_estudio));
  if(u.pathname==='/rest/v1/soporte_entradas')return j(yo&&yo.responsable&&yo.estudio===D1?[...SOPORTE.entradas].reverse():[]);
  if(u.pathname==='/rest/v1/estudios'){if(q.method==='PATCH'){const e=Object.values(ESTUDIOS).find(e=>'eq.'+e.id===u.searchParams.get('id'));if(!yo||!yo.responsable||!e||e.id!==yo.estudio)return j([]);Object.assign(e,JSON.parse(body));apunta('ESTUDIO',q.method,body);return j(null,204)}const x=Object.values(ESTUDIOS).filter(e=>yo&&e.id===yo.estudio).map(e=>({...e,soporte_desde:e.id===D1?SOPORTE.desde:null,soporte_hasta:e.id===D1?SOPORTE.hasta:null}));return j((q.headers.accept||'').includes('vnd.pgrst.object')?x[0]||null:x)}
