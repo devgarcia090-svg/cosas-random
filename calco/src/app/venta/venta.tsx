@@ -25,6 +25,7 @@ const VENTAJAS = [
   ['Se acabó el ping-pong de mensajes', 'Tu cliente mira los huecos y pide cita solo, a cualquier hora. Tú no contestas «¿qué día tienes libre?» veinte veces.', 'Ahora: DMs y WhatsApp a todas horas'],
   ['Menos plantones', 'Pides la señal por Bizum antes de dar la cita por buena. Quien ha pagado la señal viene.', 'Ahora: huecos que se quedan vacíos'],
   ['El papeleo ya está hecho', 'El cliente firma el consentimiento en su móvil antes de llegar y queda guardado con su ficha. Sin papeles ni bolígrafos.', 'Ahora: folios que se pierden'],
+  ['El diseño de cada cliente, en su ficha', 'Su sesión de hoy y la de dentro de cinco meses, con sus fotos y notas, en la misma ficha. Lo buscas por nombre, no entre 50 diseños de la tablet.', 'Ahora: su diseño, perdido entre 50 más'],
   ['Todo el estudio, en cualquier móvil', 'Cada tatuador ve su agenda y recepción ve todas. Si se rompe o se pierde la tablet, no se pierde nada.', 'Ahora: una agenda atada a un solo iPad'],
 ] as const;
 
@@ -192,7 +193,7 @@ export function Venta() {
           </div>
           <ul className="grid gap-6 md:grid-cols-2">
             {VENTAJAS.map(([titulo, texto, antes], i) => (
-              <li key={titulo} className="rv flex flex-col gap-3 rounded-3xl border-2 border-[var(--tinta)] bg-white p-7 shadow-[6px_6px_0_var(--registro)] transition-transform hover:-translate-y-1" style={{ '--d': `${(i % 2) * 120}ms` } as React.CSSProperties}>
+              <li key={titulo} className="rv flex flex-col gap-3 rounded-3xl border-2 border-[var(--tinta)] bg-white p-7 shadow-[6px_6px_0_var(--registro)] md:odd:last:col-span-2 transition-transform hover:-translate-y-1" style={{ '--d': `${(i % 2) * 120}ms` } as React.CSSProperties}>
                 <p className="w-fit rounded-full bg-[var(--tinta)] px-3 py-1 text-xs font-bold text-[var(--papel)] line-through decoration-[var(--registro)] decoration-2">{antes}</p>
                 <h3 className="font-display text-2xl text-[var(--estarcido)]">{titulo}</h3>
                 <p className="text-lg">{texto}</p>
