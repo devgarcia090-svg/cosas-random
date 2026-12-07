@@ -236,6 +236,12 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   const esperada = `${prox.getFullYear()}-${String(prox.getMonth() + 1).padStart(2, '0')}-10`;
   ok('«Dar de baja» propone el fin del mes pagado (próximo día 10)', (await demo.locator('input[name=baja]').first().inputValue().catch(() => '')) === esperada);
   await demo.getByRole('button', { name: 'Cancelar' }).first().click().catch(() => {});
+  // Baja del estudio a fin de mes: un botón que llama a admin_estudio_baja con el próximo día 10.
+  p.once('dialog', (d) => d.accept());
+  await p.getByRole('button', { name: /Baja del estudio a fin de mes/ }).first().click().catch(() => {});
+  await p.waitForTimeout(600);
+  reg = await registro();
+  ok('«Baja del estudio a fin de mes» llama a admin_estudio_baja con el próximo día 10', reg.some((l) => l.startsWith('ADMIN admin_estudio_baja') && l.includes(`"p_baja":"${esperada}"`)));
   await demo.getByLabel('Subdominio').fill('otro').catch(() => {});
   await demo.getByRole('button', { name: 'Guardar cambios' }).click().catch(() => {});
   await demo.getByText('Ese subdominio ya lo usa otro estudio').waitFor({ timeout: 8000 }).catch(() => {});

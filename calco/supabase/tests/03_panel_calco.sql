@@ -585,3 +585,19 @@ select set_config('request.jwt.claim.sub', :u_leo, false) \g /dev/null
 select prueba('M96 otro tatuador no ve ni toca el diseño', (select count(*) from reservas where cliente = 'M96')::text, '0'::text);
 reset role;
 delete from reservas where cliente = 'M96';
+
+-- ============================== baja del estudio a fin de mes (0031) ==
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_leo, false) \g /dev/null
+select prueba('M97 un tatuador no da de baja el estudio', intenta(format('select admin_estudio_baja(%L, current_date + 30)', :otro)), 'error 42501');
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select prueba('M97 no vale una fecha pasada', intenta(format('select admin_estudio_baja(%L, current_date - 1)', :otro)), 'error 22023');
+select prueba('M97 da de baja a sus tatuadores', valor(format('select admin_estudio_baja(%L, current_date + 30)', :otro)), '1');
+reset role;
+select prueba('M97 queda la fecha de baja', (select baja from tatuadores where id = :rita)::text, (current_date + 30)::text);
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_super, false) \g /dev/null
+select prueba('M97 repetirla no cambia nada', valor(format('select admin_estudio_baja(%L, current_date + 30)', :otro)), '0');
+reset role;
+select prueba('M97 no toca otro estudio', (select count(*) from tatuadores where estudio_id = :demo and baja = current_date + 30)::text, '0'::text);
+update tatuadores set baja = null where id = :rita;

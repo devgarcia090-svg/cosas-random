@@ -116,6 +116,7 @@ http.createServer((q,r)=>{let body='';q.on('data',c=>body+=c);q.on('end',()=>{
   if(rpc==='admin_estudio_guardar'){if(AE.some(x=>x!==e&&x.subdominio===b.p_subdominio))return j({code:'23505',message:'duplicate key value violates unique constraint'},409);Object.assign(e,{subdominio:b.p_subdominio,activo:b.p_activo,notas:b.p_notas});return j(null)}
   if(rpc==='admin_crear_estudio'){const n={id:'e'+AE.length,...b.p_datos,activo:false,notas:null,created_at:new Date().toISOString(),soporte_hasta:null,tatuadores:[]};cuotaAE(n);AE.push(n);return j(n.id)}
   if(rpc==='admin_tatuador_alta'){const t={id:'t'+Date.now()+Math.random().toString(36).slice(2,6),nombre:b.p_nombre,slug:b.p_slug,alta:f(0),baja:null};e.tatuadores.push(t);cuotaAE(e);return j(t.id)}
+  if(rpc==='admin_estudio_baja'){const x=AE.find(x=>x.id===b.p_estudio);let n=0;if(x){for(const t of x.tatuadores){if(!t.baja||t.baja>b.p_baja){t.baja=b.p_baja;n++}}cuotaAE(x)}return j(n)}
   if(rpc==='admin_tatuador_baja'){for(const x of AE){const t=x.tatuadores.find(t=>t.id===b.p_tatuador);if(t){t.baja=b.p_baja;cuotaAE(x)}}return j(null)}
   return j(null)}
  if(u.pathname==='/functions/v1/cuentas'){if(!yo)return j({error:'Inicia sesión'},401);const b=JSON.parse(body);

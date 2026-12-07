@@ -121,6 +121,7 @@ function TarjetaEstudio({ e, onCambio }: { e: EstudioAdmin; onCambio: () => void
         {soporte ? <a href={enlaceSoporte} className={enlace}>Entrar en soporte</a> : null}
         <a href={`/admin/exportar/?e=${e.id}`} className={enlace}>Exportar y borrar</a>
       </div>
+      <BajaDelEstudio e={e} onCambio={onCambio} />
       {editando ? (
         <div className="flex flex-col gap-5 border-t border-borde pt-4">
           <DatosEstudio e={e} onCambio={onCambio} />
@@ -129,6 +130,34 @@ function TarjetaEstudio({ e, onCambio }: { e: EstudioAdmin; onCambio: () => void
         </div>
       ) : null}
     </article>
+  );
+}
+
+/** Baja de todo el estudio al vencer el mes pagado (contado desde el alta más antigua de sus tatuadores). */
+function BajaDelEstudio({ e, onCambio }: { e: EstudioAdmin; onCambio: () => void }) {
+  const [error, setError] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const vivos = e.tatuadores.filter((t) => !t.baja || t.baja > hoy());
+  if (!vivos.length) return null;
+  const dia = finDeCiclo(e.tatuadores.map((t) => t.alta).sort()[0]);
+
+  async function dar() {
+    if (!confirm(`¿Dar de baja a todo el estudio el ${fecha(dia)}? Hasta ese día seguirá funcionando.`)) return;
+    setOcupado(true);
+    setError('');
+    const { error } = await supabase().rpc('admin_estudio_baja', { p_estudio: e.id, p_baja: dia });
+    setOcupado(false);
+    if (error) return setError(errorRpc(error));
+    onCambio();
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <button type="button" onClick={dar} disabled={ocupado} className="self-start rounded-full border border-aviso/60 px-3 py-1.5 text-xs font-semibold text-aviso disabled:opacity-60">
+        {ocupado ? 'Dando de baja…' : `Baja del estudio a fin de mes (${fecha(dia)})`}
+      </button>
+      {error ? <p role="alert" className="text-xs text-aviso">{error}</p> : null}
+    </div>
   );
 }
 
