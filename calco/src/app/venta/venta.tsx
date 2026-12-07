@@ -21,6 +21,13 @@ const PASOS = [
   ['Llega listo', 'Firma el consentimiento desde su móvil y paga la señal por Bizum antes de venir.'],
 ] as const;
 
+const VENTAJAS = [
+  ['Se acabó el ping-pong de mensajes', 'Tu cliente mira los huecos y pide cita solo, a cualquier hora. Tú no contestas «¿qué día tienes libre?» veinte veces.', 'Ahora: DMs y WhatsApp a todas horas'],
+  ['Menos plantones', 'Pides la señal por Bizum antes de dar la cita por buena. Quien ha pagado la señal viene.', 'Ahora: huecos que se quedan vacíos'],
+  ['El papeleo ya está hecho', 'El cliente firma el consentimiento en su móvil antes de llegar y queda guardado con su ficha. Sin papeles ni bolígrafos.', 'Ahora: folios que se pierden'],
+  ['Todo el estudio, en cualquier móvil', 'Cada tatuador ve su agenda y recepción ve todas. Si se rompe o se pierde la tablet, no se pierde nada.', 'Ahora: una agenda atada a un solo iPad'],
+] as const;
+
 const INCLUYE = [
   ['Tu web de citas', 'En tu-estudio.calco.app, con tu logo, tus colores y tus tatuadores.'],
   ['Agenda por tatuador', 'Solicitudes, citas, horarios y días cerrados de cada uno, y la recepción ve todo.'],
@@ -154,7 +161,7 @@ export function Venta() {
               Tu agenda, <span className="registro text-[var(--estarcido)]">con tu marca</span>
             </h1>
             <p className="max-w-xl text-lg sm:text-xl">
-              Tus clientes piden cita en tu propia web. Tú decides la hora. Consentimiento, señal y cobros, todo en el móvil y en un solo sitio.
+              Deja de perseguir clientes por mensajes. Ellos piden cita en tu web, pagan la señal y firman el consentimiento. Tú solo confirmas.
             </p>
             <div className="flex flex-wrap gap-4">
               <Boton texto="Escríbenos por WhatsApp" />
@@ -177,6 +184,22 @@ export function Venta() {
             ))}
           </div>
         </div>
+
+        <section className="gutter mx-auto flex w-full max-w-6xl flex-col gap-10 pt-24" aria-labelledby="t-gana">
+          <div className="rv flex flex-col gap-3">
+            <h2 id="t-gana" className="font-display text-4xl sm:text-6xl">Lo que <span className="registro-suave">ganas</span> frente a la agenda del iPad</h2>
+            <p className="max-w-2xl text-lg">La agenda de papel o de iPad solo apunta citas. Calco además trabaja por ti mientras tatúas.</p>
+          </div>
+          <ul className="grid gap-6 md:grid-cols-2">
+            {VENTAJAS.map(([titulo, texto, antes], i) => (
+              <li key={titulo} className="rv flex flex-col gap-3 rounded-3xl border-2 border-[var(--tinta)] bg-white p-7 shadow-[6px_6px_0_var(--registro)] transition-transform hover:-translate-y-1" style={{ '--d': `${(i % 2) * 120}ms` } as React.CSSProperties}>
+                <p className="w-fit rounded-full bg-[var(--tinta)] px-3 py-1 text-xs font-bold text-[var(--papel)] line-through decoration-[var(--registro)] decoration-2">{antes}</p>
+                <h3 className="font-display text-2xl text-[var(--estarcido)]">{titulo}</h3>
+                <p className="text-lg">{texto}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
 
         <section className="gutter mx-auto flex w-full max-w-6xl flex-col gap-10 py-24" aria-labelledby="t-como">
           <h2 id="t-como" className="rv font-display text-4xl sm:text-6xl">Tres pasos y <span className="registro-suave">listo</span></h2>

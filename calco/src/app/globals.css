@@ -193,3 +193,13 @@ body {
 @media print {
   .regalo-escala { zoom: 1; margin: 12mm auto 0; width: max-content; }
 }
+
+/* Entrada de la app: el nombre del estudio aparece con sus colores y el telón se abre. */
+@keyframes entrada-telon { 0%, 70% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+@keyframes entrada-nombre { 0% { opacity: 0; transform: translateY(14px) scale(.96); letter-spacing: .3em; } 40% { opacity: 1; transform: none; letter-spacing: .08em; } 100% { opacity: 1; transform: scale(1.04); } }
+@keyframes entrada-linea { 0% { transform: scaleX(0); } 55% { transform: scaleX(1); } 100% { transform: scaleX(1); } }
+.entrada { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; background: var(--color-noche); pointer-events: none; animation: entrada-telon 1.5s ease-in-out forwards; }
+.entrada-nombre { font-family: var(--font-display, inherit); font-size: clamp(1.75rem, 8vw, 3rem); text-transform: uppercase; text-align: center; padding-inline: 1.5rem; animation: entrada-nombre 1.4s cubic-bezier(.2, .8, .2, 1) forwards; }
+.entrada-linea { height: 3px; width: min(14rem, 50vw); border-radius: 2px; transform-origin: left; background: linear-gradient(90deg, var(--e1), var(--e2)); animation: entrada-linea 1.2s ease-out forwards; }
+.entrada-logo { max-height: 5rem; max-width: 60vw; animation: entrada-nombre 1.4s cubic-bezier(.2, .8, .2, 1) forwards; }
+@media (prefers-reduced-motion: reduce) { .entrada { display: none; } }

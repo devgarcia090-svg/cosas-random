@@ -1,4 +1,5 @@
 'use client';
+/* eslint-disable @next/next/no-img-element */
 
 import { createContext, useContext, useEffect, useState } from 'react';
 import { cargarEstudio, type Estudio } from '@/lib/estudio';
@@ -36,8 +37,29 @@ export function EstudioProvider({ children }: { children: React.ReactNode }) {
   return (
     <Contexto.Provider value={estudio}>
       <TituloDelEstudio nombre={estudio.nombre} />
+      <Entrada estudio={estudio} />
       {children}
     </Contexto.Provider>
+  );
+}
+
+/** Animación de entrada: una vez por pestaña, con el logo o el nombre y los colores del estudio. */
+function Entrada({ estudio }: { estudio: Estudio }) {
+  const [ver, setVer] = useState(false);
+  useEffect(() => {
+    if (sessionStorage.getItem('entrada')) return;
+    sessionStorage.setItem('entrada', '1');
+    const t = setTimeout(() => setVer(false), 1600);
+    void Promise.resolve().then(() => setVer(true));
+    return () => clearTimeout(t);
+  }, []);
+  if (!ver) return null;
+  const e = { '--e1': estudio.color_principal || 'var(--color-lavanda)', '--e2': estudio.color_secundario || 'var(--color-naranja)' } as React.CSSProperties;
+  return (
+    <div className="entrada" style={e} aria-hidden>
+      {estudio.logo ? <img src={estudio.logo} alt="" className="entrada-logo" /> : <p className="entrada-nombre">{estudio.nombre}</p>}
+      <span className="entrada-linea" />
+    </div>
   );
 }
 
