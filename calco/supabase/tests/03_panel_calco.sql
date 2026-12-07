@@ -573,3 +573,15 @@ select prueba('M95 logo sin esquema', intenta($$update estudios set logo = '/log
 select prueba('M95 logo https', intenta($$update estudios set logo = 'https://cdn.x/logo.png' where id = (select mi_estudio())$$), '1');
 reset role;
 update estudios set mapa = null, logo = null where id = :demo;
+
+-- ============================================ diseño en la ficha (0030) ==
+set role authenticated;
+select set_config('request.jwt.claim.sub', :u_ana, false) \g /dev/null
+insert into reservas (tatuador_id, fecha, inicio, fin, cliente) values (:ana, current_date + 50, '10:00', '11:00', 'M96');
+select prueba('M96 el tatuador guarda el diseño', intenta($$update reservas set fotos_diseno = array['a/d1.jpg'] where cliente = 'M96'$$), '1');
+select prueba('M96 el diseño queda guardado', (select fotos_diseno from reservas where cliente = 'M96')::text, '{a/d1.jpg}'::text);
+select prueba('M96 máximo 6 diseños', intenta($$update reservas set fotos_diseno = array['1','2','3','4','5','6','7'] where cliente = 'M96'$$), 'error 23514');
+select set_config('request.jwt.claim.sub', :u_leo, false) \g /dev/null
+select prueba('M96 otro tatuador no ve ni toca el diseño', (select count(*) from reservas where cliente = 'M96')::text, '0'::text);
+reset role;
+delete from reservas where cliente = 'M96';

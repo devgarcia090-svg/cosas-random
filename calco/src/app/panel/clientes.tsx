@@ -202,6 +202,7 @@ function Ficha({ c, citas, yo, publicar, onVolver, onCambio }: {
                   <FotosReferencia rutas={r.fotos} />
                 </div>
               ) : null}
+              <FotosTrabajo r={r} campo="fotos_diseno" titulo="Diseño" boton="+ Añadir diseño" alt="Diseño del tatuaje" onCambio={onCambio} />
               <FotosTrabajo r={r} publicar={publicar} onCambio={onCambio} />
               <AccionesPago r={r} onHecho={onCambio} />
               <HistorialPagos key={`${r.id}-${r.entregado_cents}`} r={r} tatuador={yo} onCambio={onCambio} />
@@ -234,20 +235,20 @@ function Dato({ titulo, valor, tono = '' }: { titulo: string; valor: string; ton
   );
 }
 
-/** Fotos del tatuaje terminado (hasta 6 por cita), privadas como las de referencia. */
-function FotosTrabajo({ r, publicar, onCambio }: { r: Reserva; publicar: boolean; onCambio: () => void }) {
+/** Fotos del tatuaje terminado o del diseño (hasta 6 por cita cada una), privadas como las de referencia. */
+function FotosTrabajo({ r, publicar = false, campo = 'fotos_final', titulo = 'Trabajo terminado', boton = '+ Añadir foto del tatuaje', alt = 'Foto del tatuaje', onCambio }: { r: Reserva; publicar?: boolean; campo?: 'fotos_final' | 'fotos_diseno'; titulo?: string; boton?: string; alt?: string; onCambio: () => void }) {
   const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState('');
   const { id: estudioId } = useEstudio();
   const soloLectura = useContext(SoloLectura);
-  const fotos = r.fotos_final ?? [];
+  const fotos = r[campo] ?? [];
 
   async function subir(archivos: File[]) {
     setSubiendo(true);
     setError('');
     try {
       const rutas = await subirFotos(estudioId, r.tatuador_id, archivos.slice(0, 6 - fotos.length));
-      const { error } = await supabase().from('reservas').update({ fotos_final: [...fotos, ...rutas] }).eq('id', r.id);
+      const { error } = await supabase().from('reservas').update({ [campo]: [...fotos, ...rutas] }).eq('id', r.id);
       if (error) throw error;
       onCambio();
     } catch {
@@ -259,14 +260,14 @@ function FotosTrabajo({ r, publicar, onCambio }: { r: Reserva; publicar: boolean
   if (soloLectura && !fotos.length) return null;
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-xs text-tenue">Trabajo terminado</span>
-      <FotosReferencia rutas={fotos} nombre="Foto del tatuaje" />
+      <span className="text-xs text-tenue">{titulo}</span>
+      <FotosReferencia rutas={fotos} nombre={alt} />
       {publicar && !soloLectura ? <PublicarFotos r={r} /> : null}
       {fotos.length < 6 && !soloLectura ? (
         <label className="cursor-pointer self-start rounded-xl border border-dashed border-tenue px-3 py-2 text-xs text-tenue hover:border-texto">
-          {subiendo ? 'Subiendo…' : '+ Añadir foto del tatuaje'}
+          {subiendo ? 'Subiendo…' : boton}
           <input
-            id={`final-${r.id}`}
+            id={`${campo}-${r.id}`}
             type="file"
             accept="image/*"
             multiple

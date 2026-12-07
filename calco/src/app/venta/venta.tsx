@@ -25,7 +25,7 @@ const VENTAJAS = [
   ['Se acabó el ping-pong de mensajes', 'Tu cliente mira los huecos y pide cita solo, a cualquier hora. Tú no contestas «¿qué día tienes libre?» veinte veces.', 'Ahora: DMs y WhatsApp a todas horas'],
   ['Menos plantones', 'Pides la señal por Bizum antes de dar la cita por buena. Quien ha pagado la señal viene.', 'Ahora: huecos que se quedan vacíos'],
   ['El papeleo ya está hecho', 'El cliente firma el consentimiento en su móvil antes de llegar y queda guardado con su ficha. Sin papeles ni bolígrafos.', 'Ahora: folios que se pierden'],
-  ['El diseño de cada cliente, en su ficha', 'Su sesión de hoy y la de dentro de cinco meses, con sus fotos y notas, en la misma ficha. Lo buscas por nombre, no entre 50 diseños de la tablet.', 'Ahora: su diseño, perdido entre 50 más'],
+  ['El diseño de cada cliente, en su ficha', 'Sube el diseño a la ficha del cliente. Cuando vuelva a los cinco meses, su diseño, sus fotos y sus notas están ahí. Lo buscas por nombre, no entre 50 diseños de la tablet.', 'Ahora: su diseño, perdido entre 50 más'],
   ['Todo el estudio, en cualquier móvil', 'Cada tatuador ve su agenda y recepción ve todas. Si se rompe o se pierde la tablet, no se pierde nada.', 'Ahora: una agenda atada a un solo iPad'],
 ] as const;
 

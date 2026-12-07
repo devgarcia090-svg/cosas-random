@@ -15,6 +15,8 @@ export type Reserva = Ocupacion & {
   fotos?: string[];
   /** Fotos del tatuaje terminado. */
   fotos_final?: string[];
+  /** Diseño del tatuaje, subido por el tatuador. */
+  fotos_diseno?: string[];
   cliente_id?: string | null;
   /** Cuándo se mandaron los cuidados del tatuaje y cuándo se preguntó por la curación. */
   cuidados_at?: string | null;
