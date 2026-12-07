@@ -31,6 +31,13 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   ok('los destacados salen de la galería de demo', imgs.some((s) => s.includes('/galeria/00000000-0000-4000-8000-000000000d01/a/')));
   ok('sin fotos de otro estudio ni de public/trabajos', !imgs.some((s) => s.includes('000000000d02') || s.includes('/trabajos/')));
   await foto(p, 'portada');
+  // Dominio raíz sin estudio: la web de venta (no «Este estudio no está disponible»).
+  await p.goto(W + '/'); await p.waitForTimeout(1000);
+  t = await texto(p);
+  ok('el dominio raíz enseña la web de venta con el precio', t.includes('con tu marca') && t.includes('19 €') && t.includes('29 €'));
+  ok('la web de venta no dice «no disponible»', !t.includes('no está disponible'));
+  await foto(p, 'venta');
+  await p.goto(W + '/?estudio=demo'); await p.waitForTimeout(800);
 
   // 2) Estudio que no existe.
   await p.goto(W + '/?estudio=nada');
