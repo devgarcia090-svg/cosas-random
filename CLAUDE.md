@@ -24,6 +24,13 @@ Responde siempre en español.
 - Para explorar mucho código o investigar, usa un subagente y quédate con la conclusión.
 - No leas archivos enteros si basta con una parte; no repitas lo ya comprobado.
 
+## Aislamiento entre proyectos
+
+- Cada carpeta se despliega por separado y solo se reconstruye si cambian sus
+  archivos (tabla «Despliegues» del `README.md`). No mezcles cambios de dos
+  proyectos en un mismo commit y no toques `agenda-tatuajes/` (Origin, en
+  producción) desde trabajo de Calco.
+
 ## Ahorro de tokens (subagentes)
 
 - Subagentes con Sonnet para programar y revisar; Opus solo para lo delicado de
