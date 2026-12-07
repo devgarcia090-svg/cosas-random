@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { deIso, hoy } from '@/lib/fechas';
+import { deIso, hoy, iso } from '@/lib/fechas';
 import { supabase } from '@/lib/supabase';
 import { Claves } from '@/components/claves';
 import { crearCuenta, type Clave } from '@/lib/cuentas';
@@ -17,6 +17,17 @@ export type EstudioAdmin = {
 const formatoCuota = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
 const cuota = (cents: number) => formatoCuota.format(cents / 100);
 const fecha = (f: string) => deIso(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+/** Fin del mes ya pagado: el próximo día del mes en que se dio de alta (si fue el 31 y el mes es corto, el último día). */
+function finDeCiclo(alta: string) {
+  const dia = deIso(alta).getDate();
+  const t = deIso(hoy());
+  for (let m = 0; m < 2; m++) {
+    const ultimo = new Date(t.getFullYear(), t.getMonth() + m + 1, 0).getDate();
+    const c = new Date(t.getFullYear(), t.getMonth() + m, Math.min(dia, ultimo));
+    if (c > t) return iso(c);
+  }
+  return hoy();
+}
 const mesActual = () => hoy().slice(0, 7);
 
 /**
@@ -224,8 +235,9 @@ function Tatuadores({ e, onCambio, onClave }: { e: EstudioAdmin; onCambio: () =>
                 <form onSubmit={(ev) => baja(ev, x.id)} className="flex flex-wrap items-end gap-2">
                   <label className="flex flex-col gap-1 text-xs font-semibold">
                     Fecha de baja
-                    <input name="baja" type="date" required defaultValue={hoy()} className="campo" />
+                    <input name="baja" type="date" required defaultValue={finDeCiclo(x.alta)} className="campo" />
                   </label>
+                  <p className="basis-full text-xs text-tenue">Por defecto, al vencer el mes pagado ({fecha(finDeCiclo(x.alta))}). Cambia la fecha para otra.</p>
                   <button type="submit" disabled={ocupado} className="rounded-xl border border-aviso/60 px-3 py-2.5 text-sm font-semibold text-aviso disabled:opacity-60">
                     Confirmar la baja
                   </button>

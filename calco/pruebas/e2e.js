@@ -230,6 +230,12 @@ const registro = () => fetch(W + '/__registro').then((r) => r.json());
   ok('y el total del mes: 48,00 €', t.includes('48,00 €'));
   const demo = p.getByRole('article', { name: 'Estudio Demo' });
   await demo.getByRole('button', { name: 'Editar', exact: true }).click().catch(() => {});
+  // Baja a mes vencido: la fecha propuesta es el próximo día 10 (Ana se dio de alta un día 10).
+  await demo.getByRole('button', { name: 'Dar de baja' }).first().click().catch(() => {});
+  const hoyD = new Date(); const prox = new Date(hoyD.getFullYear(), hoyD.getMonth() + (hoyD.getDate() >= 10 ? 1 : 0), 10);
+  const esperada = `${prox.getFullYear()}-${String(prox.getMonth() + 1).padStart(2, '0')}-10`;
+  ok('«Dar de baja» propone el fin del mes pagado (próximo día 10)', (await demo.locator('input[name=baja]').first().inputValue().catch(() => '')) === esperada);
+  await demo.getByRole('button', { name: 'Cancelar' }).first().click().catch(() => {});
   await demo.getByLabel('Subdominio').fill('otro').catch(() => {});
   await demo.getByRole('button', { name: 'Guardar cambios' }).click().catch(() => {});
   await demo.getByText('Ese subdominio ya lo usa otro estudio').waitFor({ timeout: 8000 }).catch(() => {});
