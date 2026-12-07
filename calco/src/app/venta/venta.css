@@ -1,0 +1,50 @@
+/* Web de venta de Calco: el papel de calco. Papel frío, tinta violeta de estarcido y tinta negra. */
+.venta {
+  --papel: #eeedf7;
+  --tinta: #14102b;
+  --estarcido: #4b30ee;
+  --estarcido-hondo: #2a1a9e;
+  --registro: #ff5ca1;
+  background: var(--papel);
+  color: var(--tinta);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+}
+html:has(.venta) body { background: var(--papel); }
+html:has(.venta) { color-scheme: light; }
+.venta :focus-visible { outline: 3px solid var(--registro); outline-offset: 3px; }
+
+/* Título mal registrado: la segunda pasada de tinta cae un poco desplazada. */
+.venta .registro { text-shadow: 3px 3px 0 var(--registro); }
+.venta .registro-suave { text-shadow: 2px 2px 0 color-mix(in srgb, var(--registro) 70%, transparent); }
+
+/* Troquelado: borde de puntos, como el contorno de un estarcido. */
+.venta .troquel { border: 2px dashed currentColor; }
+
+/* Aparecer al hacer scroll (solo si hay JS: sin él, todo se ve). */
+.venta-js .rv { opacity: 0; transform: translateY(28px); transition: opacity .7s cubic-bezier(.2, .7, .2, 1), transform .7s cubic-bezier(.2, .7, .2, 1); transition-delay: var(--d, 0ms); }
+.venta-js .rv.on { opacity: 1; transform: none; }
+
+/* Banda de módulos */
+@keyframes banda { to { transform: translateX(-50%); } }
+.venta .banda { display: flex; width: max-content; animation: banda 38s linear infinite; }
+.venta .banda:hover { animation-play-state: paused; }
+
+/* El número del precio salta al cambiar. */
+@keyframes salto { 0% { transform: translateY(14px) scale(.96); opacity: .2; } 100% { transform: none; opacity: 1; } }
+.venta .salto { animation: salto .35s cubic-bezier(.2, .8, .2, 1); }
+
+/* Móvil del probador: el nombre aparece letra a letra al escribir. */
+@keyframes pulso { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--registro) 60%, transparent); } 50% { box-shadow: 0 0 0 10px transparent; } }
+.venta .pulso { animation: pulso 2.4s ease-out infinite; }
+
+/* Control deslizante */
+.venta input[type='range'] { accent-color: var(--registro); width: 100%; height: 2rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .venta-js .rv { opacity: 1; transform: none; transition: none; }
+  .venta .banda, .venta .salto, .venta .pulso { animation: none; }
+  .venta .banda { flex-wrap: wrap; width: auto; }
+}

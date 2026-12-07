@@ -1,6 +1,9 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import './venta.css';
+
 // Web de venta de Calco (dominio raíz). Contacto por WhatsApp con NEXT_PUBLIC_WHATSAPP (solo cifras,
 // con prefijo de país). Sin esa variable no sale el botón y el build no falla.
 
@@ -39,23 +42,85 @@ const PREGUNTAS = [
 ] as const;
 
 function Boton({ texto, claro = false }: { texto: string; claro?: boolean }) {
-  const base = 'inline-flex min-h-12 items-center justify-center rounded-xl px-6 py-3 font-semibold';
+  const base = 'inline-flex min-h-12 items-center justify-center rounded-full px-7 py-3 font-bold transition-transform hover:-translate-y-0.5 active:translate-y-0';
   if (!ENLACE) return null;
   return (
-    <a href={ENLACE} target="_blank" rel="noreferrer" className={claro ? `${base} border border-borde hover:border-tenue` : `${base} atardecer text-noche`}>
+    <a href={ENLACE} target="_blank" rel="noreferrer" className={claro ? `${base} border-2 border-[var(--tinta)] hover:bg-[var(--tinta)] hover:text-[var(--papel)]` : `${base} bg-[var(--estarcido)] text-white shadow-[4px_4px_0_var(--registro)] hover:shadow-[6px_6px_0_var(--registro)]`}>
       {texto}
     </a>
   );
 }
 
-function Movil({ src, titulo }: { src: string; titulo: string }) {
+const MENOS_MOVIMIENTO = '(prefers-reduced-motion: reduce)';
+const sinMovimiento = () => matchMedia(MENOS_MOVIMIENTO).matches;
+function alCambiar(cb: () => void) {
+  const m = matchMedia(MENOS_MOVIMIENTO);
+  m.addEventListener('change', cb);
+  return () => m.removeEventListener('change', cb);
+}
+
+/** El móvil de la portada: vídeo corto de la app en bucle (solo la imagen si el visitante pide menos movimiento). */
+function MovilConVideo() {
+  const quieto = useSyncExternalStore(alCambiar, sinMovimiento, () => true);
   return (
-    <figure className="flex w-56 shrink-0 snap-center flex-col gap-3 sm:w-auto">
-      <div className="overflow-hidden rounded-[1.6rem] border border-borde bg-superficie p-1.5">
-        <img src={src} alt={titulo} width={390} height={780} loading="lazy" className="aspect-[390/780] w-full rounded-[1.2rem] object-cover object-top" />
+    <div className="w-64 shrink-0 overflow-hidden rounded-[2.2rem] border-4 border-[var(--tinta)] bg-[var(--tinta)] p-1.5 shadow-[10px_10px_0_var(--registro)] sm:w-72 lg:w-80">
+      {quieto ? (
+        <img src="/venta/app-poster.jpg" alt="La app de Calco en un móvil: la web de citas, el consentimiento y el panel" width={540} height={1080} className="aspect-[1/2] w-full rounded-[1.5rem] object-cover" />
+      ) : (
+        <video autoPlay muted loop playsInline preload="metadata" poster="/venta/app-poster.jpg" aria-label="La app de Calco en un móvil: la web de citas, el consentimiento y el panel" width={540} height={1080} className="aspect-[1/2] w-full rounded-[1.5rem] object-cover">
+          <source src="/venta/app.webm" type="video/webm" />
+          <source src="/venta/app.mp4" type="video/mp4" />
+        </video>
+      )}
+    </div>
+  );
+}
+
+/** Aparece al hacer scroll y mueve el foco de luz de las tarjetas con el puntero. */
+function useEfectos() {
+  const raiz = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = raiz.current;
+    if (!el) return;
+    el.classList.add('venta-js');
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); } }), { threshold: 0.15 });
+    el.querySelectorAll('.rv').forEach((n) => io.observe(n));
+    return () => io.disconnect();
+  }, []);
+  return raiz;
+}
+
+function foco(e: React.PointerEvent<HTMLElement>) {
+  const r = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`);
+  e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`);
+}
+
+function inclinar(e: React.PointerEvent<HTMLElement>) {
+  if (sinMovimiento()) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width - 0.5;
+  const y = (e.clientY - r.top) / r.height - 0.5;
+  e.currentTarget.style.transform = `perspective(900px) rotateY(${x * 14}deg) rotateX(${-y * 10}deg)`;
+}
+const enderezar = (e: React.PointerEvent<HTMLElement>) => { e.currentTarget.style.transform = ''; };
+
+function Probador() {
+  const [n, setN] = useState(2);
+  return (
+    <div className="flex flex-col gap-6">
+      <label htmlFor="n-tat" className="font-semibold">¿Cuántos tatuadores trabajáis?</label>
+      <div className="flex items-end gap-4">
+        <span className="font-display text-6xl leading-none sm:text-8xl">{n}</span>
+        <span className="pb-2 text-white/70">{n === 1 ? 'tatuador' : 'tatuadores'}</span>
       </div>
-      <figcaption className="text-center text-sm text-tenue">{titulo}</figcaption>
-    </figure>
+      <input id="n-tat" type="range" min={1} max={10} value={n} onChange={(e) => setN(Number(e.target.value))} />
+      <p key={n} className="salto font-display text-5xl sm:text-7xl">
+        <span className="registro-suave">{precio(n)} €</span>
+        <span className="text-lg text-white/70 sm:text-2xl"> /mes</span>
+      </p>
+      <p className="text-sm text-white/70">Sin IVA. 19 € el primero y 10 € cada uno más.</p>
+    </div>
   );
 }
 
@@ -70,114 +135,137 @@ const software = {
 };
 
 export function Venta() {
+  const raiz = useEfectos();
+  const banda = INCLUYE.map(([t]) => t);
   return (
-    <>
+    <div ref={raiz} className="venta">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(software).replace(/</g, '\\u003c') }} />
 
-      <header className="gutter mx-auto flex w-full max-w-5xl items-center justify-between gap-3 py-4">
-        <span className="font-display text-lg tracking-wide uppercase">Calco</span>
+      <header className="gutter mx-auto flex w-full max-w-6xl items-center justify-between gap-3 py-4">
+        <span className="font-display text-xl tracking-wide uppercase registro-suave">Calco</span>
         <Boton texto="Escríbenos por WhatsApp" claro />
       </header>
 
-      <main className="gutter mx-auto flex w-full max-w-5xl flex-col gap-20 pt-8 pb-16 sm:gap-28 sm:pt-16">
-        <section className="flex flex-col gap-6" aria-labelledby="t-hero">
-          <p className="text-xs font-semibold tracking-[0.3em] text-tenue uppercase">Para estudios de tatuaje</p>
-          <h1 id="t-hero" className="max-w-3xl font-display text-4xl leading-[1.08] sm:text-6xl">
-            La agenda de tu estudio, <span className="texto-atardecer">con tu marca</span>
-          </h1>
-          <p className="max-w-2xl text-lg text-tenue">
-            Tus clientes piden cita en tu propia web. Tú decides la hora y la duración. Consentimientos, señales y cobros, todo en el móvil.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Boton texto="Escríbenos por WhatsApp" />
-            <a href="#precio" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-borde px-6 py-3 font-semibold hover:border-tenue">
-              Ver el precio
-            </a>
+      <main className="flex w-full flex-col">
+        <section className="gutter mx-auto flex w-full max-w-6xl flex-col items-center gap-12 pt-8 pb-20 lg:flex-row lg:justify-between lg:pt-16" aria-labelledby="t-hero">
+          <div className="flex flex-col gap-7 lg:max-w-2xl">
+            <p className="w-fit -rotate-2 bg-[var(--tinta)] px-3 py-1 text-xs font-bold tracking-[0.25em] text-[var(--papel)] uppercase">Para estudios de tatuaje</p>
+            <h1 id="t-hero" className="font-display text-5xl leading-[1.02] sm:text-7xl lg:text-8xl">
+              Tu agenda, <span className="registro text-[var(--estarcido)]">con tu marca</span>
+            </h1>
+            <p className="max-w-xl text-lg sm:text-xl">
+              Tus clientes piden cita en tu propia web. Tú decides la hora. Consentimiento, señal y cobros, todo en el móvil y en un solo sitio.
+            </p>
+            <div className="flex flex-wrap gap-4">
+              <Boton texto="Escríbenos por WhatsApp" />
+              <a href="#precio" className="inline-flex min-h-12 items-center justify-center rounded-full border-2 border-[var(--tinta)] px-7 py-3 font-bold transition-transform hover:-translate-y-0.5 hover:bg-[var(--tinta)] hover:text-[var(--papel)]">
+                Calcula tu precio
+              </a>
+            </div>
+            <p className="max-w-md border-l-4 border-[var(--registro)] pl-4 text-sm">Nació en un estudio de tatuaje de verdad, donde se usa a diario. Cada pantalla está pensada para el día a día de un estudio.</p>
+          </div>
+          <div className="rv relative" onPointerMove={inclinar} onPointerLeave={enderezar} style={{ transition: 'transform .15s ease-out' }}>
+            <span aria-hidden className="troquel absolute -top-6 -left-6 hidden h-full w-full rounded-[2.5rem] text-[var(--estarcido)] sm:block" />
+            <MovilConVideo />
           </div>
         </section>
 
-        <section className="flex flex-col gap-8" aria-labelledby="t-como">
-          <h2 id="t-como" className="font-display text-2xl sm:text-3xl">Cómo funciona</h2>
-          <ol className="grid gap-4 sm:grid-cols-3">
+        <div className="overflow-hidden border-y-2 border-[var(--tinta)] bg-[var(--estarcido)] py-3 text-white" aria-hidden>
+          <div className="banda">
+            {[...banda, ...banda, ...banda, ...banda].map((t, i) => (
+              <span key={i} className="mx-6 font-display text-lg whitespace-nowrap uppercase">{t} <span className="text-[var(--registro)]">✦</span></span>
+            ))}
+          </div>
+        </div>
+
+        <section className="gutter mx-auto flex w-full max-w-6xl flex-col gap-10 py-24" aria-labelledby="t-como">
+          <h2 id="t-como" className="rv font-display text-4xl sm:text-6xl">Tres pasos y <span className="registro-suave">listo</span></h2>
+          <ol className="grid gap-6 md:grid-cols-3">
             {PASOS.map(([titulo, texto], i) => (
-              <li key={titulo} className="flex flex-col gap-2 rounded-2xl border border-borde bg-superficie p-5">
-                <span className="font-display text-3xl texto-atardecer">{i + 1}</span>
-                <h3 className="font-semibold">{titulo}</h3>
-                <p className="text-sm text-tenue">{texto}</p>
+              <li key={titulo} className="rv relative flex flex-col gap-3 rounded-3xl border-2 border-[var(--tinta)] bg-white p-7 shadow-[6px_6px_0_var(--tinta)] transition-transform hover:-translate-y-1 hover:-rotate-1" style={{ '--d': `${i * 120}ms` } as React.CSSProperties}>
+                <span className="font-display text-7xl leading-none text-[var(--estarcido)] registro-suave">{i + 1}</span>
+                <h3 className="text-xl font-bold">{titulo}</h3>
+                <p>{texto}</p>
               </li>
             ))}
           </ol>
         </section>
 
-        <section className="flex flex-col gap-6" aria-labelledby="t-capturas">
-          <h2 id="t-capturas" className="font-display text-2xl sm:text-3xl">Así se ve</h2>
-          <div className="-mx-4 flex snap-x gap-5 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
-            <Movil src="/venta/web-citas.jpg" titulo="La web que ve tu cliente" />
-            <Movil src="/venta/panel.jpg" titulo="Tu panel de citas" />
-            <Movil src="/venta/consentimiento.jpg" titulo="El consentimiento en su móvil" />
+        <section className="overflow-hidden bg-[var(--tinta)] py-24 text-[var(--papel)]" aria-labelledby="t-capturas">
+          <div className="gutter mx-auto flex w-full max-w-6xl flex-col gap-10">
+            <h2 id="t-capturas" className="rv font-display text-4xl sm:text-6xl">Así se ve <span className="text-[var(--registro)]">por dentro</span></h2>
+            <div className="-mx-4 flex snap-x gap-6 overflow-x-auto px-4 pb-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
+              {[['/venta/web-citas.jpg', 'La web que ve tu cliente', '-rotate-2'], ['/venta/panel.jpg', 'Tu panel de citas', 'sm:translate-y-8'], ['/venta/consentimiento.jpg', 'El consentimiento en su móvil', 'rotate-2']].map(([src, t, c], i) => (
+                <figure key={src} className={`rv flex w-60 shrink-0 snap-center flex-col gap-4 transition-transform duration-300 hover:rotate-0 hover:scale-105 sm:w-auto ${c}`} style={{ '--d': `${i * 120}ms` } as React.CSSProperties}>
+                  <div className="overflow-hidden rounded-[1.8rem] border-4 border-[var(--papel)] bg-[var(--papel)]">
+                    <img src={src} alt={t} width={390} height={780} loading="lazy" className="aspect-[390/780] w-full object-cover object-top" />
+                  </div>
+                  <figcaption className="text-center text-sm text-white/70">{t}</figcaption>
+                </figure>
+              ))}
+            </div>
+            <p className="text-sm text-white/60">Capturas de un estudio de demostración.</p>
           </div>
-          <p className="text-sm text-tenue">Capturas de un estudio de demostración.</p>
         </section>
 
-        <section className="flex flex-col gap-8" aria-labelledby="t-incluye">
-          <div className="flex flex-col gap-2">
-            <h2 id="t-incluye" className="font-display text-2xl sm:text-3xl">Lo que incluye</h2>
-            <p className="text-tenue">Todo viene en el mismo precio. Lo que no uses, lo apagas.</p>
+        <section className="gutter mx-auto flex w-full max-w-6xl flex-col gap-10 py-24" aria-labelledby="t-incluye">
+          <div className="rv flex flex-col gap-3">
+            <h2 id="t-incluye" className="font-display text-4xl sm:text-6xl">Todo en <span className="registro-suave">el mismo precio</span></h2>
+            <p className="text-lg">Lo que no uses, lo apagas.</p>
           </div>
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {INCLUYE.map(([titulo, texto]) => (
-              <li key={titulo} className="flex flex-col gap-1 rounded-2xl border border-borde bg-superficie p-4">
-                <h3 className="font-semibold">{titulo}</h3>
-                <p className="text-sm text-tenue">{texto}</p>
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {INCLUYE.map(([titulo, texto], i) => (
+              <li key={titulo} onPointerMove={foco} className="rv group relative flex flex-col gap-2 overflow-hidden rounded-3xl border-2 border-[var(--tinta)] bg-white p-5 transition-transform hover:-translate-y-1" style={{ '--d': `${(i % 4) * 80}ms` } as React.CSSProperties}>
+                <span aria-hidden className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100" style={{ background: 'radial-gradient(220px circle at var(--mx,50%) var(--my,50%), color-mix(in srgb, var(--estarcido) 22%, transparent), transparent 70%)' }} />
+                <span className="relative font-display text-sm text-[var(--estarcido)]">{String(i + 1).padStart(2, '0')}</span>
+                <h3 className="relative text-lg font-bold">{titulo}</h3>
+                <p className="relative text-sm">{texto}</p>
               </li>
             ))}
           </ul>
         </section>
 
-        <section id="precio" className="flex scroll-mt-6 flex-col gap-6" aria-labelledby="t-precio">
-          <h2 id="t-precio" className="font-display text-2xl sm:text-3xl">Precio</h2>
-          <div className="flex flex-col gap-6 rounded-2xl border border-borde bg-superficie p-6 sm:p-8">
-            <p className="font-display text-4xl sm:text-5xl">
-              <span className="texto-atardecer">19 €</span> <span className="text-xl text-tenue">al mes por el primer tatuador</span>
-            </p>
-            <p className="text-tenue">
-              Cada tatuador más suma <b className="text-texto">10 € al mes</b>. Precios sin IVA. Se cuenta cada tatuador que ha estado de alta en el mes.
-            </p>
-            <table className="w-full max-w-md text-left text-sm">
-              <caption className="sr-only">Precio mensual según el número de tatuadores</caption>
-              <thead className="text-tenue">
-                <tr><th className="pb-2 font-medium">Tatuadores</th><th className="pb-2 text-right font-medium">Al mes, sin IVA</th></tr>
-              </thead>
-              <tbody className="divide-y divide-borde">
-                {[1, 2, 3, 5].map((n) => (
-                  <tr key={n}><td className="py-2">{n}</td><td className="py-2 text-right tabular-nums">{precio(n)} €</td></tr>
-                ))}
-              </tbody>
-            </table>
-            <div><Boton texto="Pedir el alta por WhatsApp" /></div>
+        <section id="precio" className="scroll-mt-6 bg-[var(--estarcido)] py-24 text-white" aria-labelledby="t-precio">
+          <div className="gutter mx-auto grid w-full max-w-6xl gap-12 lg:grid-cols-2 lg:items-center">
+            <div className="rv flex flex-col gap-5">
+              <h2 id="t-precio" className="font-display text-4xl sm:text-6xl">Pagas por <span className="registro">tatuador</span></h2>
+              <p className="text-lg">Sin permanencia ni letra pequeña. Mueve la barra y mira lo que te costaría.</p>
+              <p className="text-sm text-white/80">Se cuenta cada tatuador que ha estado de alta en el mes. Se cobra cada mes por transferencia o Bizum, con factura.</p>
+              <div className="mt-2"><Boton texto="Pedir el alta por WhatsApp" claro /></div>
+            </div>
+            <div className="rv troquel rounded-3xl bg-[var(--tinta)] p-7 text-white sm:p-10" style={{ '--d': '120ms' } as React.CSSProperties}>
+              <Probador />
+            </div>
           </div>
         </section>
 
-        <section className="flex flex-col gap-6" aria-labelledby="t-faq">
-          <h2 id="t-faq" className="font-display text-2xl sm:text-3xl">Preguntas</h2>
-          <div className="flex flex-col divide-y divide-borde rounded-2xl border border-borde">
+        <section className="gutter mx-auto flex w-full max-w-4xl flex-col gap-8 py-24" aria-labelledby="t-faq">
+          <h2 id="t-faq" className="rv font-display text-4xl sm:text-6xl">Preguntas</h2>
+          <div className="flex flex-col gap-3">
             {PREGUNTAS.map(([p, r]) => (
-              <details key={p} className="group px-5 py-4">
-                <summary className="flex min-h-8 list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">
+              <details key={p} className="rv group rounded-2xl border-2 border-[var(--tinta)] bg-white px-5 py-4 open:shadow-[5px_5px_0_var(--registro)]">
+                <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-4 font-bold [&::-webkit-details-marker]:hidden">
                   {p}
-                  <span aria-hidden className="text-tenue transition-transform group-open:rotate-45">+</span>
+                  <span aria-hidden className="text-2xl text-[var(--estarcido)] transition-transform group-open:rotate-45">+</span>
                 </summary>
-                <p className="pt-3 text-sm text-tenue">{r}</p>
+                <p className="pt-3">{r}</p>
               </details>
             ))}
           </div>
         </section>
+
+        <section className="bg-[var(--tinta)] py-20 text-center text-[var(--papel)]">
+          <div className="gutter mx-auto flex max-w-3xl flex-col items-center gap-6">
+            <p className="rv font-display text-4xl sm:text-6xl">Tu estudio, <span className="text-[var(--registro)]">con tu marca</span>.</p>
+            <div className="rv"><Boton texto="Escríbenos por WhatsApp" /></div>
+          </div>
+        </section>
       </main>
 
-      <footer className="gutter mx-auto mt-auto flex w-full max-w-5xl flex-wrap gap-x-6 gap-y-2 border-t border-borde py-6 text-sm text-tenue">
+      <footer className="gutter mx-auto flex w-full max-w-6xl flex-wrap gap-x-6 gap-y-2 py-6 text-sm">
         <span className="font-display uppercase">Calco</span>
         <span>Agenda de citas para estudios de tatuaje</span>
       </footer>
-    </>
+    </div>
   );
 }
