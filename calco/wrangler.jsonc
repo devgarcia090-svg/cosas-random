@@ -1,0 +1,11 @@
+{
+  // Despliegue de la web de Calco (Workers Builds, carpeta raíz «calco»).
+  // Build: npm run build · Deploy: npx wrangler deploy
+  // El Worker de subdominios (worker/) es otro y se despliega aparte.
+  "name": "calco",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page"
+  }
+}
