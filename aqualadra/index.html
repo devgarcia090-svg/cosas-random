@@ -134,7 +134,7 @@
 
     <a class="btn btn--sm nav__cta" href="#reservar">
       <svg aria-hidden="true"><use href="#i-calendar"></use></svg>
-      Reservar cita
+      Pedir cita
     </a>
 
     <button class="nav__burger" id="burger" aria-expanded="false" aria-controls="drawer" aria-label="Abrir menú">
@@ -153,7 +153,7 @@
   <a href="#preguntas">Dudas</a>
   <a href="#contacto">Contacto</a>
   <a class="btn btn--block" href="#reservar">
-    <svg aria-hidden="true"><use href="#i-calendar"></use></svg> Reservar cita
+    <svg aria-hidden="true"><use href="#i-calendar"></use></svg> Pedir cita
   </a>
 </div>
 
@@ -182,7 +182,7 @@
       <div class="hero__actions">
         <a class="btn btn--lg btn--sand" href="#reservar">
           <svg aria-hidden="true"><use href="#i-calendar"></use></svg>
-          Reservar cita de peluquería
+          Pedir cita de peluquería
         </a>
         <a class="btn btn--lg btn--ghost" href="#autolavado">
           <svg aria-hidden="true"><use href="#i-drop"></use></svg>
@@ -270,7 +270,7 @@
           <li><svg aria-hidden="true"><use href="#i-check"></use></svg> También gatos</li>
         </ul>
         <a class="btn btn--block btn--sand" href="#reservar">
-          <svg aria-hidden="true"><use href="#i-calendar"></use></svg> Reservar cita
+          <svg aria-hidden="true"><use href="#i-calendar"></use></svg> Pedir cita
         </a>
       </article>
     </div>
@@ -483,12 +483,19 @@
 </section>
 
 <!-- ============ RESERVAS ============ -->
+<!-- RESERVAS CERRADAS TEMPORALMENTE.
+     Los textos de esta sección están escritos para "la cita se pide por
+     WhatsApp". Para volver a abrir el calendario hay que poner
+     reservasAbiertas: true en js/config.js Y devolver los textos de aquí
+     (el rótulo, el titular, la entradilla, los tres pasos, la etiqueta de
+     la barra y el <noscript>). En el historial de git están tal cual
+     estaban, en el commit que cerró las reservas. -->
 <section class="section section--sand" id="reservar">
   <div class="wrap">
     <div class="section-head reveal">
-      <p class="eyebrow">Reservas online</p>
-      <h2>Reserva cita en la peluquería canina</h2>
-      <p>La agenda es la de Erika. Mira los huecos libres, elige el que te venga bien y listo: te llega la confirmación al correo.</p>
+      <p class="eyebrow">Pedir cita</p>
+      <h2>Pide cita en la peluquería canina</h2>
+      <p>La agenda es la de Erika. Ahora mismo la lleva muy cargada, así que las citas las damos por WhatsApp: escríbenos y miramos contigo qué huecos quedan.</p>
     </div>
 
     <div class="booking">
@@ -505,19 +512,19 @@
         </div>
         <h3>Cómo va esto</h3>
         <ol class="booking__steps">
-          <li><b>1</b><span>Elige <strong>día y hora</strong> entre los huecos disponibles del calendario.</span></li>
-          <li><b>2</b><span>Déjanos tu <strong>nombre, teléfono</strong> y qué necesita tu peludo (raza, tamaño y si es baño, arreglo o corte).</span></li>
-          <li><b>3</b><span>Recibes la <strong>confirmación por email</strong> y nosotros lo apuntamos en la agenda.</span></li>
+          <li><b>1</b><span>Escríbenos por <strong>WhatsApp</strong> diciendo qué días te vienen bien.</span></li>
+          <li><b>2</b><span>Cuéntanos qué necesita tu peludo: <strong>raza, tamaño</strong> y si es baño, arreglo o corte.</span></li>
+          <li><b>3</b><span>Te decimos los <strong>huecos libres</strong> que quedan y cerramos la cita contigo.</span></li>
         </ol>
 
         <ul class="track__list">
-          <li><svg aria-hidden="true"><use href="#i-check"></use></svg> Puedes cambiarla o cancelarla desde el mismo email</li>
-          <li><svg aria-hidden="true"><use href="#i-check"></use></svg> Si tu perro es reactivo o tiene miedo, dínoslo al reservar</li>
+          <li><svg aria-hidden="true"><use href="#i-check"></use></svg> Si no podemos contestar al momento, te escribimos en cuanto podamos</li>
+          <li><svg aria-hidden="true"><use href="#i-check"></use></svg> Si tu perro es reactivo o tiene miedo, dínoslo al pedir la cita</li>
         </ul>
 
         <div class="booking__alt">
-          <p>¿Prefieres hablar con una persona? También te cogemos la cita por teléfono o WhatsApp.</p>
-          <a class="btn btn--wa btn--block" href="https://wa.me/34658284018?text=%C2%A1Hola%20AquaLadra!%20Quer%C3%ADa%20pedir%20cita%20para%20la%20peluquer%C3%ADa." target="_blank" rel="noopener">
+          <p>¿Prefieres hablar por teléfono? También te cogemos la cita llamando.</p>
+          <a class="btn btn--wa btn--block" href="https://wa.me/34658284018?text=%C2%A1Hola%20AquaLadra!%20Quer%C3%ADa%20saber%20qu%C3%A9%20disponibilidad%20hay%20para%20la%20peluquer%C3%ADa." target="_blank" rel="noopener">
             <svg aria-hidden="true"><use href="#i-wa"></use></svg> Escribir por WhatsApp
           </a>
           <a class="btn btn--ghost btn--block" href="tel:+34658284018" style="margin-top:.6rem">
@@ -528,16 +535,15 @@
 
       <div class="calendar-card reveal reveal-d1">
         <div class="calendar-card__bar">
-          <svg aria-hidden="true"><use href="#i-calendar"></use></svg>
-          La agenda de Erika
-          <span class="live"><i aria-hidden="true"></i> Disponibilidad real</span>
+          <svg aria-hidden="true"><use href="#i-wa"></use></svg>
+          Disponibilidad por WhatsApp
         </div>
         <div id="calendario-slot" class="calendar-card__cuerpo">
           <noscript>
             <p class="calendar-card__fallback">
-              Para ver el calendario necesitas activar JavaScript.
-              <a href="https://calendar.google.com/calendar/appointments/schedules/AcZssZ0TB3CkzzD2VCLoi9bWnkO8gGvxrkGcz_4IaJWLuuFp6F5DAzm7XakYus5sqdi9TlxDF5nrlKgm?gv=true" target="_blank" rel="noopener">Abrir el calendario de reservas</a>
-              o llámanos al 658 28 40 18.
+              Ahora mismo tenemos la agenda muy cargada y las citas las damos por WhatsApp.
+              Escríbenos al <a href="https://wa.me/34658284018" target="_blank" rel="noopener">658 28 40 18</a>
+              o llámanos a ese mismo número y miramos contigo qué huecos quedan.
             </p>
           </noscript>
         </div>
@@ -648,7 +654,7 @@
       <details>
         <summary>¿Hace falta pedir cita?</summary>
         <div class="respuesta">
-          <p>Para el <strong>autolavado no</strong>: puedes venir cuando quieras, todos los días de 9:00 a 21:00. Para la <strong>peluquería sí</strong>, porque la atiende Erika, nuestra peluquera. Puedes reservar desde <a href="#reservar">el calendario de esta web</a> o por WhatsApp.</p>
+          <p>Para el <strong>autolavado no</strong>: puedes venir cuando quieras, todos los días de 9:00 a 21:00. Para la <strong>peluquería sí</strong>, porque la atiende Erika, nuestra peluquera. Ahora mismo la agenda va muy cargada, así que las citas las damos por <a href="#reservar">WhatsApp</a>: escríbenos y miramos contigo qué huecos quedan.</p>
         </div>
       </details>
 
@@ -691,14 +697,14 @@
       <details>
         <summary>Mi perro es nervioso o tiene miedo. ¿Qué hago?</summary>
         <div class="respuesta">
-          <p>Dínoslo al reservar la cita, en el mismo formulario del calendario. Saberlo de antes nos permite organizar el rato con calma y tratarlo como necesita.</p>
+          <p>Dínoslo cuando nos escribas para pedir la cita. Saberlo de antes nos permite organizar el rato con calma y tratarlo como necesita.</p>
         </div>
       </details>
 
       <details>
         <summary>¿Abrís fines de semana y festivos?</summary>
         <div class="respuesta">
-          <p>El autolavado abre los <strong>365 días del año, de 9:00 a 21:00</strong>. Para la peluquería, los huecos que hay libres se ven directamente en <a href="#reservar">el calendario de reservas</a>.</p>
+          <p>El autolavado abre los <strong>365 días del año, de 9:00 a 21:00</strong>. Para la peluquería hay que pedir cita, y ahora mismo los huecos los miramos contigo por <a href="#reservar">WhatsApp</a>.</p>
         </div>
       </details>
 
@@ -760,7 +766,7 @@
         </ul>
 
         <div class="contact__actions">
-          <a class="btn btn--sand" href="#reservar"><svg aria-hidden="true"><use href="#i-calendar"></use></svg> Reservar cita</a>
+          <a class="btn btn--sand" href="#reservar"><svg aria-hidden="true"><use href="#i-calendar"></use></svg> Pedir cita</a>
           <a class="btn btn--wa" href="https://wa.me/34658284018" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-wa"></use></svg> WhatsApp</a>
           <a class="btn btn--ghost" href="https://www.instagram.com/aqualadra/" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-ig"></use></svg> Instagram</a>
         </div>
@@ -788,7 +794,7 @@
       <h2>¿Le toca baño?</h2>
       <p>Vente cuando quieras al autolavado, o coge cita en la peluquería y nos encargamos nosotros.</p>
       <div class="cta__actions">
-        <a class="btn btn--lg btn--white" href="#reservar"><svg aria-hidden="true"><use href="#i-calendar"></use></svg> Reservar cita</a>
+        <a class="btn btn--lg btn--white" href="#reservar"><svg aria-hidden="true"><use href="#i-calendar"></use></svg> Pedir cita</a>
         <a class="btn btn--lg btn--ghost" href="tel:+34658284018"><svg aria-hidden="true"><use href="#i-phone"></use></svg> 658 28 40 18</a>
       </div>
     </div>
@@ -829,7 +835,7 @@
           <li><a href="#autolavado">Autolavado</a></li>
           <li><a href="#tarifas">Tarifas</a></li>
           <li><a href="#opiniones">Opiniones</a></li>
-          <li><a href="#reservar">Reservar cita</a></li>
+          <li><a href="#reservar">Pedir cita</a></li>
           <li><a href="#galeria">Galería</a></li>
           <li><a href="#preguntas">Preguntas frecuentes</a></li>
           <li><a href="#contacto">Contacto</a></li>
@@ -861,7 +867,7 @@
 
 <!-- ============ BARRA MÓVIL ============ -->
 <div class="mobile-bar" id="mobile-bar">
-  <a class="btn btn--sand" href="#reservar"><svg aria-hidden="true"><use href="#i-calendar"></use></svg> Reservar</a>
+  <a class="btn btn--sand" href="#reservar"><svg aria-hidden="true"><use href="#i-calendar"></use></svg> Pedir cita</a>
   <a class="btn btn--ghost" href="https://www.google.com/maps/search/?api=1&query=Calle+Mayor+Bajo+Iz+138%2C+30006+Puente+Tocinos%2C+Murcia" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-pin"></use></svg> Cómo llegar</a>
   <a class="btn btn--wa" href="https://wa.me/34658284018" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp"><svg aria-hidden="true"><use href="#i-wa"></use></svg> <span class="solo-ancho">WhatsApp</span></a>
 </div>
@@ -1338,7 +1344,7 @@
           "name": "¿Hace falta pedir cita?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Para el autolavado no: puedes venir cuando quieras, todos los días de 9:00 a 21:00. Para la peluquería sí, porque la atiende Erika, nuestra peluquera. Puedes reservar desde el calendario de esta web o por WhatsApp."
+            "text": "Para el autolavado no: puedes venir cuando quieras, todos los días de 9:00 a 21:00. Para la peluquería sí, porque la atiende Erika, nuestra peluquera. Ahora mismo la agenda va muy cargada, así que las citas las damos por WhatsApp: escríbenos y miramos contigo qué huecos quedan."
           }
         },
         {
@@ -1386,7 +1392,7 @@
           "name": "Mi perro es nervioso o tiene miedo. ¿Qué hago?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Dínoslo al reservar la cita, en el mismo formulario del calendario. Saberlo de antes nos permite organizar el rato con calma y tratarlo como necesita."
+            "text": "Dínoslo cuando nos escribas para pedir la cita. Saberlo de antes nos permite organizar el rato con calma y tratarlo como necesita."
           }
         },
         {
@@ -1394,7 +1400,7 @@
           "name": "¿Abrís fines de semana y festivos?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "El autolavado abre los 365 días del año, de 9:00 a 21:00. Para la peluquería, los huecos que hay libres se ven directamente en el calendario de reservas."
+            "text": "El autolavado abre los 365 días del año, de 9:00 a 21:00. Para la peluquería hay que pedir cita, y ahora mismo los huecos los miramos contigo por WhatsApp."
           }
         },
         {

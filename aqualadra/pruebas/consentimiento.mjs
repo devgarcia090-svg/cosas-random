@@ -17,26 +17,42 @@ await p.evaluate(async()=>{document.documentElement.style.scrollBehavior='auto';
   for(let y=0;y<document.body.scrollHeight;y+=300){window.scrollTo({top:y,behavior:'instant'});await new Promise(r=>setTimeout(r,80));}});
 await p.waitForTimeout(1500);
 t(googleReqs.length===0, 'sin peticiones a Google antes de consentir'+(googleReqs.length?': '+googleReqs.join(', '):''));
-t(await p.locator('#calendario-slot .consent').isVisible(), 'el calendario muestra el aviso de consentimiento');
 t(await p.locator('#mapa-slot .consent').isVisible(), 'el mapa muestra el aviso de consentimiento');
 t(await p.locator('#calendario-slot iframe').count()===0, 'no hay iframe del calendario todavía');
 t(await p.locator('#mapa-slot iframe').count()===0, 'no hay iframe del mapa todavía');
 // WhatsApp sigue disponible sin consentir
 t(await p.locator('#calendario-slot a[href*="wa.me"]').isVisible(), 'alternativa de WhatsApp visible sin consentir');
 
-// Al aceptar, se cargan los dos
-await p.locator('#calendario-slot .consent button').click();
+// ---------- Reservas cerradas ----------
+// Con reservasAbiertas en false el calendario no es cuestión de permisos:
+// no hay nada que cargar. Así que no pide consentimiento, no deja un
+// botón suelto que lo conceda de rebote, y Google no entra en la página
+// ni aunque el visitante acepte el mapa. Cuando se vuelvan a abrir las
+// reservas, este bloque se cambia por el de antes (está en el commit que
+// las cerró) y vuelve a comprobarse el aviso del calendario.
+const cerradas = await p.evaluate(()=>window.AQUALADRA && window.AQUALADRA.reservasAbiertas === false);
+t(cerradas, 'config.js tiene las reservas cerradas');
+t(await p.locator('#calendario-slot .consent button').count()===0,
+  'el calendario no deja ningún botón que conceda el consentimiento');
+t(/WhatsApp/i.test(await p.locator('#calendario-slot').innerText()),
+  'el calendario manda a WhatsApp a preguntar por la disponibilidad');
+t(await p.locator('#calendario-slot a[href^="tel:"]').count()===1,
+  'y deja el teléfono como alternativa');
+
+// Al aceptar el mapa se carga el mapa, y SOLO el mapa
+await p.locator('#mapa-slot .consent button').click();
 await p.waitForTimeout(900);
-t(await p.locator('#calendario-slot iframe').count()===1, 'al aceptar aparece el iframe del calendario');
-t(await p.locator('#mapa-slot iframe').count()===1, 'al aceptar aparece también el del mapa');
+t(await p.locator('#mapa-slot iframe').count()===1, 'al aceptar aparece el iframe del mapa');
+t(await p.locator('#calendario-slot iframe').count()===0,
+  'el calendario sigue sin cargarse aunque se haya aceptado Google');
 const guardado = await p.evaluate(()=>{try{return localStorage.getItem('aqualadra:consiente-google')}catch(e){return 'ERROR'}});
 t(guardado==='si', 'el consentimiento queda guardado ('+guardado+')');
 
 // Se recuerda al recargar
 await p.reload({waitUntil:'load'});
-await p.evaluate(()=>document.getElementById('reservar').scrollIntoView());
+await p.evaluate(()=>document.getElementById('contacto').scrollIntoView());
 await p.waitForTimeout(900);
-t(await p.locator('#calendario-slot iframe').count()===1, 'al recargar ya no vuelve a preguntar');
+t(await p.locator('#mapa-slot iframe').count()===1, 'al recargar ya no vuelve a preguntar');
 
 // La página de cookies permite retirarlo
 await p.goto(B+'/cookies.html', {waitUntil:'load'});

@@ -288,16 +288,33 @@
       '<div class="consent__acciones"><button class="btn" type="button"></button></div>' +
       '<p class="consent__nota"><a href="cookies.html">Más detalles en la política de cookies</a></p>';
 
+    /* El escudo es el icono de "esto va de privacidad". Cuando el aviso
+       no trata de permisos, se cambia por el que toque: un escudo ahí
+       daría a entender algo que no es.                                */
+    if (opciones.icono) {
+      caja.querySelector(".consent__icono use").setAttribute("href", opciones.icono);
+    }
+
     caja.querySelector(".consent__titulo").textContent = opciones.titulo;
     caja.querySelector(".consent__texto").textContent = opciones.texto;
 
     var boton = caja.querySelector("button");
-    boton.textContent = opciones.boton;
-    boton.addEventListener("click", function () {
-      guardarConsentimiento();
-      pintarCalendario();
-      pintarMapa();
-    });
+    if (opciones.boton) {
+      boton.textContent = opciones.boton;
+      boton.addEventListener("click", function () {
+        guardarConsentimiento();
+        pintarCalendario();
+        pintarMapa();
+      });
+    } else {
+      /* Sin botón no hay nada que aceptar: el aviso solo informa. Se
+         quitan tanto el botón (vacío sería un cacharro que no hace nada
+         y además daría el consentimiento sin venir a cuento) como la
+         nota de cookies, porque no se va a cargar nada de Google.    */
+      boton.remove();
+      var nota = caja.querySelector(".consent__nota");
+      if (nota) nota.remove();
+    }
 
     if (opciones.alterno) caja.querySelector(".consent__acciones").appendChild(opciones.alterno);
     return caja;
@@ -308,6 +325,34 @@
 
   function pintarCalendario() {
     if (!slotCal) return;
+
+    /* Reservas cerradas: ni se pregunta por el consentimiento ni se carga
+       nada de Google, porque no hay calendario que enseñar. Se manda a
+       WhatsApp, que es por donde se está mirando la disponibilidad.   */
+    if (CFG.reservasAbiertas === false) {
+      if (slotCal.getAttribute("data-estado") === "cerrado") return;
+      slotCal.setAttribute("data-estado", "cerrado");
+      slotCal.innerHTML = "";
+      slotCal.appendChild(aviso({
+        icono: "#i-wa",
+        titulo: "Ahora mismo las citas se dan por WhatsApp",
+        texto: "Tenemos la agenda muy cargada y hemos cerrado las reservas por la web. " +
+               "Escríbenos y miramos contigo qué huecos quedan.",
+        boton: null,
+        alterno: enlace(
+          waHref + "?text=" + encodeURIComponent("¡Hola AquaLadra! Quería saber qué disponibilidad hay para la peluquería."),
+          "Consultar disponibilidad por WhatsApp", { clase: "btn btn--wa", fuera: true })
+      }));
+      var otro = parrafo("calendar-card__fallback", [
+        "Si lo prefieres, llámanos al ",
+        enlace(telHref, telTexto),
+        "."
+      ]);
+      otro.style.paddingTop = "1rem";
+      slotCal.appendChild(otro);
+      return;
+    }
+
     var estado = consiente() ? "cargado" : "aviso";
     if (slotCal.getAttribute("data-estado") === estado) return;
     slotCal.setAttribute("data-estado", estado);
