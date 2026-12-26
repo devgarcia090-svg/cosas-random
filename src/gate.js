@@ -14,6 +14,8 @@
  * PROTEGIDAS y vuelve a desplegar.
  */
 
+import juego from './juego.js';
+
 const PROTEGIDAS = [
   '/tienda',
   '/condiciones-venta',
@@ -78,6 +80,7 @@ export default {
   async fetch(request, env){
     const ruta = new URL(request.url).pathname.replace(/\/+$/, '') || '/';
     if (ruta === '/consentimiento') return consentimiento(request);
+    if (ruta.startsWith('/juego/api/')) return juego(request, env);
     const protegida = PROTEGIDAS.some(p => ruta === p || ruta === p + '.html');
 
     if (protegida) {
