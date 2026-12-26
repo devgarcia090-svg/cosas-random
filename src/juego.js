@@ -99,7 +99,9 @@ async function api(req, env, url) {
   if (!b || !idOk(b.id)) return J({ error: 'id' }, 400);
   if (ruta === '/api/salida') {
     const t = Date.now();
-    return J({ t, f: await firma(b.id + '.' + t) });
+    // Con la salida va la mejor marca de siempre: es la que hay que superar.
+    const q = await db.prepare('SELECT id, nombre, pais, p FROM siempre ORDER BY p DESC LIMIT 1').first();
+    return J({ t, f: await firma(b.id + '.' + t), top: q && { nombre: q.nombre, pais: q.pais, p: q.p, yo: q.id === b.id ? 1 : 0 } });
   }
   // Quitar un apodo ofensivo: abre /juego/#moderar, toca la fila en el ranking y pon la clave de la tienda.
   if (ruta === '/api/moderar') {
