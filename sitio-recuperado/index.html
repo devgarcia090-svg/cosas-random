@@ -347,6 +347,24 @@
         .path-card:hover .path-arrow { transform: translateX(6px); }
 
         /* ── SOBRE MAYA ──────────────────────────────────────── */
+        /* JUEGO: ranking de Corre, Maya */
+        .juego-home{max-width:1000px;margin:0 auto;padding:4.5rem 1.5rem 1rem}
+        .jh{display:grid;grid-template-columns:1.05fr 1fr;background:var(--gris);border:1px solid rgba(200,114,42,.3);border-radius:var(--r-md);overflow:hidden}
+        .jh-foto{display:block;min-height:260px;background:url(img/juego-corre-maya.webp) 50% 60%/cover}
+        .jh-txt{padding:2rem 2.2rem;display:flex;flex-direction:column}
+        .jh h2{font-family:'Bebas Neue','Montserrat',sans-serif;font-size:clamp(2.6rem,6vw,3.6rem);font-weight:400;line-height:.94;margin:0 0 .6rem}
+        .jh p{color:rgba(242,237,230,.78);line-height:1.55;margin:0 0 1.2rem}
+        .jh h3{font-size:.95rem;font-weight:800;margin:0 0 .3rem}
+        .jh ol{list-style:none;margin:0 0 1.4rem;padding:0;min-height:5rem}
+        .jh li{display:flex;gap:.7rem;align-items:center;padding:.55rem 0;border-top:1px solid rgba(242,237,230,.1);font-weight:700}
+        .jh li:first-child{border-top:0}
+        .jh li b{min-width:1.2rem;color:var(--oro)}
+        .jh li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .jh li strong{font-variant-numeric:tabular-nums}
+        .jh li.vacio{font-weight:500;color:rgba(242,237,230,.78);line-height:1.5}
+        .jh-btn{margin-top:auto;display:block;text-align:center;background:var(--fuego);color:var(--negro);padding:1rem 1.6rem;border-radius:var(--r-xs);text-decoration:none;font-weight:800}
+        .jh-btn:hover{background:var(--oro)}
+        @media(max-width:760px){.juego-home{padding-top:3rem}.jh{grid-template-columns:1fr}.jh-foto{min-height:0;aspect-ratio:16/10}.jh-txt{padding:1.6rem 1.4rem}}
         .about { padding: 7rem 2.5rem; background: var(--gris); }
         .about-grid { max-width: 1150px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1.2fr; gap: 7rem; align-items: center; }
         .about-frame { width: 100%; aspect-ratio: 4/5; border-radius: var(--r-md); overflow: hidden; border: 1px solid rgba(200,114,42,.2); position: relative; }
@@ -590,6 +608,51 @@
     </div>
     <p class="stats-nota">Datos actualizados a octubre de 2026</p>
 </div>
+
+<!-- JUEGO: ranking de Corre, Maya (los datos salen de /juego/api/top) -->
+<section class="juego-home" id="juego">
+    <div class="jh">
+        <a class="jh-foto" href="juego/" aria-label="Jugar a Corre, Maya"></a>
+        <div class="jh-txt">
+            <h2>Corre, <span style="color:var(--fuego)">Maya</span></h2>
+            <p data-es="Corre con Maya de refugio en refugio sin que os pille el municipal. Gratis y sin descargar nada." data-en="Run with Maya from shelter to shelter without getting caught. Free, nothing to download.">Corre con Maya de refugio en refugio sin que os pille el municipal. Gratis y sin descargar nada.</p>
+            <h3 id="jh-titulo" data-es="Los mejores de hoy" data-en="Today's best">Los mejores de hoy</h3>
+            <ol id="jh-lista"></ol>
+            <a class="jh-btn" href="juego/" data-es="Jugar" data-en="Play">Jugar</a>
+        </div>
+    </div>
+</section>
+<script>
+(function(){
+    var caja = document.getElementById('jh-lista'), tit = document.getElementById('jh-titulo');
+    function fila(q, i){
+        var li = document.createElement('li'), n = document.createElement('b'), a = document.createElement('span'), p = document.createElement('strong');
+        n.textContent = i + 1;
+        a.textContent = (/^[A-Z]{2}$/.test(q.pais || '') ? String.fromCodePoint(127397 + q.pais.charCodeAt(0), 127397 + q.pais.charCodeAt(1)) + ' ' : '') + q.nombre;
+        p.textContent = q.p.toLocaleString('es-ES', { useGrouping: 'always' });
+        li.append(n, a, p); caja.append(li);
+    }
+    function vacio(es, ing){
+        var li = document.createElement('li'); li.className = 'vacio';
+        li.dataset.es = es; li.dataset.en = ing;
+        li.textContent = document.querySelector('.lang-btn.active')?.textContent === 'EN' ? ing : es; caja.append(li);
+    }
+    function carga(){
+        var f = new Date(), d = f.getFullYear() * 372 + f.getMonth() * 31 + f.getDate();
+        fetch('juego/api/top?d=' + d).then(function(r){ if (!r.ok) throw 0; return r.json(); }).then(function(j){
+            var l = j.hoy.top;
+            if (!l.length && j.siempre.top.length) {
+                l = j.siempre.top; tit.dataset.es = 'Los mejores de siempre'; tit.dataset.en = 'All-time best';
+                tit.textContent = document.querySelector('.lang-btn.active')?.textContent === 'EN' ? tit.dataset.en : tit.dataset.es;
+            }
+            if (l.length) l.slice(0, 5).forEach(fila);
+            else vacio('Hoy todavía no ha corrido nadie. El primer puesto puede ser tuyo.', 'Nobody has run yet today. First place could be yours.');
+        }).catch(function(){ vacio('Juega y apúntate en el ranking.', 'Play and join the ranking.'); });
+    }
+    // Solo se pide cuando la sección está a punto de verse.
+    new IntersectionObserver(function(e, o){ if (e.some(function(x){ return x.isIntersecting; })) { o.disconnect(); carga(); } }, { rootMargin: '400px' }).observe(caja);
+})();
+</script>
 
 <!-- DOS CAMINOS -->
 <section class="two-paths">
@@ -1079,12 +1142,6 @@
         document.getElementById('social-title').textContent = l.socialTitle;
         document.getElementById('social-sub').textContent = l.socialSub;
         document.getElementById('footer-text').innerHTML = l.footer;
-        // Nav links
-        document.querySelector('[href="#sobre-maya"]').textContent = lang === 'es' ? 'Sobre Maya' : 'About Maya';
-        document.querySelector('[href="historia"]').textContent = lang === 'es' ? 'Su historia' : 'Her story';
-        document.querySelector('[href="requisitos-rottweiler-espana"]').textContent = lang === 'es' ? 'Requisitos PPP' : 'PPP requirements';
-        document.querySelector('[href="#videos"]').textContent = lang === 'es' ? 'Videos' : 'Videos';
-        document.querySelector('[href="marcas"]').textContent = lang === 'es' ? 'Para marcas' : 'For brands';
     }
 </script>
 

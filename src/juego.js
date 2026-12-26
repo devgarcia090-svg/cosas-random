@@ -10,6 +10,7 @@ async function preparar(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS siempre (id TEXT PRIMARY KEY, nombre TEXT, perro TEXT, raza TEXT, pais TEXT, p INTEGER, m INTEGER, ayuda INTEGER, t INTEGER)'),
     db.prepare('CREATE TABLE IF NOT EXISTS usados (id TEXT PRIMARY KEY, t INTEGER)'),
     db.prepare('CREATE TABLE IF NOT EXISTS carreras (h TEXT PRIMARY KEY, id TEXT, d INTEGER)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS tramos (id TEXT PRIMARY KEY, t INTEGER, n INTEGER, h TEXT, w TEXT)'),
     db.prepare('CREATE TABLE IF NOT EXISTS resumen (k TEXT PRIMARY KEY, t INTEGER, v TEXT)'),
     db.prepare('CREATE TABLE IF NOT EXISTS ajustes (k TEXT PRIMARY KEY, v TEXT)'),
     db.prepare('CREATE INDEX IF NOT EXISTS dia_p ON dia (d, p DESC)'),
@@ -39,6 +40,7 @@ function feo(x) {
 }
 const diaN = t => { const f = new Date(t); return f.getUTCFullYear() * 372 + f.getUTCMonth() * 31 + f.getUTCDate(); };
 const diaOk = d => { const n = Date.now(); return d === diaN(n) || d === diaN(n - 12 * 36e5) || d === diaN(n + 14 * 36e5); };
+const huella = async x => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x)))].map(v => v.toString(16).padStart(2, '0')).join('').slice(0, 32);
 const idOk = x => /^[0-9a-f-]{36}$/.test(x || '');
 
 // Puestos y países se calculan cada 10 minutos y valen para todos: así una avalancha
@@ -55,7 +57,7 @@ async function resumen(db, tabla, d) {
   await db.batch([db.prepare('INSERT INTO resumen VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET t = ?2, v = ?3').bind(k, t, JSON.stringify(v)),
     db.prepare("DELETE FROM resumen WHERE k LIKE 'dia%' AND t < ?").bind(t - 3 * 864e5),
     db.prepare('DELETE FROM dia WHERE d < ?').bind(diaN(t - 30 * 864e5)), db.prepare('DELETE FROM carreras WHERE d < ?').bind(diaN(t - 3 * 864e5)),
-    db.prepare('DELETE FROM usados WHERE t < ?').bind(t - 864e5), db.prepare('DELETE FROM siempre WHERE t < ?').bind(t - 365 * 864e5)]);
+    db.prepare('DELETE FROM usados WHERE t < ?').bind(t - 864e5), db.prepare('DELETE FROM tramos WHERE t < ?').bind(t - 864e5), db.prepare('DELETE FROM siempre WHERE t < ?').bind(t - 365 * 864e5)]);
   return v;
 }
 async function lista(db, tabla, d, id) {
@@ -86,8 +88,9 @@ async function api(req, env, url) {
     return J({ hoy, siempre, pais: req.cf?.country });
   }
   if (req.method !== 'POST') return J({ error: 'ruta' }, 404);
-  // Tope por conexión: nadie puede llenar el ranking a base de envíos.
-  if (env.LIMITE && !(await env.LIMITE.limit({ key: req.headers.get('cf-connecting-ip') || '' })).success) return J({ error: 'Demasiados intentos. Espera un minuto.' }, 429);
+  // Tope por conexión: nadie puede llenar el ranking a base de envíos. Los tramos no cuentan
+  // aquí porque llevan la firma de la salida, y muchos móviles comparten conexión.
+  if (ruta !== '/api/tramo' && env.LIMITE && !(await env.LIMITE.limit({ key: req.headers.get('cf-connecting-ip') || '' })).success) return J({ error: 'Demasiados intentos. Espera un minuto.' }, 429);
   const orig = req.headers.get('origin');
   if (orig && new URL(orig).host !== url.host) return J({ error: 'origen' }, 403);
   const txt = await req.text();
@@ -108,35 +111,51 @@ async function api(req, env, url) {
     return J({ ok: 1, n: q.reduce((s, z) => s + z.meta.changes, 0) });
   }
   if (ruta === '/api/borrar') {
-    await db.batch(['dia', 'siempre', 'usados', 'carreras'].map(x => db.prepare(`DELETE FROM ${x} WHERE id = ?`).bind(b.id)));
+    await db.batch(['dia', 'siempre', 'usados', 'carreras', 'tramos'].map(x => db.prepare(`DELETE FROM ${x} WHERE id = ?`).bind(b.id)));
     return J({ ok: 1 });
   }
-  if (ruta === '/api/marca') {
-    const nombre = limpia(b.nombre, 14), perro = limpia(b.perro, 14) || 'Perro', ent = x => Number.isInteger(x) && x >= 0, up = {};
+  if (ruta === '/api/marca' || ruta === '/api/tramo') {
+    const final = ruta === '/api/marca', nombre = limpia(b.nombre, 14), perro = limpia(b.perro, 14) || 'Perro', ent = x => Number.isInteger(x) && x >= 0, up = {};
     for (const k of ['food', 'ball', 'trick']) if (b.up?.[k]) up[k] = 1;
-    if (nombre.length < 2) return J({ error: 'El apodo tiene que tener al menos 2 letras.' }, 422);
-    if (feo(nombre)) return J({ error: 'Ese apodo no vale. Prueba con otro.' }, 422);
-    if (feo(perro)) return J({ error: 'El nombre del perro no vale para el ranking.' }, 422);
-    if (!RAZAS.includes(b.raza) || !ent(b.s) || typeof b.k !== 'string' || !/^(\d{1,6}[lrud])*$/.test(b.k) || !diaOk(b.d)) return J({ error: 'datos' }, 400);
+    if (final) {
+      if (nombre.length < 2) return J({ error: 'El apodo tiene que tener al menos 2 letras.' }, 422);
+      if (feo(nombre)) return J({ error: 'Ese apodo no vale. Prueba con otro.' }, 422);
+      if (feo(perro)) return J({ error: 'El nombre del perro no vale para el ranking.' }, 422);
+    }
+    if (!RAZAS.includes(b.raza) || !ent(b.s) || !ent(b.n) || typeof b.k !== 'string' || !/^(\d{1,6}[lrud])*$/.test(b.k) || !diaOk(b.d)) return J({ error: 'datos' }, 400);
     if (!ent(b.t) || b.f !== await firma(b.id + '.' + b.t)) return J({ error: 'firma' }, 403);
     const seg = (Date.now() - b.t) / 1000;
-    if (seg > 6 * 3600 || b.s > 60 * 3600 || b.s * SIM.DT > seg + 10) return J({ error: 'marca' }, 422);
-    // Los puntos no los dice el jugador: salen de repetir su carrera.
-    const c = SIM.repite(b.d, b.raza, up, b.k, b.s);
-    if (!c.ok || c.p < 1) return J({ error: 'marca' }, 422);
+    if (seg > 6 * 3600 || b.s > (b.n + 1) * SIM.TRAMO || (!final && b.s !== (b.n + 1) * SIM.TRAMO) || b.s * SIM.DT > seg + 10) return J({ error: 'marca' }, 422);
+    // Los puntos no los dice el jugador: salen de repetir su carrera, tramo a tramo.
+    // La base guarda cómo iba al acabar cada tramo, y solo se avanza: no se puede repetir uno.
+    const g = await db.prepare('SELECT n, h, w FROM tramos WHERE id = ? AND t = ?').bind(b.id, b.t).first();
+    if (!final && g && g.n === b.n + 1) return J({ ok: 1 });
+    if ((g ? g.n : 0) !== b.n) return J({ error: 'tramo' }, 409);
+    const w = g ? JSON.parse(g.w) : SIM.nueva(b.d, b.raza, up);
+    if (g && (w.dia !== b.d || w.raza !== b.raza)) return J({ error: 'datos' }, 400);
+    w.tr = SIM.RAZAS[b.raza]; w.dia = b.d; w.raza = b.raza; if (!g) w.ay = Object.keys(up).length ? 1 : 0;
+    SIM.sigue(w, b.k, b.s);
+    const h = await huella((g ? g.h : b.d + b.raza) + b.k);
+    if (!final) {
+      if (w.over) return J({ error: 'marca' }, 422);
+      const r = await db.prepare('INSERT INTO tramos VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(id) DO UPDATE SET t = ?2, n = ?3, h = ?4, w = ?5 WHERE t < ?2 OR (t = ?2 AND n = ?3 - 1)').bind(b.id, b.t, b.n + 1, h, JSON.stringify(w)).run();
+      return r.meta.changes ? J({ ok: 1 }) : J({ error: 'tramo' }, 409);
+    }
+    const c = { p: Math.round(w.c + w.d), m: Math.round(w.d) };
+    if (!w.over || c.p < 1) return J({ error: 'marca' }, 422);
     // Cada salida vale para una sola marca.
     const u = await db.prepare('INSERT INTO usados VALUES (?1, ?2) ON CONFLICT(id) DO UPDATE SET t = ?2 WHERE t < ?2').bind(b.id, b.t).run();
     if (!u.meta.changes) return J({ error: 'repetida' }, 409);
     // La misma carrera calcada no vale para dos jugadores.
-    if (b.k.length > 20) {
-      const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(b.d + b.raza + b.k)))].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 32);
+    if (b.n || b.k.length > 20) {
       const ya = await db.prepare('INSERT INTO carreras VALUES (?, ?, ?) ON CONFLICT(h) DO NOTHING').bind(h, b.id, b.d).run();
       if (!ya.meta.changes) return J({ error: 'repetida' }, 409);
     }
     const cc = req.cf?.country, pais = /^[A-Z]{2}$/.test(cc || '') && cc !== 'XX' ? cc : null;
-    const v = [nombre, perro, b.raza, pais, c.p, c.m, Object.keys(up).length ? 1 : 0, Date.now()],
+    const v = [nombre, perro, b.raza, pais, c.p, c.m, w.ay, Date.now()],
       sube = 'nombre = excluded.nombre, perro = excluded.perro, raza = excluded.raza, pais = excluded.pais, p = excluded.p, m = excluded.m, ayuda = excluded.ayuda, t = excluded.t';
     await db.batch([
+      db.prepare('DELETE FROM tramos WHERE id = ?').bind(b.id),
       db.prepare(`INSERT INTO dia (id, d, nombre, perro, raza, pais, p, m, ayuda, t) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id, d) DO UPDATE SET ${sube} WHERE excluded.p > dia.p`).bind(b.id, b.d, ...v),
       db.prepare(`INSERT INTO siempre (id, nombre, perro, raza, pais, p, m, ayuda, t) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET ${sube} WHERE excluded.p > siempre.p`).bind(b.id, ...v)
     ]);

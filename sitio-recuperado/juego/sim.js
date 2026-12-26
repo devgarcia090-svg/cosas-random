@@ -11,7 +11,7 @@ const RAZAS = { rott: { boost: 7.5, jump: 1, turn: .9 }, gal: { boost: 6, jump: 
 const nada = () => {}, E4 = 1 - Math.exp(-DT * 4), E10 = 1 - Math.exp(-DT * 10), E14 = 1 - Math.exp(-DT * 14);
 
 function nueva(dia, raza, up) {
-  return { w0: (dia * 7919 + 11) % 9973, tr: RAZAS[raza], s: 0, d: 0, c: 0, n: 0, o: [], lane: 0, pl: 0, lt: -9, x: 0, tx: 0, y: 0, vy: 0, duck: 0, risk: false, bt: 0, inv: 0, chase: 3.2, trip: 0, over: 0, ri: 0, nr: 32, up: { ...up }, sg: 0, si: 0, free: 0, fr: 0, spd: 0, k: 0, kt: -9, why: '' };
+  return { w0: (dia * 7919 + 11) % 9973, tr: RAZAS[raza], s: 0, d: 0, c: 0, n: 0, o: [], lane: 0, pl: 0, lt: -9, x: 0, tx: 0, y: 0, vy: 0, duck: 0, risk: false, bt: 0, inv: 0, chase: 3.2, trip: 0, over: 0, ri: 0, nr: 32, up: { ...up }, sg: 0, si: 0, free: 0, fr: 0, spd: 0, k: 0, kt: -9, why: '', ls: 0 };
 }
 function calle(w, ev) {
   if (w.nr >= w.d + 44) return;
@@ -86,14 +86,14 @@ function paso(w, ev = nada) {
   let j = 0; for (const o of w.o) if (o.z > (o.k === 'gate' ? 14 : 4.5)) ev('muere', o); else w.o[j++] = o; w.o.length = j;
 }
 const o_sp = o => o.sp || 0;
-// teclas: "12l5u…" = pasos desde la anterior y tecla. pasos: duración total.
-function repite(dia, raza, up, teclas, pasos) {
-  const w = nueva(dia, raza, up), t = [...teclas.matchAll(/(\d+)([lrud])/g)]; let i = 0, sig = t.length ? +t[0][1] : Infinity;
-  while (!w.over && w.s <= pasos) {
-    while (i < t.length && sig <= w.s) { tecla(w, t[i][2]); i++; sig = i < t.length ? sig + +t[i][1] : Infinity; }
-    paso(w);
-  }
-  return { ok: !!w.over, p: Math.round(w.c + w.d), m: Math.round(w.d), n: w.n, pasos: w.s };
+// La carrera se comprueba por tramos de 15 segundos: así ningún envío pasa del límite del servidor.
+const TRAMO = 900;
+// teclas: "12l5u…" = pasos desde la anterior y tecla. Sigue la carrera w hasta ese paso.
+function sigue(w, teclas, hasta) {
+  const t = [...teclas.matchAll(/(\d+)([lrud])/g)]; let i = 0;
+  const pulsa = () => { while (i < t.length && w.ls + +t[i][1] <= w.s) { w.ls += +t[i][1]; tecla(w, t[i++][2]); } };
+  while (!w.over && w.s < hasta) { pulsa(); paso(w); }
+  pulsa();
 }
-globalThis.SIM = { DT, LX, VB, stopD, RAZAS, nueva, paso, tecla, repite };
+globalThis.SIM = { DT, LX, VB, stopD, RAZAS, nueva, paso, tecla, sigue, TRAMO };
 })();

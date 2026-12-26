@@ -17,6 +17,3 @@
 /tema.js
   Cache-Control: no-cache
 
-# El juego esta en pruebas: quitar esto (y el noindex de su index.html) al anunciarlo
-/juego/*
-  X-Robots-Tag: noindex
