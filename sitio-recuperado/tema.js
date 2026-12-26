@@ -221,24 +221,51 @@ document.documentElement.classList.add('tjs');
   };
 
   function hide() { var b = document.getElementById('cookie-banner'); if (b) b.parentNode.removeChild(b); }
-  window.acceptCookies = function () { try { localStorage.setItem('cookieConsent', 'accepted'); } catch (e) {} grant(); cargarPixeles(); hide(); };
-  window.rejectCookies = function () { try { localStorage.setItem('cookieConsent', 'rejected'); } catch (e) {} hide(); };
+  /* La respuesta se guarda en dos sitios: localStorage, que lee el resto de
+     la web, y una cookie del servidor, porque Safari borra lo primero a
+     los 7 dias y el aviso volvia a salir. */
+  function recuerda(v) {
+    try { localStorage.setItem('cookieConsent', v); } catch (e) {}
+    try { fetch('/consentimiento', { method: 'POST', body: v, keepalive: true }).catch(function () {}); } catch (e) {}
+  }
+  window.acceptCookies = function () { recuerda('accepted'); grant(); cargarPixeles(); hide(); };
+  window.rejectCookies = function () {
+    var antes = null;
+    try { antes = localStorage.getItem('cookieConsent'); } catch (e) {}
+    recuerda('rejected'); hide();
+    if (antes !== 'accepted') return;
+    // Cambia de opinion: fuera las cookies de Google Analytics.
+    document.cookie.split('; ').forEach(function (c) {
+      var n = c.split('=')[0];
+      if (n.indexOf('_ga') === 0 || n === '_gid') document.cookie = n + '=; Max-Age=0; Path=/; Domain=.mayarottweiler.com';
+    });
+    if (window.gtag) window.gtag('consent', 'update', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+  };
 
-  var consent = null;
+  window.avisoCookies = function () {
+    hide();
+    var b = document.createElement('div'), boton = 'flex:1;background:#C8722A;color:#0D0B09;border:none;min-height:44px;padding:0 1.3rem;border-radius:10px;font-family:inherit;font-weight:800;font-size:.78rem;cursor:pointer;';
+    b.id = 'cookie-banner';
+    b.setAttribute('role', 'region');
+    b.setAttribute('aria-label', 'Aviso de cookies');
+    b.setAttribute('style', 'position:fixed;bottom:0;left:0;width:100%;z-index:9999;background:#0D0B09;border-top:1px solid rgba(200,114,42,0.35);padding:.8rem 1.2rem calc(.8rem + env(safe-area-inset-bottom, 0px));display:flex;align-items:center;justify-content:center;gap:.7rem 1.5rem;flex-wrap:wrap;box-shadow:0 -4px 20px rgba(0,0,0,0.5);');
+    b.innerHTML = '<p style="margin:0;font-size:.8rem;color:rgba(242,237,230,.8);line-height:1.45;font-family:inherit;">🍪 Usamos cookies de Google Analytics para saber qué se visita. <a href="privacidad" style="color:#C8722A;font-weight:700;">Más información</a></p>' +
+      '<div style="display:flex;gap:.7rem;flex:0 1 300px;">' +
+      '<button type="button" onclick="rejectCookies()" style="' + boton + '">Rechazar</button>' +
+      '<button type="button" onclick="acceptCookies()" style="' + boton + '">Aceptar</button>' +
+      '</div>';
+    document.body.appendChild(b);
+  };
+
+  var consent = null, enCookie = (document.cookie.match(/(?:^|; )cookieConsent=(accepted|rejected)/) || [])[1];
   try { consent = localStorage.getItem('cookieConsent'); } catch (e) {}
+  if (!consent && enCookie) { consent = enCookie; try { localStorage.setItem('cookieConsent', consent); } catch (e) {} }
+  else if (consent && !enCookie) recuerda(consent);
   if (consent === 'accepted') { grant(); cargarPixeles(); return; }
   if (consent === 'rejected') { return; }
 
   // Sin decisión previa: mostramos el banner (GA sigue "denegado" mientras tanto)
-  var b = document.createElement('div');
-  b.id = 'cookie-banner';
-  b.setAttribute('style', 'position:fixed;bottom:0;left:0;width:100%;z-index:9999;background:#0D0B09;border-top:1px solid rgba(200,114,42,0.35);padding:1.2rem 2rem;display:flex;align-items:center;justify-content:space-between;gap:1.5rem;flex-wrap:wrap;box-shadow:0 -4px 20px rgba(0,0,0,0.5);');
-  b.innerHTML = '<p style="margin:0;font-size:.82rem;color:rgba(242,237,230,.75);max-width:700px;line-height:1.6;font-family:inherit;">🍪 Usamos cookies propias y de terceros (Google Analytics) para analizar el tráfico y mejorar la web. Puedes aceptarlas o rechazarlas libremente. <a href="privacidad.html" style="color:#C8722A;font-weight:700;">Más información</a></p>' +
-    '<div style="display:flex;gap:.8rem;flex-shrink:0;">' +
-    '<button type="button" onclick="acceptCookies()" style="background:#C8722A;color:#0D0B09;border:none;padding:.6rem 1.4rem;border-radius:10px;font-family:inherit;font-weight:800;font-size:.72rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase;">Aceptar</button>' +
-    '<button type="button" onclick="rejectCookies()" style="background:transparent;color:rgba(242,237,230,.55);border:1px solid rgba(242,237,230,.18);padding:.6rem 1.4rem;border-radius:10px;font-family:inherit;font-weight:700;font-size:.72rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase;">Rechazar</button>' +
-    '</div>';
-  if (document.body) document.body.appendChild(b);
+  if (document.body) avisoCookies();
 })();
 
 /* ══ CAPA DE NAVIDAD ══════════════════════════════════

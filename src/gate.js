@@ -57,9 +57,27 @@ function autorizado(request, clave){
          igual(texto.slice(corte + 1), clave);
 }
 
+/**
+ * Recuerda la respuesta al aviso de cookies. Safari borra a los 7 días
+ * lo que guarda el JavaScript, pero no lo que manda el servidor.
+ */
+async function consentimiento(request){
+  if (request.method !== 'POST') return new Response(null, { status: 405 });
+  const v = await request.text();
+  if (v !== 'accepted' && v !== 'rejected') return new Response(null, { status: 400 });
+  return new Response(null, {
+    status: 204,
+    headers: {
+      'Set-Cookie': `cookieConsent=${v}; Max-Age=15552000; Path=/; Secure; SameSite=Lax`,
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
 export default {
   async fetch(request, env){
     const ruta = new URL(request.url).pathname.replace(/\/+$/, '') || '/';
+    if (ruta === '/consentimiento') return consentimiento(request);
     const protegida = PROTEGIDAS.some(p => ruta === p || ruta === p + '.html');
 
     if (protegida) {

@@ -56,7 +56,7 @@ if(localStorage.getItem('cookieConsent') === 'rejected' || !localStorage.getItem
         @media(max-width:600px){.hero-h h1{font-size:1.5rem}.nav-logo span{display:none}}
     </style>
     <link rel="stylesheet" href="tema.css?v=9">
-    <script src="tema.js?v=14" defer></script>
+    <script src="tema.js?v=15" defer></script>
 </head>
 <body>
 <nav>
@@ -126,10 +126,12 @@ if(localStorage.getItem('cookieConsent') === 'rejected' || !localStorage.getItem
     <ul>
         <li><strong>Google Analytics (_ga, _gid, _ga_*):</strong> cookies analíticas de terceros que recogen información anónima sobre el uso del sitio. Duración: de 24 horas a 2 años. Puedes desactivarlas en <a href="https://tools.google.com/dlpage/gaoptout" target="_blank">tools.google.com/dlpage/gaoptout</a></li>
     </ul>
+    <p>Guardamos también una cookie propia, <strong>cookieConsent</strong>, solo para recordar durante 6 meses si aceptaste o rechazaste las cookies.</p>
     <p>Este sitio no utiliza cookies de publicidad, seguimiento comercial ni cookies de redes sociales propias.</p>
     <p>Las cookies analíticas <strong>solo se activan si las aceptas</strong> en el banner que aparece al entrar en la web. Mientras no las aceptes, Google Analytics funciona en modo restringido, sin instalar cookies (Google Consent Mode).</p>
 
     <h3>Cómo gestionar las cookies</h3>
+    <p>Puedes cambiar tu decisión cuando quieras: <button type="button" onclick="avisoCookies()" style="background:none;border:0;padding:.6rem 0;color:var(--fuego);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer">elegir de nuevo sobre las cookies</button>.</p>
     <p>Puedes configurar tu navegador para rechazar o eliminar cookies en cualquier momento. Ten en cuenta que desactivar cookies puede afectar al funcionamiento de algunos sitios web.</p>
 
     <h2>8. Transferencias internacionales</h2>
